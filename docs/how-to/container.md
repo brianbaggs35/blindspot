@@ -29,7 +29,18 @@ From a checkout of the repository, `make` does the same and more:
 | `BLINDSPOT_SECRET_KEY_FILE` | none    | The same key, read from a file (a Docker secret), instead of the variable                                                                                                                                            |
 | `BLINDSPOT_SETUP_CODE`      | none    | The first-run setup code, 16 to 64 characters, instead of one made and printed at start. For unattended installs and tests; see [Accounts](accounts.md)                                                              |
 
-Set them in the shell or in a `.env` file next to `compose.yaml`.
+Set them in the shell or in a `.env` file next to `compose.yaml`. Copy `.env.example` to `.env` to start from the commented list.
+
+### Using other ports
+
+When 443 or 80 is taken, for example on a machine with several containers, put the ports you want in `.env`:
+
+```
+BLINDSPOT_HTTPS_PORT=8443
+BLINDSPOT_HTTP_PORT=8080
+```
+
+Then run `make up` (or `docker compose up -d`) and open `https://localhost:8443`. `make up` prints the address with the port from `.env`. A port set in the shell wins over `.env`. Plain `http://` on the HTTP port redirects to the https port, and the setup wizard shows the address with the port once the certificate is installed.
 
 ## Versions
 
