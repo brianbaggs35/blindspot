@@ -1,8 +1,8 @@
-import type { Dashboard } from "../src/dashboard";
-
+// What the overview shows, as the API gives it (src/dashboard.ts has the types). This file imports
+// nothing, so the Playwright specs and the unit tests can both use it.
 export const PENTEST = "00000000-0000-7000-8000-0000000000a1";
 
-export const empty: Dashboard = {
+export const empty = {
   generated_at: "2026-11-29T10:00:00Z",
   pentests: { total: 0, draft: 0, active: 0 },
   posture: {
@@ -38,7 +38,7 @@ const mission = {
   stop_reason: "",
 };
 
-export const busy: Dashboard = {
+export const busy = {
   ...empty,
   pentests: { total: 2, draft: 1, active: 1 },
   posture: {
