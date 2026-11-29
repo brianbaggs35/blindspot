@@ -1,110 +1,110 @@
 {
- "containers": {
-  "adp": [
-   {
-    "metrics": [
-     {
-      "cvssV3_1": {
-       "attackComplexity": "LOW",
-       "attackVector": "NETWORK",
-       "availabilityImpact": "HIGH",
-       "baseScore": 10,
-       "baseSeverity": "CRITICAL",
-       "confidentialityImpact": "HIGH",
-       "integrityImpact": "HIGH",
-       "privilegesRequired": "NONE",
-       "scope": "CHANGED",
-       "userInteraction": "NONE",
-       "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
-       "version": "3.1"
+  "containers": {
+    "adp": [
+      {
+        "metrics": [
+          {
+            "cvssV3_1": {
+              "attackComplexity": "LOW",
+              "attackVector": "NETWORK",
+              "availabilityImpact": "HIGH",
+              "baseScore": 10,
+              "baseSeverity": "CRITICAL",
+              "confidentialityImpact": "HIGH",
+              "integrityImpact": "HIGH",
+              "privilegesRequired": "NONE",
+              "scope": "CHANGED",
+              "userInteraction": "NONE",
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+              "version": "3.1"
+            }
+          },
+          {
+            "other": {
+              "content": {
+                "id": "CVE-2021-44228",
+                "options": [
+                  {
+                    "Exploitation": "active"
+                  },
+                  {
+                    "Automatable": "yes"
+                  },
+                  {
+                    "Technical Impact": "total"
+                  }
+                ],
+                "role": "CISA Coordinator",
+                "timestamp": "2025-02-04T14:25:34.416117Z",
+                "version": "2.0.3"
+              },
+              "type": "ssvc"
+            }
+          },
+          {
+            "other": {
+              "content": {
+                "dateAdded": "2021-12-10",
+                "reference": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2021-44228"
+              },
+              "type": "kev"
+            }
+          }
+        ]
       }
-     },
-     {
-      "other": {
-       "content": {
-        "id": "CVE-2021-44228",
-        "options": [
-         {
-          "Exploitation": "active"
-         },
-         {
-          "Automatable": "yes"
-         },
-         {
-          "Technical Impact": "total"
-         }
-        ],
-        "role": "CISA Coordinator",
-        "timestamp": "2025-02-04T14:25:34.416117Z",
-        "version": "2.0.3"
-       },
-       "type": "ssvc"
-      }
-     },
-     {
-      "other": {
-       "content": {
-        "dateAdded": "2021-12-10",
-        "reference": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2021-44228"
-       },
-       "type": "kev"
-      }
-     }
-    ]
-   }
-  ],
-  "cna": {
-   "credits": [
-    {
-     "lang": "en",
-     "value": "This issue was discovered by Chen Zhaojun of Alibaba Cloud Security Team."
-    }
-   ],
-   "descriptions": [
-    {
-     "lang": "en",
-     "value": "Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects."
-    }
-   ],
-   "metrics": [
-    {
-     "other": {
-      "content": {
-       "other": "critical"
+    ],
+    "cna": {
+      "credits": [
+        {
+          "lang": "en",
+          "value": "This issue was discovered by Chen Zhaojun of Alibaba Cloud Security Team."
+        }
+      ],
+      "descriptions": [
+        {
+          "lang": "en",
+          "value": "Apache Log4j2 2.0-beta9 through 2.15.0 (excluding security releases 2.12.2, 2.12.3, and 2.3.1) JNDI features used in configuration, log messages, and parameters do not protect against attacker controlled LDAP and other JNDI related endpoints. An attacker who can control log messages or log message parameters can execute arbitrary code loaded from LDAP servers when message lookup substitution is enabled. From log4j 2.15.0, this behavior has been disabled by default. From version 2.16.0 (along with 2.12.2, 2.12.3, and 2.3.1), this functionality has been completely removed. Note that this vulnerability is specific to log4j-core and does not affect log4net, log4cxx, or other Apache Logging Services projects."
+        }
+      ],
+      "metrics": [
+        {
+          "other": {
+            "content": {
+              "other": "critical"
+            },
+            "type": "unknown"
+          }
+        }
+      ],
+      "providerMetadata": {
+        "dateUpdated": "2023-04-03T00:00:00.000Z",
+        "orgId": "f0158376-9dc2-43b6-827c-5f631a4d8d09",
+        "shortName": "apache"
       },
-      "type": "unknown"
-     }
+      "source": {
+        "discovery": "UNKNOWN"
+      },
+      "title": "Apache Log4j2 JNDI features do not protect against attacker controlled LDAP and other JNDI related endpoints",
+      "x_gcve": [
+        {
+          "recordType": "advisory",
+          "vulnId": "CVE-2021-44228"
+        }
+      ],
+      "x_generator": {
+        "engine": "Vulnogram 0.0.9"
+      }
     }
-   ],
-   "providerMetadata": {
-    "dateUpdated": "2023-04-03T00:00:00.000Z",
-    "orgId": "f0158376-9dc2-43b6-827c-5f631a4d8d09",
-    "shortName": "apache"
-   },
-   "source": {
-    "discovery": "UNKNOWN"
-   },
-   "title": "Apache Log4j2 JNDI features do not protect against attacker controlled LDAP and other JNDI related endpoints",
-   "x_gcve": [
-    {
-     "recordType": "advisory",
-     "vulnId": "CVE-2021-44228"
-    }
-   ],
-   "x_generator": {
-    "engine": "Vulnogram 0.0.9"
-   }
-  }
- },
- "cveMetadata": {
-  "assignerOrgId": "f0158376-9dc2-43b6-827c-5f631a4d8d09",
-  "assignerShortName": "apache",
-  "cveId": "CVE-2021-44228",
-  "datePublished": "2021-12-10T00:00:00.000Z",
-  "dateReserved": "2021-11-26T00:00:00.000Z",
-  "dateUpdated": "2025-10-21T23:25:23.121Z",
-  "state": "PUBLISHED"
- },
- "dataType": "CVE_RECORD",
- "dataVersion": "5.1"
+  },
+  "cveMetadata": {
+    "assignerOrgId": "f0158376-9dc2-43b6-827c-5f631a4d8d09",
+    "assignerShortName": "apache",
+    "cveId": "CVE-2021-44228",
+    "datePublished": "2021-12-10T00:00:00.000Z",
+    "dateReserved": "2021-11-26T00:00:00.000Z",
+    "dateUpdated": "2025-10-21T23:25:23.121Z",
+    "state": "PUBLISHED"
+  },
+  "dataType": "CVE_RECORD",
+  "dataVersion": "5.1"
 }
