@@ -1,0 +1,6 @@
+#!/bin/sh
+# The tool launcher: the one service that starts security tools as another user. It runs as root
+# with only the capabilities the container keeps, listens on /run/blindspot-tools/launcher.sock
+# (only the API's account is answered) and runs every program as blindspot-tools, with no
+# capabilities and no-new-privileges. See docs/how-to/tools.md and app/tools/runner/launcher.py.
+exec python -m app.tools.runner.launcher

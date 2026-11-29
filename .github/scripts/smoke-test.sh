@@ -67,6 +67,15 @@ if ! docker exec "$container" s6-svstat /run/s6/services/certsync | grep -q '^up
 fi
 echo "certsync is running"
 
+# The local tool runner: the launcher is up, and a program started through it, as the API's user
+# would, runs as blindspot-tools with no capabilities, no-new-privileges, a clean environment, no
+# access to the app's secrets, and is stopped when it runs too long (docs/how-to/tools.md).
+if ! docker exec "$container" s6-svstat /run/s6/services/toolrunner | grep -q '^up '; then
+  echo "::error::The toolrunner service is not running."
+  exit 1
+fi
+docker exec --user blindspot "$container" python -m app.tools.runner.selftest
+
 # Python, nginx and PostgreSQL are at least the versions the Dockerfile asks for.
 "$(dirname "${BASH_SOURCE[0]}")/check-runtime-versions.sh" "$container"
 

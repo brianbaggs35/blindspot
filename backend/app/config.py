@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     # run may take (DNS can be slow to update). Tests and development point this at a stand-in.
     acme_bin: str = "acme.sh"
     acme_timeout_seconds: int = Field(default=900, ge=10, le=7200)
+    # The unix socket of the tool launcher (app.tools.runner.launcher), which runs tools as an
+    # unprivileged user. Empty outside the container: then there is no local runner.
+    tools_socket: str = ""
     passkey_challenge_minutes: int = Field(default=5, ge=1, le=60)
     passkey_failures: int = Field(default=10, ge=3, le=1000)
 

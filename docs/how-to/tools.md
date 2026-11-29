@@ -1,6 +1,6 @@
 # Tools
 
-An agent never runs a command. It asks for a **tool** with some values; the app checks the values against the tool's **manifest** and builds the argument list. This page covers the manifest, how values become a command line, the registry, where each tool runs and the limits it runs under (the Tools page), the scope guard, permissions and the API. The runner that executes a call is a separate ticket (BLI-55).
+An agent never runs a command. It asks for a **tool** with some values; the app checks the values against the tool's **manifest** and builds the argument list. This page covers the manifest, how values become a command line, the registry, where each tool runs and the limits it runs under (the Tools page), the scope guard, permissions and the API. The runner that executes a call is described under [The local runner](#the-local-runner).
 
 ## The manifest
 
@@ -127,7 +127,7 @@ A built-in tool is Python inside the app (`app/tools/analyzers`). It never opens
 - **`b.spider`** reads up to 20 pages of one site and lists forms and parameters. It flags a password sent without HTTPS, a form on an HTTPS page that posts to HTTP, forms that change data without an anti-forgery token and file uploads. It never submits a form and never runs script.
 - **`b.entropy`** asks for a page several times with no cookie and checks the session ids it hands out: repeats, counters, a shared start and an estimate of the guessing work (at least 64 bits, 112 comfortable). It reports lengths and bit counts, never the ids.
 
-The runner (BLI-55) calls `HANDLERS[manifest.handler](values, fetcher)`.
+The runner calls `HANDLERS[manifest.handler](values, fetcher)`.
 
 ## The Tools page: where a tool runs, and its limits
 
@@ -150,7 +150,7 @@ Per tool an administrator can also set: whether the tool may be used at all (a t
 
 ### Test
 
-**Test** runs the tool's version check (the arguments of its manifest, as a list, never through a shell, 10 seconds, a fixed environment, output cut at 4,000 characters) and shows the command, how it ended, how long it took, the version found and what was printed. It is offered where the tool runs Local. Running a tool in Docker, pulling images and showing an image's status come with the runner (BLI-55); until then a Docker setting is stored and checked, not run.
+**Test** runs the tool's version check (the arguments of its manifest, as a list, never through a shell, 10 seconds, a fixed environment, output cut at 4,000 characters) and shows the command, how it ended, how long it took, the version found and what was printed. It is offered where the tool runs Local. Running a tool in Docker, pulling images and showing an image's status come with the Docker runner (BLI-24); until then a Docker setting is stored and checked, not run.
 
 ### The API for settings
 
@@ -196,6 +196,33 @@ With no rule: passive tools run on their own, active tools ask a person, intrusi
 | `PUT /api/tools/policy/kill-switch`    | admin | `{"on": true}` stops every tool at once, `{"on": false}` lets them go |
 
 Pausing a pentest is its status (`running` to `paused`): a paused pentest runs no tools. Every change is in the audit trail (`tool.policy.grant`, `tool.policy.revoke`, `tool.policy.kill_switch`). Errors: `grant_destructive` and `grant_needs_a_person` (422), `tool_not_found`, `pentest_not_found` and `grant_not_found` (404), `too_many_grants` (409).
+
+## The local runner
+
+A `Runner` takes a `RunRequest` (the argument list the manifest built, its limits, a few environment variables, and input) and returns a `RunResult`. `LocalRunner` runs the program inside the container; the Docker runner (BLI-24) has the same shape, so nothing above it cares which one it is. A result holds the exact arguments, the program that was found, the exit code or the signal that ended it, whether it timed out or its output was cut, how long it took and the **raw output, verbatim**, standard output and error apart (`backend/app/tools/runner`). It is the record the audit trail and the results store keep.
+
+### What it guarantees
+
+- **Never a shell.** A program is started from an argument list. Quotes, `;`, `|`, `$(...)`, backticks, `*` and newlines in a value reach the program as plain text, and a request that names `sh`, `bash` and the other shells (even through a link under another name) is refused. Looking up the program uses a fixed search path, not the caller's.
+- **Another user.** The API's own account cannot become anyone else, so the container runs a small service, the **launcher** (`python -m app.tools.runner.launcher`, s6 service `toolrunner`), as root with only the capabilities the container already keeps. It listens on `/run/blindspot-tools/launcher.sock`, answers only the API's account (the kernel says who is asking), checks every request again as if it came from anyone, holds it to its own ceilings, and starts the program through `setpriv` as `blindspot-tools`: an account that owns nothing, with no other group, **no capabilities** and **no-new-privileges**. The launcher refuses to start if that account is root.
+- **A clean environment.** The program gets `PATH`, `HOME`, `TMPDIR` and `LANG`, and what the request names. It does not get the app's secret key, the DNS provider keys or anything else the container was started with. A request cannot set `PATH`, `LD_*`, `PYTHON*`, `BLINDSPOT_*` and the like.
+- **Limits.** CPU time, memory, processes, file size and open files are the operating system's limits on the process (`RunLimits`), and the wall clock is the timeout. When the timeout passes, or the output goes over its cap, the program **and everything it started** (the whole process group) is killed, and so is anything it left running when it ended. The output is kept up to the cap, exactly as written, and the result says `truncated` or `timed_out`. At most 8 programs run at once.
+- **A work directory.** Each run gets its own directory, owned by the tools user, as its working directory and `HOME`, and it is removed afterwards. It lives in `/run`, which is memory, so a run cannot fill the data volume.
+
+### Where it is checked
+
+The unit tests start real processes: shell characters, the timeout and the output cap (each checking that a child the program started is gone), the limits as the process sees them (`/proc/self/limits`), the environment, stopping and the launcher's checks on its socket, with `setpriv` replaced by a stand-in that records what it was told. The **container job** in CI then runs `python -m app.tools.runner.selftest` inside the built image, as the API's account, through the launcher: it has a program print its own `/proc/self/status` and checks that it ran as `blindspot-tools`, with empty capability sets, `NoNewPrivs` set and no groups; that its environment holds nothing it was not given; that it cannot read the app's secret key; and that a program that runs too long is stopped.
+
+### What it cannot do
+
+The container has no `NET_RAW`, so tools that need raw sockets (nmap's SYN scan, `-O`) fall back to what an unprivileged user can do, or say they cannot run. The Docker runner is for those. Outside the container there is no launcher: set `BLINDSPOT_TOOLS_SOCKET` to one, or the app has no runner and the missions API answers `no_runner`.
+
+| Setting                       | Default                            | What it is                                                    |
+| ----------------------------- | ---------------------------------- | ------------------------------------------------------------- |
+| `BLINDSPOT_TOOLS_SOCKET`      | the launcher's socket in the image | Where the API finds the launcher; empty means no local runner |
+| `BLINDSPOT_TOOLS_USER`        | `blindspot-tools`                  | The account programs run as (launcher)                        |
+| `BLINDSPOT_TOOLS_CLIENT_USER` | `blindspot`                        | The only account the launcher answers (launcher)              |
+| `BLINDSPOT_TOOLS_WORK`        | `/run/blindspot-work`              | Where each run's directory is made (launcher)                 |
 
 ## The API
 

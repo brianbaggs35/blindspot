@@ -19,6 +19,7 @@ from app.errors import install_error_handlers
 from app.log import configure_logging
 from app.routers import ROUTERS
 from app.setup.acme import JobBoard, renewal_loop
+from app.tools.runner import build_runner
 from app.vault import open_vault
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -49,6 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # Agents run only once a tool runner is connected: whatever connects one sets this to a
     # MissionSupervisor (and starts it). Until then the missions API answers "no_runner".
     app.state.missions = None
+    app.state.tool_runner = build_runner(get_settings().tools_socket)
     await app.state.setup_gate.prepare(app.state.database)
     # A certificate that app installed is renewed when it is nearly due (see app.setup.acme).
     renewals = asyncio.create_task(renewal_loop(app.state.acme_jobs, get_settings()))
