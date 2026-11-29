@@ -11,6 +11,7 @@ from app.auth.audit_routes import router as audit_router
 from app.auth.passkey_routes import router as passkey_router
 from app.auth.routes import router as auth_router
 from app.auth.users import router as users_router
+from app.chat.routes import router as chat_router
 from app.dashboard.routes import router as dashboard_router
 from app.findings.routes import router as findings_router
 from app.health import router as health_router
@@ -29,6 +30,7 @@ from app.tools.settings_routes import router as tool_settings_router
 ROUTERS: list[APIRouter] = [
     health_router,
     dashboard_router,
+    chat_router,
     auth_router,
     passkey_router,
     users_router,

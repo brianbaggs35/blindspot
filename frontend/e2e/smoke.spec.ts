@@ -66,17 +66,17 @@ test.describe("smoke", () => {
     const menu = page.getByRole("navigation", { name: "Main" });
     await expect(menu.getByText("Overview")).toBeInViewport();
     await page.getByRole("button", { name: "Collapse the menu" }).click();
-    await expect(page.locator(".v-navigation-drawer")).toHaveClass(/v-navigation-drawer--rail/);
+    await expect(page.locator("#main-menu")).toHaveClass(/v-navigation-drawer--rail/);
     await page.reload();
-    await expect(page.locator(".v-navigation-drawer")).toHaveClass(/v-navigation-drawer--rail/);
+    await expect(page.locator("#main-menu")).toHaveClass(/v-navigation-drawer--rail/);
 
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.getByRole("button", { name: "Open the menu" })).toBeVisible();
-    await expect(page.locator(".v-navigation-drawer")).not.toBeInViewport();
+    await expect(page.locator("#main-menu")).not.toBeInViewport();
     await page.getByRole("button", { name: "Open the menu" }).click();
-    await expect(page.locator(".v-navigation-drawer")).toBeInViewport();
+    await expect(page.locator("#main-menu")).toBeInViewport();
     await menu.getByRole("link", { name: "Overview" }).click();
-    await expect(page.locator(".v-navigation-drawer")).not.toBeInViewport();
+    await expect(page.locator("#main-menu")).not.toBeInViewport();
   });
 
   test("the command palette opens with Ctrl+K, finds an action and runs it", async ({ page }) => {

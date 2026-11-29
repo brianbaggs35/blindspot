@@ -94,6 +94,24 @@ export async function api<T = undefined>(method: Method, path: string, body?: un
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** Start a request whose answer arrives in pieces (server-sent events); the caller reads the body. */
+export async function openStream(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const response = await send(path, {
+    method: "POST",
+    headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    ...(signal === undefined ? {} : { signal }),
+  });
+  if (response.body === null) {
+    throw new ApiError(0, "network", "Blindspot did not send an answer.");
+  }
+  return response.body;
+}
+
 /** Send a file as the whole request body (the API reads the bytes as they are). */
 export async function upload<T>(path: string, file: Blob): Promise<T> {
   const response = await send(path, {
