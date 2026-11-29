@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiPause, mdiPlay, mdiStop } from "@mdi/js";
+import { mdiPause, mdiPlay, mdiRadar, mdiStop } from "@mdi/js";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import {
   STATUS_COLORS,
@@ -120,6 +120,13 @@ const budget = computed(() => mission.value?.budget);
           {{ duration(budget.seconds) }}
         </span>
         <v-spacer />
+        <v-btn
+          variant="text"
+          :prepend-icon="mdiRadar"
+          :to="{ name: 'pentest-mission', params: { id: pentestId, mid: missionId } }"
+        >
+          Mission control
+        </v-btn>
         <template v-if="canEdit">
           <v-btn
             v-if="mission.status === 'running'"
