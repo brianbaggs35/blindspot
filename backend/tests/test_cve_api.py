@@ -572,8 +572,9 @@ async def test_the_loop_waits_downloads_survives_a_failure_and_goes_on_until_can
 
     monkeypatch.setattr(refresh.asyncio, "sleep", sleep)
     fake = FakeEnrichment()
+    database = FakeDatabase()
     with pytest.raises(asyncio.CancelledError):
-        await refresh.refresh_loop(fake, FakeDatabase(), 6, first_delay=7)  # pyright: ignore[reportArgumentType]
+        await refresh.refresh_loop(fake, database, 6, first_delay=7)  # pyright: ignore[reportArgumentType]
     assert waits == [7, 6 * 3600, 6 * 3600, 6 * 3600]
     assert fake.runs == 3  # the first one failed, and the loop did not stop
 

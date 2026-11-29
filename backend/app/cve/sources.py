@@ -14,7 +14,7 @@ import csv
 import gzip
 import io
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
@@ -400,22 +400,27 @@ class OsvSource:
 _CIRCL_METRICS: Final = ("cvssV4_0", "cvssV3_1", "cvssV3_0", "cvssV2_0")
 
 
-def _circl_metric(containers: dict[str, Any]) -> tuple[Decimal, str, str, str | None] | None:
+def _circl_metrics(containers: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Every CVSS block of a record, the newest version of CVSS first."""
     sections = [_dict(containers.get("cna")), *(_dict(one) for one in _list(containers.get("adp")))]
     for name in _CIRCL_METRICS:
         for section in sections:
             for metric in _list(section.get("metrics")):
-                data = _dict(_dict(metric).get(name))
-                score = _score(data.get("baseScore"), Decimal(10))
-                vector = _text(data.get("vectorString"), 200)
-                if score is not None and vector:
-                    severity = data.get("baseSeverity")
-                    return (
-                        score,
-                        vector,
-                        _text(data.get("version"), 4),
-                        severity.lower() if isinstance(severity, str) else None,
-                    )
+                yield _dict(_dict(metric).get(name))
+
+
+def _circl_metric(containers: dict[str, Any]) -> tuple[Decimal, str, str, str | None] | None:
+    for data in _circl_metrics(containers):
+        score = _score(data.get("baseScore"), Decimal(10))
+        vector = _text(data.get("vectorString"), 200)
+        if score is not None and vector:
+            severity = data.get("baseSeverity")
+            return (
+                score,
+                vector,
+                _text(data.get("version"), 4),
+                severity.lower() if isinstance(severity, str) else None,
+            )
     return None
 
 

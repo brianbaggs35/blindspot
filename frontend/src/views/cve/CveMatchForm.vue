@@ -75,9 +75,9 @@ async function search() {
     <p v-if="found.length === 0" class="text-body-2" data-test="no-matches">
       No CVE was found for this product and version.
     </p>
-    <p v-else class="text-body-2 mb-3" role="status">
+    <output v-else class="d-block text-body-2 mb-3" aria-label="Number of matching CVEs">
       {{ found.length }} {{ found.length === 1 ? "CVE" : "CVEs" }}, the most worrying first.
-    </p>
+    </output>
     <CveCard v-for="one in found" :key="one.id" :cve="one">
       <template v-if="props.addable" #actions>
         <v-btn

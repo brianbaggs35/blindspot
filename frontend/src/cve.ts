@@ -48,7 +48,7 @@ export function cvssLook(severity: string | null): { color: string; label: strin
 /** "99.99%": a chance as a share, with no needless zeros, and never rounded up to a certainty. */
 export function share(chance: number): string {
   const percent = chance >= 1 ? 100 : Math.min(99.99, chance * 100);
-  return `${percent.toFixed(2).replace(/\.?0+$/, "")}%`;
+  return `${String(Number(percent.toFixed(2)))}%`;
 }
 
 export function epssWords(epss: CveEpss): string {
