@@ -18,6 +18,8 @@ from app.pentests.checklist import router as checklist_router
 from app.pentests.gate import router as gate_router
 from app.pentests.routes import router as pentests_router
 from app.results.routes import router as results_router
+from app.setup.routes import router as certificates_router
+from app.setup.routes import setup_router
 from app.terms.routes import router as terms_router
 from app.tools.policy_routes import router as tool_policy_router
 from app.tools.routes import router as tools_router
@@ -40,6 +42,8 @@ ROUTERS: list[APIRouter] = [
     missions_router,
     agents_router,
     terms_router,
+    setup_router,
+    certificates_router,
     tool_policy_router,
     tool_settings_router,
     tools_router,

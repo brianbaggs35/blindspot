@@ -112,8 +112,16 @@ test.describe("signing in and out", () => {
 test.describe("first-run setup", () => {
   test.use({ storageState: SIGNED_OUT });
 
-  test("the page guides the password and sends what was typed", async ({ page }) => {
+  const options = {
+    host: "",
+    https_port: 443,
+    available: true,
+    providers: [],
+  };
+
+  test("the wizard guides the account and sends what was typed", async ({ page }) => {
     let sent: unknown;
+    await page.route("**/api/setup/check", (route) => route.fulfill({ json: options }));
     await page.route("**/api/auth/setup", async (route) => {
       sent = route.request().postDataJSON();
       await route.fulfill({
@@ -121,6 +129,7 @@ test.describe("first-run setup", () => {
           id: "00000000-0000-7000-8000-000000000009",
           username: "first",
           display_name: "First",
+          email: "first@example.com",
           role: "admin",
           is_active: true,
           last_sign_in_at: null,
@@ -131,17 +140,30 @@ test.describe("first-run setup", () => {
     });
     await openSetup(page);
     await expect(page.getByRole("heading", { name: "Set up Blindspot", level: 1 })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "1. Setup code" })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
 
     await page.getByLabel("Setup code").fill("BLND-TEST-CODE-0001");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await page.getByLabel("Name", { exact: true }).fill("First");
     await page.getByLabel("Username").fill("first");
-    await page.getByLabel("Name (optional)").fill("First");
+    await page.getByLabel("Email").fill("first@example.com");
     const rules = page.getByRole("list", { name: "Password rules" });
     await expect(rules).toContainText("At least 12 characters (not yet)");
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await expect(rules).toContainText("At least 12 characters (done)");
     await page.getByLabel("Type the password again").fill("something different");
     await expect(page.getByText("The two passwords are different.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
     await page.getByLabel("Type the password again").fill(PASSWORD);
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByLabel("Which certificate should Blindspot use?")).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("first@example.com")).toBeVisible();
     await page.getByRole("button", { name: "Create the administrator" }).click();
 
     await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
@@ -149,12 +171,13 @@ test.describe("first-run setup", () => {
       setup_code: "BLND-TEST-CODE-0001",
       username: "first",
       display_name: "First",
+      email: "first@example.com",
       password: PASSWORD,
     });
   });
 
-  test("a refused code is shown and the form stays", async ({ page }) => {
-    await page.route("**/api/auth/setup", (route) =>
+  test("a refused code is shown and the wizard stays on its first step", async ({ page }) => {
+    await page.route("**/api/setup/check", (route) =>
       route.fulfill({
         status: 403,
         contentType: "application/problem+json",
@@ -163,11 +186,9 @@ test.describe("first-run setup", () => {
     );
     await openSetup(page);
     await page.getByLabel("Setup code").fill("wrong");
-    await page.getByLabel("Username").fill("first");
-    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-    await page.getByLabel("Type the password again").fill(PASSWORD);
-    await page.getByRole("button", { name: "Create the administrator" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(alertOn(page)).toContainText("setup code is not right");
+    await expect(page.getByLabel("Setup code")).toBeVisible();
     await expect(page).toHaveURL(/\/setup/);
   });
 });

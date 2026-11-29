@@ -116,6 +116,7 @@ async def setup(
         session,
         username=username,
         display_name=body.display_name,
+        email=body.email,
         role=Role.ADMIN,
         password=body.password,
     )

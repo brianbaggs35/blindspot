@@ -19,10 +19,14 @@ esac
 
 # --- Directories --------------------------------------------------------------------------
 umask 077
-mkdir -p "$PGDATA" "$CERTS" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters"
+mkdir -p "$PGDATA" "$CERTS" "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters"
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
-chown blindspot:blindspot "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters"
+chown blindspot:blindspot "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters"
+# The API writes the certificate it gets from Let's Encrypt here; certsync (root) reads it.
+mkdir -p "$CERTS/acme"
+chown blindspot:blindspot "$CERTS/acme"
+chmod 0700 "$CERTS/acme"
 
 # --- Secret key -----------------------------------------------------------------------------
 # The key that seals every stored credential. When it is supplied (BLINDSPOT_SECRET_KEY, or
@@ -54,12 +58,26 @@ chown nginx:nginx "$TLS"
 chmod 0700 "$TLS"
 
 # --- TLS certificate ------------------------------------------------------------------------
-# Use the certificate in /certs when there is one (Let's Encrypt, or your own); otherwise make a
+# The first of these that is there is used: the certificate in /certs (your own, or one you manage
+# with Let's Encrypt yourself); the one the setup wizard got from Let's Encrypt and installed in
+# /data/certs/acme (the certsync service swaps in a renewed one while the container runs); or a
 # self-signed one that lasts a year and is made again when it has less than 30 days left.
+ACME_CERTS="$CERTS/acme"
+acme_usable=0
+if [ -s "$ACME_CERTS/fullchain.pem" ] && [ -s "$ACME_CERTS/privkey.pem" ] \
+  && openssl x509 -in "$ACME_CERTS/fullchain.pem" -noout -checkend 0 > /dev/null 2>&1 \
+  && [ "$(openssl x509 -in "$ACME_CERTS/fullchain.pem" -noout -pubkey 2> /dev/null | sha256sum)" \
+    = "$(openssl pkey -in "$ACME_CERTS/privkey.pem" -pubout 2> /dev/null | sha256sum)" ]; then
+  acme_usable=1
+fi
 if [ -r /certs/fullchain.pem ] && [ -r /certs/privkey.pem ]; then
   log "using the certificate in /certs"
   cert=/certs/fullchain.pem
   key=/certs/privkey.pem
+elif [ "$acme_usable" = 1 ]; then
+  log "using the Let's Encrypt certificate from the setup wizard"
+  cert="$ACME_CERTS/fullchain.pem"
+  key="$ACME_CERTS/privkey.pem"
 else
   cert="$CERTS/selfsigned.pem"
   key="$CERTS/selfsigned.key"

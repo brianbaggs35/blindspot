@@ -6,6 +6,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+### Added
+
+- The setup wizard: the first-run page is now four steps (setup code, your account, HTTPS, finish). It asks for a name, a username, an email address and a password, and can get a free Let's Encrypt certificate for your host name and install it. The certificate is proved through your DNS provider's API (IONOS, Cloudflare, Amazon Route 53, DigitalOcean, Hetzner, GoDaddy, Namecheap, OVH, Gandi, Porkbun, deSEC, Linode and Vultr) with acme.sh; the provider's keys go in the `.env` file next to `compose.yaml` (see `.env.example`) and are never typed into the page or shown. A test run against Let's Encrypt's staging service, with a progress bar, checks the keys before anything is created, and the real certificate is requested when you finish. A certificate watcher in the container moves a new or renewed certificate to nginx and reloads it, and the certificate is renewed when 30 days are left. After the first administrator exists every setup route answers `404`. Accounts now have an email address (shown to administrators, editable) and administrators can request and follow certificates through `/api/certificates`.
+
 ## [0.0.2] - 2026-11-29
 
 The second version: the security tools and the agents. It adds the tool manifests and registry, the scope guard and permission policy, the core tool pack, the results pages, the agent runtime, the Agents page, findings and the Tools page, and `make up`, `make down` and `make delete`. The tool runner that executes a mission's steps comes in the next version, so missions still answer `no_runner`.

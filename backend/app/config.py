@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     public_https_port: int = Field(default=443, ge=1, le=65535)
     # The whole origin, when the two above are not enough (for example behind another proxy).
     public_origin: str | None = None
+    # The ACME client (acme.sh) that the setup wizard and the certificate page run, and how long a
+    # run may take (DNS can be slow to update). Tests and development point this at a stand-in.
+    acme_bin: str = "acme.sh"
+    acme_timeout_seconds: int = Field(default=900, ge=10, le=7200)
     passkey_challenge_minutes: int = Field(default=5, ge=1, le=60)
     passkey_failures: int = Field(default=10, ge=3, le=1000)
 

@@ -13,8 +13,9 @@ There are no default credentials. Until the first administrator exists, the API 
 {"message": "No administrator exists yet. Open the app and enter this setup code to create one: BLND-7K2M-QX9P-HT4C", ...}
 ```
 
-Read it with `docker logs blindspot`, then open the app and give the code with a username and a
-password. Setup works once: after the first account exists, the endpoint answers `409`. The code
+Read it with `docker logs blindspot`, then open the app: a wizard asks for the code, then your
+name, username, email and password, and then how HTTPS should work ([Setup wizard](setup.md)).
+Setup works once: after the first account exists, the endpoint answers `409`. The code
 is made again at each start while no account exists, so an old code never works. Guessing it is
 throttled like a failed sign-in.
 
@@ -100,26 +101,27 @@ add their own events. Administrators read it with `GET /api/audit`, newest first
 
 ## API
 
-| Route                                                      | Who       | What                                           |
-| ---------------------------------------------------------- | --------- | ---------------------------------------------- |
-| `GET /api/auth/status`                                     | anyone    | Is setup needed, and who is signed in          |
-| `POST /api/auth/setup`                                     | anyone    | The first administrator (needs the setup code) |
-| `POST /api/auth/login`                                     | anyone    | Sign in                                        |
-| `POST /api/auth/logout`                                    | signed in | Sign out of this browser                       |
-| `GET /api/auth/me`                                         | signed in | Who you are                                    |
-| `POST /api/auth/password`                                  | signed in | Change your password                           |
-| `GET /api/auth/sessions`                                   | signed in | Your sessions                                  |
-| `DELETE /api/auth/sessions/{id}`                           | signed in | End one of them                                |
-| `GET /api/auth/passkeys`                                   | signed in | Your passkeys                                  |
-| `POST /api/auth/passkeys/register/options`, `.../register` | signed in | Add a passkey (asks for the password)          |
-| `PATCH/DELETE /api/auth/passkeys/{id}`                     | signed in | Rename, or remove (asks for the password)      |
-| `POST /api/auth/passkeys/login/options`, `.../login`       | anyone    | Sign in with a passkey                         |
-| `GET/POST /api/users`                                      | admin     | List and add accounts                          |
-| `PATCH/DELETE /api/users/{id}`                             | admin     | Change (name, role, on or off) or remove       |
-| `POST /api/users/{id}/password`                            | admin     | Set a new password                             |
-| `POST /api/users/{id}/sign-out`                            | admin     | Sign the account out everywhere                |
-| `GET /api/audit`                                           | admin     | The audit trail                                |
-| `GET /api/terms`, `POST /api/terms/accept`                 | signed in | Read and accept the [terms of use](terms.md)   |
+| Route                                                      | Who       | What                                                                                                      |
+| ---------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /api/auth/status`                                     | anyone    | Is setup needed, and who is signed in                                                                     |
+| `POST /api/auth/setup`                                     | anyone    | The first administrator (needs the setup code)                                                            |
+| `POST /api/setup/check`, `/tls/verify`, `/tls/status`      | anyone    | The wizard's HTTPS step; setup code needed, `404` once an administrator exists ([Setup wizard](setup.md)) |
+| `POST /api/auth/login`                                     | anyone    | Sign in                                                                                                   |
+| `POST /api/auth/logout`                                    | signed in | Sign out of this browser                                                                                  |
+| `GET /api/auth/me`                                         | signed in | Who you are                                                                                               |
+| `POST /api/auth/password`                                  | signed in | Change your password                                                                                      |
+| `GET /api/auth/sessions`                                   | signed in | Your sessions                                                                                             |
+| `DELETE /api/auth/sessions/{id}`                           | signed in | End one of them                                                                                           |
+| `GET /api/auth/passkeys`                                   | signed in | Your passkeys                                                                                             |
+| `POST /api/auth/passkeys/register/options`, `.../register` | signed in | Add a passkey (asks for the password)                                                                     |
+| `PATCH/DELETE /api/auth/passkeys/{id}`                     | signed in | Rename, or remove (asks for the password)                                                                 |
+| `POST /api/auth/passkeys/login/options`, `.../login`       | anyone    | Sign in with a passkey                                                                                    |
+| `GET/POST /api/users`                                      | admin     | List and add accounts                                                                                     |
+| `PATCH/DELETE /api/users/{id}`                             | admin     | Change (name, role, on or off) or remove                                                                  |
+| `POST /api/users/{id}/password`                            | admin     | Set a new password                                                                                        |
+| `POST /api/users/{id}/sign-out`                            | admin     | Sign the account out everywhere                                                                           |
+| `GET /api/audit`                                           | admin     | The audit trail                                                                                           |
+| `GET /api/terms`, `POST /api/terms/accept`                 | signed in | Read and accept the [terms of use](terms.md)                                                              |
 
 An administrator cannot change the role or status of, or delete, their own account, so there is
 always one administrator who can sign in.

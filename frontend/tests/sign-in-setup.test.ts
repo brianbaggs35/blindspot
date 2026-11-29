@@ -1,12 +1,9 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PasskeyCancelled } from "../src/passkeys";
-import SetupView from "../src/views/SetupView.vue";
 import SignInView from "../src/views/SignInView.vue";
 import ForbiddenView from "../src/views/ForbiddenView.vue";
 import { admin, mockApi, mountWithApp } from "./helpers";
-
-const GOOD = "violet harbour lantern 2026";
 
 afterEach(() => {
   vi.doUnmock("../src/passkeys");
@@ -111,75 +108,6 @@ describe("SignInView", () => {
     failure = new Error("boom");
     await click();
     expect(wrapper.get("[role=alert]").text()).toBe("Something went wrong. Try again.");
-  });
-});
-
-describe("SetupView", () => {
-  async function setup() {
-    return mountWithApp(SetupView, "/setup", {}, { user: null, setupRequired: true });
-  }
-
-  const fields = {
-    "input[autocomplete=off]": "BLND-AAAA-BBBB-CCCC",
-    "input[autocomplete=username]": "ada",
-    "input[autocomplete=name]": "Ada",
-  };
-
-  it("makes the administrator and goes to the overview", async () => {
-    const { calls } = mockApi({ "POST /api/auth/setup": { json: admin } });
-    const { wrapper, router, auth } = await setup();
-    await fill(wrapper, fields);
-    const passwords = wrapper.findAll("input[autocomplete=new-password]");
-    await passwords[0]?.setValue(GOOD);
-    await passwords[1]?.setValue(GOOD);
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(calls[0]?.body).toEqual({
-      setup_code: "BLND-AAAA-BBBB-CCCC",
-      username: "ada",
-      display_name: "Ada",
-      password: GOOD,
-    });
-    expect(auth.user).toEqual(admin);
-    await vi.waitFor(() => {
-      expect(router.currentRoute.value.path).toBe("/");
-    });
-  });
-
-  it("checks the rules and the repeat before asking the API", async () => {
-    const { fetchMock } = mockApi({});
-    const { wrapper } = await setup();
-    await fill(wrapper, fields);
-    const passwords = wrapper.findAll("input[autocomplete=new-password]");
-    await passwords[0]?.setValue("short");
-    await passwords[1]?.setValue("short");
-    await wrapper.get("form").trigger("submit");
-    expect(wrapper.get("[role=alert]").text()).toContain("password rules");
-    await passwords[0]?.setValue(GOOD);
-    await passwords[1]?.setValue("different");
-    expect(wrapper.text()).toContain("The two passwords are different.");
-    await wrapper.get("form").trigger("submit");
-    expect(fetchMock).not.toHaveBeenCalled();
-    await passwords[1]?.setValue("");
-    expect(wrapper.text()).not.toContain("The two passwords are different.");
-  });
-
-  it("shows what the API refused", async () => {
-    mockApi({
-      "POST /api/auth/setup": {
-        status: 403,
-        json: { code: "setup_code_invalid", title: "That setup code is not right" },
-      },
-    });
-    const { wrapper, router } = await setup();
-    await fill(wrapper, fields);
-    const passwords = wrapper.findAll("input[autocomplete=new-password]");
-    await passwords[0]?.setValue(GOOD);
-    await passwords[1]?.setValue(GOOD);
-    await wrapper.get("form").trigger("submit");
-    await flushPromises();
-    expect(wrapper.get("[role=alert]").text()).toContain("setup code is not right");
-    expect(router.currentRoute.value.name).toBe("setup");
   });
 });
 

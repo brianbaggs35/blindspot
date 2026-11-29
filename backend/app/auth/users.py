@@ -62,6 +62,7 @@ async def add_user(
                 session,
                 username=username,
                 display_name=body.display_name,
+                email=body.email,
                 role=body.role,
                 password=body.password,
             )
@@ -89,6 +90,8 @@ async def change_user(
         _not_yourself(who, user, "change the role or status of")
     if body.display_name is not None:
         user.display_name = body.display_name or user.username
+    if body.email is not None:
+        user.email = body.email or None
     if body.role is not None:
         user.role = body.role.value
     if body.is_active is not None:

@@ -5,6 +5,7 @@ export interface User {
   id: string;
   username: string;
   display_name: string;
+  email: string | null;
   role: Role;
   is_active: boolean;
   last_sign_in_at: string | null;

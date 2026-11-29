@@ -52,6 +52,21 @@ dump="$(docker exec --user blindspot "$container" pg_dump --host /run/postgresql
 grep -q 'CREATE TABLE public.alembic_version' <<<"$dump"
 echo "pg_dump works"
 
+# acme.sh (the setup wizard's Let's Encrypt client) runs as the API's user, in a folder it may write.
+version="$(docker exec --user blindspot --env HOME=/tmp "$container" acme.sh --home /tmp/acme-smoke --version | tail -n 1)"
+if [[ -z "$version" ]]; then
+  echo "::error::acme.sh does not run as the blindspot user."
+  exit 1
+fi
+echo "acme.sh $version"
+
+# The certificate watcher is running next to nginx, the API and the database.
+if ! docker exec "$container" s6-svstat /run/s6/services/certsync | grep -q '^up '; then
+  echo "::error::The certsync service is not running."
+  exit 1
+fi
+echo "certsync is running"
+
 # Python, nginx and PostgreSQL are at least the versions the Dockerfile asks for.
 "$(dirname "${BASH_SOURCE[0]}")/check-runtime-versions.sh" "$container"
 

@@ -12,6 +12,7 @@ export const admin: User = {
   id: "00000000-0000-7000-8000-000000000001",
   username: "ada",
   display_name: "Ada Admin",
+  email: "ada@example.com",
   role: "admin",
   is_active: true,
   last_sign_in_at: "2026-11-20T10:00:00Z",
