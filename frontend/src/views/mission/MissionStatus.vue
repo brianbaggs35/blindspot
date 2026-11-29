@@ -12,6 +12,11 @@ const emit = defineEmits<{ act: [path: string] }>();
 
 const FINISHED = new Set(["completed", "cancelled", "failed"]);
 
+function colorOf(share: number): string {
+  if (share >= 100) return "error";
+  return share >= 80 ? "warning" : "primary";
+}
+
 const meters = computed(() => {
   const spent = props.mission.spent;
   const cap = props.mission.budget;
@@ -43,7 +48,7 @@ const meters = computed(() => {
   ];
   return rows.map((one) => ({
     ...one,
-    color: one.share >= 100 ? "error" : one.share >= 80 ? "warning" : "primary",
+    color: colorOf(one.share),
   }));
 });
 

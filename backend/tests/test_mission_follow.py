@@ -161,9 +161,13 @@ async def test_a_listener_that_cannot_start_says_why(
     broken = follow(
         "postgresql+psycopg://nobody@127.0.0.1:1/none", sessions, uuid.uuid4(), poll=0.1
     )
-    with pytest.raises(psycopg.OperationalError):
+
+    async def first() -> object:
         async with asyncio.timeout(10):
-            await anext(broken)
+            return await anext(broken)
+
+    with pytest.raises(psycopg.OperationalError):
+        await first()
 
 
 def test_each_kind_of_item_is_one_event_stream_frame() -> None:

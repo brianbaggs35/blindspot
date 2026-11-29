@@ -372,7 +372,7 @@ SLEEPER = (
 
 async def test_the_kill_switch_stops_every_run_that_is_going_and_what_each_started() -> None:
     sandbox = Sandbox()
-    assert await sandbox.kill_all() == 0  # nothing is running
+    assert sandbox.kill_all() == 0  # nothing is running
     running = [
         asyncio.create_task(sandbox.run(RunRequest((sys.executable, "-c", SLEEPER), RunLimits())))
         for _ in range(2)
@@ -382,13 +382,13 @@ async def test_the_kill_switch_stops_every_run_that_is_going_and_what_each_start
             break
         await asyncio.sleep(0.05)
     await asyncio.sleep(1.5)  # long enough for each to have started its child and said so
-    assert await sandbox.kill_all() == 2
+    assert sandbox.kill_all() == 2
     results = await asyncio.gather(*running)
     assert [one.signal for one in results] == [signal.SIGKILL, signal.SIGKILL]
     assert not any(one.timed_out for one in results)
     await asyncio.sleep(0.3)
     assert not any(alive(int(one.stdout.split()[0])) for one in results)
-    assert await sandbox.kill_all() == 0  # the runs are over and forgotten
+    assert sandbox.kill_all() == 0  # the runs are over and forgotten
 
 
 async def test_the_output_cap_kills_the_whole_process_group() -> None:
@@ -655,8 +655,9 @@ async def test_the_api_can_stop_what_the_launcher_is_running(socket_path: str) -
 
 
 async def test_a_launcher_that_cannot_be_reached_cannot_be_told_to_stop(tmp_path: Path) -> None:
+    runner = LocalRunner.at(str(tmp_path / "nothing.sock"))
     with pytest.raises(RunnerError, match="did not answer"):
-        await LocalRunner.at(str(tmp_path / "nothing.sock")).kill_all()
+        await runner.kill_all()
 
 
 async def test_a_stale_socket_is_replaced(tmp_path: Path) -> None:
