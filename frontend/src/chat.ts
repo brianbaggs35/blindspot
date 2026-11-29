@@ -86,9 +86,11 @@ export async function* eventsOf(stream: ReadableStream<Uint8Array>): AsyncGenera
       const { done, value } = await reader.read();
       if (done) break;
       pending += decoder.decode(value, { stream: true });
-      const blocks = pending.split("\n\n");
-      pending = blocks.pop() ?? "";
-      for (const block of blocks) {
+      const cut = pending.lastIndexOf("\n\n");
+      if (cut < 0) continue;
+      const whole = pending.slice(0, cut);
+      pending = pending.slice(cut + 2);
+      for (const block of whole.split("\n\n")) {
         const found = parseBlock(block);
         if (found !== null) yield found;
       }

@@ -49,6 +49,16 @@ describe("reading events", () => {
     });
   });
 
+  it("skips a block it does not understand between two it does", async () => {
+    const response = new Response(
+      'event: delta\ndata: {"text":"a"}\n\n: keep-alive\n\nevent: delta\ndata: {"text":"b"}\n\n',
+    );
+    expect(await all(response)).toEqual([
+      { name: "delta", text: "a" },
+      { name: "delta", text: "b" },
+    ]);
+  });
+
   it("leaves out what it does not understand", () => {
     expect(parseBlock("")).toBeNull();
     expect(parseBlock("event: delta")).toBeNull();

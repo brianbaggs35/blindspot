@@ -231,7 +231,7 @@ async def stream(  # the collaborators the tests swap
                     yield event("delta", {"text": piece})
             output = await result.get_output()
             usage = result.usage
-    except (AgentRunError, httpx2.HTTPError, OSError, TimeoutError) as error:
+    except (AgentRunError, httpx2.HTTPError, OSError) as error:  # a timeout is an OSError
         log.warning("the chat model did not answer: %s", type(error).__name__)
         yield event(
             "error", {"code": "model_failed", "message": "The model did not answer. Try again."}

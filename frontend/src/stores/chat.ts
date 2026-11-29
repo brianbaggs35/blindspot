@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { api, describe, openStream } from "../api/client";
-import { MAX_TURN, eventsOf, historyOf, type ChatMessage } from "../chat";
+import { MAX_TURN, eventsOf, historyOf, type ChatEvent, type ChatMessage } from "../chat";
 
 function blank(id: number, role: ChatMessage["role"], text: string): ChatMessage {
   return {
@@ -46,6 +46,24 @@ export const useChatStore = defineStore("chat", () => {
     clear();
   }
 
+  /** What one event of the answer changes in the message that shows it. */
+  function apply(shown: ChatMessage, event: ChatEvent): void {
+    if (event.name === "delta") {
+      shown.text += event.text;
+    } else if (event.name === "done") {
+      Object.assign(shown, {
+        text: event.done.text,
+        citations: event.done.citations,
+        action: event.done.action,
+        truncated: event.done.truncated,
+        state: "done",
+      });
+    } else {
+      shown.state = "failed";
+      shown.note = event.message;
+    }
+  }
+
   function stop(): void {
     controller?.abort();
   }
@@ -59,7 +77,7 @@ export const useChatStore = defineStore("chat", () => {
     const answer = blank(++counter, "assistant", "");
     messages.value.push(answer);
     // The pushed message is reactive; work on that one so changes are seen.
-    const shown = messages.value[messages.value.length - 1] as ChatMessage;
+    const shown = messages.value.at(-1) as ChatMessage;
     busy.value = true;
     controller = new AbortController();
     try {
@@ -73,20 +91,7 @@ export const useChatStore = defineStore("chat", () => {
       );
       for await (const event of eventsOf(stream)) {
         if (mine !== generation) return;
-        if (event.name === "delta") {
-          shown.text += event.text;
-        } else if (event.name === "done") {
-          Object.assign(shown, {
-            text: event.done.text,
-            citations: event.done.citations,
-            action: event.done.action,
-            truncated: event.done.truncated,
-            state: "done",
-          });
-        } else {
-          shown.state = "failed";
-          shown.note = event.message;
-        }
+        apply(shown, event);
       }
       if (shown.state === "streaming") {
         shown.state = "failed";
