@@ -13,6 +13,7 @@ from app.auth.passkey_routes import router as passkey_router
 from app.auth.routes import router as auth_router
 from app.auth.users import router as users_router
 from app.chat.routes import router as chat_router
+from app.cve.routes import router as cve_router
 from app.dashboard.routes import router as dashboard_router
 from app.findings.routes import router as findings_router
 from app.health import router as health_router
@@ -47,6 +48,7 @@ ROUTERS: list[APIRouter] = [
     pentests_router,
     results_router,
     findings_router,
+    cve_router,
     missions_router,
     agents_router,
     terms_router,

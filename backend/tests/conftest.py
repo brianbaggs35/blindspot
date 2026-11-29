@@ -27,6 +27,8 @@ def _fresh_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("BLINDSPOT_ENVIRONMENT", "test")
     monkeypatch.setenv("BLINDSPOT_RELEASE", "1.2.3")
     monkeypatch.setenv("BLINDSPOT_SECRET_KEY", TEST_SECRET_KEY)
+    # No test downloads the KEV and EPSS lists in the background; the tests that need them ask.
+    monkeypatch.setenv("BLINDSPOT_CVE_REFRESH_HOURS", "0")
     set_vault(None)
     get_settings.cache_clear()
     yield

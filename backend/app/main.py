@@ -14,6 +14,8 @@ from app.auth.csrf import csrf_guard
 from app.auth.ratelimit import FailureLimiter
 from app.auth.setup_code import SetupGate
 from app.config import get_settings
+from app.cve.refresh import refresh_loop
+from app.cve.service import Enrichment
 from app.db.session import Database
 from app.errors import install_error_handlers
 from app.log import configure_logging
@@ -51,14 +53,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # MissionSupervisor (and starts it). Until then the missions API answers "no_runner".
     app.state.missions = None
     app.state.tool_runner = build_runner(get_settings().tools_socket)
+    # The CVE cache: asked of public services, and its KEV and EPSS lists are downloaded daily.
+    app.state.cve = Enrichment.build()
     await app.state.setup_gate.prepare(app.state.database)
     # A certificate that app installed is renewed when it is nearly due (see app.setup.acme).
     renewals = asyncio.create_task(renewal_loop(app.state.acme_jobs, get_settings()))
+    downloads = asyncio.create_task(
+        refresh_loop(app.state.cve, app.state.database, get_settings().cve_refresh_hours)
+    )
     try:
         yield
     finally:
         renewals.cancel()
-        await asyncio.gather(renewals, return_exceptions=True)
+        downloads.cancel()
+        await asyncio.gather(renewals, downloads, return_exceptions=True)
         await app.state.acme_jobs.stop()
         missions = cast("MissionSupervisor | None", app.state.missions)
         if missions is not None:
