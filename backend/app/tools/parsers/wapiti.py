@@ -69,17 +69,12 @@ def _entries(group: object) -> list[JsonObject]:
     return [one for item in as_list(group) or [] if (one := as_object(item)) is not None]
 
 
-def parse_wapiti_json(data: bytes) -> ToolResult:
-    """The findings as issues, the fingerprints as technologies, and the anomalies as a warning."""
-    report = json_object_among_text(text_of(data), "vulnerabilities", "infos")
-    vulnerabilities = as_object(report.get("vulnerabilities")) if report is not None else None
-    if report is None or vulnerabilities is None:
-        raise ParseError("The output is not a Wapiti report")
-    found = Collector()
+def _gather(
+    found: Collector, vulnerabilities: JsonObject, where: str | None
+) -> tuple[list[Issue], list[Technology]]:
+    """The issues and the technologies in the report's categories, up to the caps."""
     issues: list[Issue] = []
     technologies: list[Technology] = []
-    infos = as_object(report.get("infos")) or {}
-    where = clip(infos.get("target"))
     for category, group in vulnerabilities.items():
         for entry in _entries(group):
             if category.startswith(_FINGERPRINT):
@@ -88,6 +83,18 @@ def parse_wapiti_json(data: bytes) -> ToolResult:
                     found.add(technologies, technology)
             elif not found.add(issues, _issue(category, entry)):
                 break
+    return issues, technologies
+
+
+def parse_wapiti_json(data: bytes) -> ToolResult:
+    """The findings as issues, the fingerprints as technologies, and the anomalies as a warning."""
+    report = json_object_among_text(text_of(data), "vulnerabilities", "infos")
+    vulnerabilities = as_object(report.get("vulnerabilities")) if report is not None else None
+    if report is None or vulnerabilities is None:
+        raise ParseError("The output is not a Wapiti report")
+    found = Collector()
+    infos = as_object(report.get("infos")) or {}
+    issues, technologies = _gather(found, vulnerabilities, clip(infos.get("target")))
     anomalies = as_object(report.get("anomalies")) or {}
     count = sum(len(_entries(group)) for group in anomalies.values())
     if count:
