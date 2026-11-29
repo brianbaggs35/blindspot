@@ -6,6 +6,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+### Changed
+
+- SonarQube setup: two test files no longer contain a literal replacement character (Sonar warned about invalid UTF-8; they now write it as an escape), the test folders are named in `sonar-project.properties`, and the YAML and JSON analysers and two secret-detection rules Sonar offers behind feature flags are switched on.
+
 ### Added
 
 - A `.env` file for the ports: when 443 or 80 is taken on a machine that runs several containers, set `BLINDSPOT_HTTPS_PORT` and `BLINDSPOT_HTTP_PORT` in a `.env` file next to `compose.yaml` (copy `.env.example`). `make up` now prints the address with the port from that file, and the compose lifecycle test in CI runs on ports chosen this way.
