@@ -40,12 +40,19 @@ async def find_user(session: AsyncSession, username: str) -> User | None:
 
 
 async def create_user(
-    session: AsyncSession, *, username: str, display_name: str, role: Role, password: str
+    session: AsyncSession,
+    *,
+    username: str,
+    display_name: str,
+    role: Role,
+    password: str,
+    email: str | None = None,
 ) -> User:
     """Add an account."""
     user = User(
         username=username,
         display_name=display_name.strip() or username,
+        email=email or None,
         role=role.value,
         password_hash=await hash_password(password),
     )

@@ -1,5 +1,6 @@
 """The application factory."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -17,6 +18,7 @@ from app.db.session import Database
 from app.errors import install_error_handlers
 from app.log import configure_logging
 from app.routers import ROUTERS
+from app.setup.acme import JobBoard, renewal_loop
 from app.vault import open_vault
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -48,9 +50,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # MissionSupervisor (and starts it). Until then the missions API answers "no_runner".
     app.state.missions = None
     await app.state.setup_gate.prepare(app.state.database)
+    # A certificate that app installed is renewed when it is nearly due (see app.setup.acme).
+    renewals = asyncio.create_task(renewal_loop(app.state.acme_jobs, get_settings()))
     try:
         yield
     finally:
+        renewals.cancel()
+        await asyncio.gather(renewals, return_exceptions=True)
+        await app.state.acme_jobs.stop()
         missions = cast("MissionSupervisor | None", app.state.missions)
         if missions is not None:
             await missions.stop()
@@ -78,6 +85,7 @@ def create_app() -> FastAPI:
     )
     chosen = settings.setup_code.get_secret_value() if settings.setup_code else None
     app.state.setup_gate = SetupGate(chosen)
+    app.state.acme_jobs = JobBoard()
     # The last one added runs first: the request id is made before anything can refuse a request.
     app.middleware("http")(csrf_guard)
     app.middleware("http")(add_request_id)

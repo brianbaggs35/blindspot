@@ -31,6 +31,7 @@ Blindspot is a self-hosted platform for **web application penetration testing wi
 | [Continuous integration](docs/how-to/ci.md)                     | Every CI workflow and check, how to run them locally, branch protection setup                                                            |
 | [Running the container](docs/how-to/container.md)               | Start it, ports, certificates, what is stored where, and how it is locked down                                                           |
 | [The database](docs/how-to/database.md)                         | The socket, the shared columns, sessions, migrations and how to add a table                                                              |
+| [Setup wizard and HTTPS](docs/how-to/setup.md)                  | The first-run wizard, the Let's Encrypt certificate through your DNS provider, the `.env` keys, renewal and the API                      |
 | [Accounts and sign-in](docs/how-to/accounts.md)                 | First-run setup, passwords, sessions, roles, lockout, CSRF and the audit trail                                                           |
 | [Secrets and the vault](docs/how-to/secrets.md)                 | How credentials are sealed, the app secret key, rotating it, and what logs never show                                                    |
 | [AI providers and spend](docs/how-to/ai-providers.md)           | Provider kinds, sealed keys, the address guard, test and fetch models, prompt caching, prices and budgets                                |

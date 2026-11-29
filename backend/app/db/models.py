@@ -103,6 +103,8 @@ class User(UUIDPrimaryKey, Timestamps, Base):
 
     username: Mapped[str] = mapped_column(String(64), unique=True)
     display_name: Mapped[str] = mapped_column(String(100))
+    # Where this person can be reached, and the address the HTTPS certificate is registered to.
+    email: Mapped[str | None] = mapped_column(String(254), default=None)
     role: Mapped[str] = mapped_column(String(16), default=Role.VIEWER.value)
     # The Argon2id hash, sealed by the vault on top of being a hash.
     password_hash: Mapped[str] = mapped_column(SealedString(Purpose.AUTH))

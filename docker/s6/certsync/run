@@ -1,0 +1,36 @@
+#!/bin/sh
+# Keeps nginx on the certificate the setup wizard (or a renewal) installed. The API runs as an
+# unprivileged user and cannot touch nginx, so it leaves the new certificate and its key in
+# /data/certs/acme, and this service, which runs as root, checks them and moves them to where
+# nginx reads them, then asks nginx to reload. A certificate you put in /certs yourself always wins.
+ACME=/data/certs/acme
+TLS=/run/blindspot/tls
+
+# 0 when the certificate in $1 has not expired and the key in $2 belongs to it.
+usable() {
+  chain="$1"
+  key="$2"
+  openssl x509 -in "$chain" -noout -checkend 0 > /dev/null 2>&1 || return 1
+  from_cert="$(openssl x509 -in "$chain" -noout -pubkey 2> /dev/null | sha256sum)"
+  from_key="$(openssl pkey -in "$key" -pubout 2> /dev/null | sha256sum)"
+  [ "$from_cert" = "$from_key" ]
+}
+
+while :; do
+  if [ ! -r /certs/fullchain.pem ] \
+    && [ -s "$ACME/fullchain.pem" ] && [ -s "$ACME/privkey.pem" ] \
+    && { ! cmp -s "$ACME/fullchain.pem" "$TLS/fullchain.pem" || ! cmp -s "$ACME/privkey.pem" "$TLS/privkey.pem"; } \
+    && usable "$ACME/fullchain.pem" "$ACME/privkey.pem"; then
+    echo "certsync: installing the new certificate"
+    cp "$ACME/privkey.pem" "$TLS/privkey.pem.new"
+    cp "$ACME/fullchain.pem" "$TLS/fullchain.pem.new"
+    chown nginx:nginx "$TLS/privkey.pem.new" "$TLS/fullchain.pem.new"
+    chmod 0600 "$TLS/privkey.pem.new" "$TLS/fullchain.pem.new"
+    mv "$TLS/privkey.pem.new" "$TLS/privkey.pem"
+    mv "$TLS/fullchain.pem.new" "$TLS/fullchain.pem"
+    if [ -r /run/nginx/nginx.pid ] && kill -HUP "$(cat /run/nginx/nginx.pid)" 2> /dev/null; then
+      echo "certsync: nginx is using it"
+    fi
+  fi
+  sleep 15
+done

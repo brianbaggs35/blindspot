@@ -58,7 +58,13 @@ describe("auth store", () => {
     });
     const auth = useAuthStore();
     auth.$patch({ setupRequired: true });
-    await auth.setup({ setup_code: "c", username: "ada", display_name: "", password: "p" });
+    await auth.setup({
+      setup_code: "c",
+      username: "ada",
+      display_name: "",
+      email: "a@b.co",
+      password: "p",
+    });
     expect(auth.user).toEqual(admin);
     expect(auth.setupRequired).toBe(false);
     await auth.signIn("vic", "pw");

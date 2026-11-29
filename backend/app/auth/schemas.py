@@ -2,15 +2,41 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.db.models import Role
 
 Password = Annotated[str, Field(min_length=1, max_length=1024)]
 Username = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+MAX_EMAIL = 254
+
+
+def check_email(value: str) -> str:
+    """An address that has a name, one `@` and a domain with a dot, in lower case. This only
+    catches typos: whether the mailbox exists is not something the app can know."""
+    local, at, domain = value.partition("@")
+    labels = domain.split(".")
+    if (
+        not at
+        or not local
+        or len(local) > 64
+        or "@" in domain
+        or len(labels) < 2
+        or not all(labels)
+        or any(char.isspace() for char in value)
+    ):
+        raise ValueError("Use an address like name@example.com")
+    return value.casefold()
+
+
+Email = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=3, max_length=MAX_EMAIL),
+    AfterValidator(check_email),
+]
 
 
 class Strict(BaseModel):
@@ -27,6 +53,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     username: str
     display_name: str
+    email: str | None = None
     role: Role
     is_active: bool
     last_sign_in_at: datetime | None
@@ -47,6 +74,7 @@ class SetupIn(Strict):
     setup_code: Annotated[str, Field(min_length=1, max_length=64)]
     username: Username
     display_name: DisplayName = ""
+    email: Email | None = None
     password: Password
 
 
@@ -83,6 +111,7 @@ class UserCreateIn(Strict):
 
     username: Username
     display_name: DisplayName = ""
+    email: Email | None = None
     role: Role = Role.VIEWER
     password: Password
 
@@ -91,6 +120,7 @@ class UserUpdateIn(Strict):
     """Changes to an account; leave out what stays."""
 
     display_name: DisplayName | None = None
+    email: Email | Literal[""] | None = None
     role: Role | None = None
     is_active: bool | None = None
 

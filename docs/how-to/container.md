@@ -38,7 +38,8 @@ The image runs **Python 3.14.10**, **nginx 1.31.10** (mainline) and **PostgreSQL
 ## Certificates
 
 - **Self-signed (default):** made at the first start, valid for a year, made again when it has less than 30 days left. It lives in the `data` volume.
-- **Your own:** put `fullchain.pem` and `privkey.pem` in `./certs` and uncomment the `./certs:/certs:ro` volume in `compose.yaml`. They are copied at every start, so restart after renewing.
+- **Let's Encrypt (recommended):** the [setup wizard](setup.md) can get a free certificate for your host name through your DNS provider's API and install it. It is renewed automatically when 30 days are left. A restart keeps using it.
+- **Your own:** put `fullchain.pem` and `privkey.pem` in `./certs` and uncomment the `./certs:/certs:ro` volume in `compose.yaml`. They are copied at every start, so restart after renewing. A certificate in `./certs` always wins over the one from Let's Encrypt.
 - An expired certificate makes the container unhealthy.
 
 ## What is stored where

@@ -3,6 +3,7 @@
 import uuid
 
 import psycopg
+import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from tests.conftest import GOOD_PASSWORD, SAME_SITE, add_account, another_browser, app_of, set_up
@@ -200,6 +201,12 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("GET", "/api/ready"): "public",
         ("GET", "/api/auth/status"): "public",
         ("POST", "/api/auth/setup"): "public",
+        ("POST", "/api/setup/check"): "public",
+        ("POST", "/api/setup/tls/verify"): "public",
+        ("POST", "/api/setup/tls/status"): "public",
+        ("GET", "/api/certificates"): "admin",
+        ("POST", "/api/certificates/issue"): "admin",
+        ("GET", "/api/certificates/jobs/{job_id}"): "admin",
         ("POST", "/api/auth/login"): "public",
         ("POST", "/api/auth/logout"): "user",
         ("GET", "/api/auth/me"): "user",
@@ -369,6 +376,9 @@ def test_every_route_that_changes_something_needs_an_administrator_or_is_about_y
         "/api/auth/sessions/{session_id}",
         "/api/auth/login",
         "/api/auth/setup",
+        "/api/setup/check",
+        "/api/setup/tls/verify",
+        "/api/setup/tls/status",
         "/api/auth/passkeys/register/options",
         "/api/auth/passkeys/register",
         "/api/auth/passkeys/{passkey_id}",
@@ -407,3 +417,41 @@ def test_an_account_can_be_switched_off_and_on_again(api: TestClient, database_u
     assert browser.get("/api/auth/me").status_code == 401
     assert api.patch(f"/api/users/{ann}", json={"is_active": True}).json()["is_active"] is True
     assert another_browser(api, "ann").get("/api/auth/me").status_code == 200
+
+
+def test_accounts_can_have_an_email_address_that_is_kept_in_lower_case(api: TestClient) -> None:
+    set_up(api)
+    made = api.post(
+        "/api/users",
+        json={"username": "ann", "password": GOOD_PASSWORD, "email": " Ann@Example.COM "},
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["email"] == "ann@example.com"
+    ann = made.json()["id"]
+
+    changed = api.patch(f"/api/users/{ann}", json={"email": "ann@work.example.org"})
+    assert changed.json()["email"] == "ann@work.example.org"
+    cleared = api.patch(f"/api/users/{ann}", json={"email": ""})
+    assert cleared.json()["email"] is None
+    untouched = api.patch(f"/api/users/{ann}", json={"display_name": "Ann"})
+    assert untouched.json()["email"] is None
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        "ann",
+        "ann@",
+        "@example.com",
+        "ann@example",
+        "ann@@example.com",
+        "a nn@example.com",
+        "ann@.com",
+    ],
+)
+def test_an_email_address_that_cannot_be_one_is_refused(api: TestClient, email: str) -> None:
+    set_up(api)
+    made = api.post(
+        "/api/users", json={"username": "ann", "password": GOOD_PASSWORD, "email": email}
+    )
+    assert made.status_code == 422
