@@ -308,9 +308,9 @@ def test_deeply_nested_json_is_refused() -> None:
 
 
 def test_bytes_that_are_not_utf8_are_replaced_not_fatal() -> None:
-    assert "�" in text_of(b"caf\xe9")
+    assert "\ufffd" in text_of(b"caf\xe9")
     report = b'{"results": [{"url": "http://x/caf\xe9", "status": 200}]}'
-    assert parse_output("ffuf_json", "p.ffuf", report).http[0].url == "http://x/caf�"
+    assert parse_output("ffuf_json", "p.ffuf", report).http[0].url == "http://x/caf\ufffd"
 
 
 def test_an_unknown_parser_is_an_error() -> None:

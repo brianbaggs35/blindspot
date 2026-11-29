@@ -86,7 +86,7 @@ def test_a_response_answers_for_its_headers_and_body() -> None:
     assert response.headers_named("SET-COOKIE") == ["a=1", "b=2"]
     assert response.header("set-cookie") == "a=1"
     assert response.header("missing") is None
-    assert response.text() == "caf�"
+    assert response.text() == "caf\ufffd"
 
 
 # ---- csp
