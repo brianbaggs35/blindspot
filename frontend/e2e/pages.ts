@@ -17,6 +17,7 @@ export const pages: readonly PageEntry[] = [
   { name: "cve data", path: "/cve" },
   { name: "pentests", path: "/pentests" },
   { name: "agents", path: "/agents" },
+  { name: "agent studio", path: "/agents/studio" },
   { name: "methodologies", path: "/methodologies" },
   { name: "users", path: "/users" },
   { name: "audit log", path: "/audit" },

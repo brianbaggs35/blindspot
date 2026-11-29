@@ -920,3 +920,128 @@ export interface CveMatch {
   vendor?: string;
   ecosystem?: string;
 }
+
+// Agent Studio: what an agent is programmed with, where each value comes from, what an
+// administrator may narrow, and the versions of what was set.
+export interface StudioField {
+  name: string;
+  label: string;
+  value: unknown;
+  source: string;
+}
+
+export interface StudioTool {
+  id: string;
+  name: string;
+  risk: RiskClass;
+  approval: "auto" | "ask" | "deny";
+  explain: string;
+  takes_targets: boolean;
+  reads_source: boolean;
+  allowed: boolean;
+  installed: boolean;
+}
+
+export interface StudioPrompt {
+  agent: string;
+  label: string;
+  version: number;
+  text: string;
+}
+
+export interface StudioModel {
+  provider: string | null;
+  model: string | null;
+  source: string;
+}
+
+export interface StudioPlaybook {
+  summary: string;
+  instructions: string;
+  source: string;
+  manual_review: boolean;
+  objectives: string[];
+  safe_steps: string[];
+  active_steps: string[];
+  intrusive_steps: string[];
+  evidence: string[];
+  success: string;
+  failure: string;
+  not_applicable: string[];
+}
+
+export interface StudioLayer {
+  level: string;
+  key: string;
+  label: string;
+  version: number | null;
+  config: Record<string, unknown>;
+}
+
+export interface StudioAgent {
+  kind: "commander" | "category" | "test";
+  id: string;
+  name: string;
+  about: string;
+  model_driven: boolean;
+  category: string | null;
+  risk_class: RiskClass | null;
+  playbook: StudioPlaybook | null;
+  prompts: StudioPrompt[];
+  tools: StudioTool[];
+  model: StudioModel | null;
+  effective: StudioField[];
+  prompt_parts: { source: string; text: string }[];
+  layers: StudioLayer[];
+  memory: { reads: string[]; writes: string[] };
+  output_schema: Record<string, unknown> | null;
+}
+
+export interface StudioVersion {
+  version: number;
+  note: string;
+  created_at: string | null;
+  created_by: string | null;
+  rolled_back_from: number | null;
+  active: boolean;
+  config: Record<string, unknown>;
+}
+
+export interface StudioConfig {
+  level: string;
+  key: string;
+  label: string;
+  active: number | null;
+  config: Record<string, unknown>;
+  parent_tools: string[] | null;
+  versions: StudioVersion[];
+}
+
+export interface StudioChange {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface StudioProblem {
+  code: string;
+  field: string;
+  message: string;
+}
+
+export interface StudioPreview {
+  allowed: boolean;
+  problems: StudioProblem[];
+  changes: StudioChange[];
+}
+
+export interface StudioDryRun {
+  system_prompt: string;
+  system_prompt_version: number;
+  first_request: string;
+  model: StudioModel;
+  temperature: number | null;
+  tools: string[];
+  steps_left: number;
+  note: string;
+}
