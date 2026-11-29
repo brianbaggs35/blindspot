@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   ApiError,
+  openStream,
   describe as describeError,
   setSessionEndedHandler,
   waitWords,
@@ -10,6 +11,25 @@ import { mockApi } from "./helpers";
 
 afterEach(() => {
   setSessionEndedHandler(undefined);
+});
+
+describe("openStream", () => {
+  it("gives the body of an answer that comes in pieces", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("event: x\n\n"))),
+    );
+    const body = await openStream("/api/chat", { a: 1 });
+    expect(body).toBeInstanceOf(ReadableStream);
+  });
+
+  it("says so when there is no body to read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    );
+    await expect(openStream("/api/chat", {})).rejects.toMatchObject({ code: "network" });
+  });
 });
 
 describe("api", () => {

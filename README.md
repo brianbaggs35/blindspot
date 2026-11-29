@@ -43,6 +43,7 @@ Blindspot is a self-hosted platform for **web application penetration testing wi
 | [Agents and missions](docs/how-to/agents.md)                    | How a mission is planned and run, what no model can change, caps, approval, pause and cancel, and the API                                |
 | [Findings](docs/how-to/findings.md)                             | What a finding holds, CVSS rating, statuses, evidence and sealing, merging, import and export, and the API                               |
 | [The overview](docs/how-to/dashboard.md)                        | The page after sign-in: open findings, coverage, missions, approvals, AI spend and problems, and how it refreshes                        |
+| [The chat](docs/how-to/chat.md)                                 | The assistant panel: what it answers from, citations, the actions it can offer and how they are confirmed, cost and the API              |
 | [Terms and warnings](docs/how-to/terms.md)                      | The terms of use screen, how acceptance is kept and enforced, and the legal files in the repository                                      |
 | [Platform plan](docs/PLAN.md)                                   | Architecture, agents, tools, security, UI, CI, the PR stack and open questions                                                           |
 | [Agent framework comparison](docs/research/agent-frameworks.md) | Why Pydantic AI, and what else was considered                                                                                            |

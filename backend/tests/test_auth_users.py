@@ -265,6 +265,7 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("DELETE", "/api/tools/policy/grants/{grant_id}"): "admin",
         ("PUT", "/api/tools/policy/kill-switch"): "admin",
         ("GET", "/api/dashboard"): "user",
+        ("POST", "/api/chat"): "user",
         ("GET", "/api/tools/settings"): "user",
         ("PUT", "/api/tools/settings/default"): "admin",
         ("PUT", "/api/tools/settings/{tool_id}"): "admin",
@@ -386,6 +387,7 @@ def test_every_route_that_changes_something_needs_an_administrator_or_is_about_y
         "/api/auth/passkeys/login/options",
         "/api/auth/passkeys/login",
         "/api/terms/accept",
+        "/api/chat",  # a question; what it proposes is done through routes with their own policy
     }
     for route in routes():
         if (route.methods or set()) & {"POST", "PUT", "PATCH", "DELETE"}:

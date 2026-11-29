@@ -143,6 +143,25 @@ class Chosen:
     model: AiModel
 
 
+async def chosen_for(session: AsyncSession, role: AgentRole, who: str, fix: str) -> Chosen:
+    """The provider and model an administrator set for a role (both must be switched on)."""
+    row = (
+        await session.execute(
+            select(AiProvider, AiModel)
+            .join(AiModel, AiModel.provider_id == AiProvider.id)
+            .join(AiRoleDefault, AiRoleDefault.model_ref == AiModel.id)
+            .where(
+                AiRoleDefault.role == role.value,
+                AiModel.enabled.is_(True),
+                AiProvider.enabled.is_(True),
+            )
+        )
+    ).first()
+    if row is None:
+        raise AppError(409, "no_model", f"No model is set for {who}", fix)
+    return Chosen(row[0], row[1])
+
+
 class PydanticBrain:
     """The `Brain` of the engine, on the provider and model an administrator set for test agents."""
 
@@ -197,26 +216,9 @@ class PydanticBrain:
         return Verification(answer.confirmed, answer.reason, spend)
 
     async def _chosen(self, session: AsyncSession) -> Chosen:
-        row = (
-            await session.execute(
-                select(AiProvider, AiModel)
-                .join(AiModel, AiModel.provider_id == AiProvider.id)
-                .join(AiRoleDefault, AiRoleDefault.model_ref == AiModel.id)
-                .where(
-                    AiRoleDefault.role == ROLE.value,
-                    AiModel.enabled.is_(True),
-                    AiProvider.enabled.is_(True),
-                )
-            )
-        ).first()
-        if row is None:
-            raise AppError(
-                409,
-                "no_model",
-                "No model is set for test agents",
-                "Pick one in the AI settings, then resume the mission.",
-            )
-        return Chosen(row[0], row[1])
+        return await chosen_for(
+            session, ROLE, "test agents", "Pick one in the AI settings, then resume the mission."
+        )
 
     async def _ask[T](
         self,

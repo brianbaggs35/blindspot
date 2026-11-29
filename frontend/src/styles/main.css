@@ -294,3 +294,45 @@ pre,
 .bs-list li > a {
   overflow-wrap: anywhere;
 }
+
+/* The chat panel: a header, a log that scrolls, and the form at the bottom. */
+.bs-chat-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: calc(var(--bs-space) * 2);
+  gap: calc(var(--bs-space) * 2);
+}
+
+.bs-chat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--bs-space);
+}
+
+.bs-chat-head h2 {
+  flex: 1;
+}
+
+.bs-chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--bs-space) * 2);
+}
+
+.bs-chat-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bs-chat-message.user .bs-chat-text {
+  font-weight: 500;
+}
+
+.bs-chat-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bs-space);
+}

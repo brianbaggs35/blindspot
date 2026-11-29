@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   mdiAccountCircleOutline,
+  mdiChatOutline,
   mdiLogout,
   mdiMagnify,
   mdiMenu,
@@ -11,14 +12,17 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useDisplay, useTheme } from "vuetify";
+import ChatPanel from "./components/ChatPanel.vue";
 import CommandPalette from "./components/CommandPalette.vue";
 import NavMenu from "./components/NavMenu.vue";
 import { useAuthStore } from "./stores/auth";
+import { useChatStore } from "./stores/chat";
 import { useThemeStore } from "./stores/theme";
 import { useUiStore } from "./stores/ui";
 
 const themeStore = useThemeStore();
 const ui = useUiStore();
+const chat = useChatStore();
 const theme = useTheme();
 const route = useRoute();
 const router = useRouter();
@@ -125,6 +129,14 @@ function skipToContent() {
         @click="ui.openPalette()"
       />
       <v-btn
+        v-if="showMenu"
+        :icon="mdiChatOutline"
+        aria-label="Ask the assistant"
+        aria-controls="chat-panel"
+        :aria-expanded="chat.open"
+        @click="chat.toggle()"
+      />
+      <v-btn
         :icon="ui.effects ? mdiMotionPauseOutline : mdiMotionPlayOutline"
         :aria-label="effectsLabel"
         @click="ui.toggleEffects()"
@@ -164,6 +176,7 @@ function skipToContent() {
       <router-view />
     </v-main>
 
+    <ChatPanel v-if="showMenu" />
     <CommandPalette v-if="showMenu" />
   </v-app>
 </template>
