@@ -1,7 +1,7 @@
 """The tables. Later changes add models here and a migration in `migrations/versions`."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
@@ -10,6 +10,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -47,7 +48,13 @@ __all__ = [
     "AuditEvent",
     "AuthSession",
     "Base",
+    "CveEpss",
+    "CveFeed",
+    "CveKev",
+    "CveRecord",
+    "CveSetting",
     "Finding",
+    "FindingCve",
     "FindingEvent",
     "FindingEvidence",
     "Methodology",
@@ -831,4 +838,103 @@ class FindingEvent(UUIDPrimaryKey, Base):
     data: Mapped[Any] = mapped_column(JSONB, default=dict, server_default=EMPTY_OBJECT)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )
+
+
+CVE_ID = String(20)
+
+
+class CveRecord(Base):
+    """What one public source said about a CVE the last time it was asked: the description, the
+    CVSS score and vector, and the products it affects. It is a cache: `fetched_at` says how old
+    it is, and a record older than a day is asked for again when the network allows."""
+
+    __tablename__ = "cve_record"
+
+    cve_id: Mapped[str] = mapped_column(CVE_ID, primary_key=True)
+    source: Mapped[str] = mapped_column(String(8))
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    cvss_score: Mapped[Decimal | None] = mapped_column(Numeric(3, 1), default=None)
+    cvss_vector: Mapped[str | None] = mapped_column(String(200), default=None)
+    cvss_version: Mapped[str | None] = mapped_column(String(4), default=None)
+    severity: Mapped[str | None] = mapped_column(String(8), default=None)
+    published: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    modified: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    cpes: Mapped[Any] = mapped_column(JSONB, default=list, server_default=EMPTY_LIST)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )
+
+
+class CveKev(Base):
+    """A CVE on the CISA Known Exploited Vulnerabilities list (refreshed daily in bulk)."""
+
+    __tablename__ = "cve_kev"
+
+    cve_id: Mapped[str] = mapped_column(CVE_ID, primary_key=True)
+    vendor: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    product: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    name: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    added: Mapped[date | None] = mapped_column(Date, default=None)
+    due: Mapped[date | None] = mapped_column(Date, default=None)
+    ransomware: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    action: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class CveEpss(Base):
+    """The FIRST EPSS score of a CVE: the chance it is exploited in the next 30 days, and how it
+    ranks among all CVEs. (The source gives both as text; they are numbers here.)"""
+
+    __tablename__ = "cve_epss"
+
+    cve_id: Mapped[str] = mapped_column(CVE_ID, primary_key=True)
+    epss: Mapped[Decimal] = mapped_column(Numeric(7, 5))
+    percentile: Mapped[Decimal] = mapped_column(Numeric(7, 5))
+    score_date: Mapped[date | None] = mapped_column(Date, default=None)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )
+
+
+class CveFeed(Base):
+    """A bulk feed (the KEV list, the EPSS scores): the validators of the last download, so the
+    next one is a conditional request, and when it was last checked and last changed."""
+
+    __tablename__ = "cve_feed"
+
+    name: Mapped[str] = mapped_column(String(8), primary_key=True)
+    etag: Mapped[str | None] = mapped_column(String(300), default=None)
+    last_modified: Mapped[str | None] = mapped_column(String(100), default=None)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    row_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    error: Mapped[str] = mapped_column(String(200), default="", server_default="")
+
+
+class FindingCve(Base):
+    """A CVE a finding is about. The CVE need not be in the cache."""
+
+    __tablename__ = "finding_cve"
+
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey(FINDING_ID, ondelete="CASCADE"), primary_key=True
+    )
+    cve_id: Mapped[str] = mapped_column(CVE_ID, primary_key=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )
+
+
+class CveSetting(Base):
+    """The one row of CVE settings: the optional NVD API key (sealed; the last four characters
+    are kept apart so the page can say which key is in use)."""
+
+    __tablename__ = "cve_setting"
+    __table_args__ = (CheckConstraint("id = 1", name="single"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    nvd_api_key: Mapped[str | None] = mapped_column(SealedString(Purpose.PROVIDERS), default=None)
+    key_last4: Mapped[str | None] = mapped_column(String(4), default=None)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, server_default=func.now()
     )

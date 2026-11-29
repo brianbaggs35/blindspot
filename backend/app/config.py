@@ -52,6 +52,8 @@ class Settings(BaseSettings):
     # An account locks for `lockout_minutes` after this many wrong passwords in a row.
     lockout_attempts: int = Field(default=5, ge=3, le=50)
     lockout_minutes: int = Field(default=15, ge=1, le=1440)
+    # Hours between downloads of the CISA KEV list and the EPSS scores; 0 turns them off.
+    cve_refresh_hours: int = Field(default=24, ge=0, le=168)
     # An address that fails this many times in `throttle_window_minutes` waits for the window.
     throttle_failures: int = Field(default=10, ge=3, le=1000)
     throttle_window_minutes: int = Field(default=5, ge=1, le=60)
