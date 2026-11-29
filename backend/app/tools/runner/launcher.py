@@ -71,8 +71,11 @@ class Launcher:
                 header = await reader.readexactly(protocol.HEADER_SIZE)
                 size = protocol.frame_size(header, protocol.MAX_REQUEST_BYTES)
                 body = await reader.readexactly(size)
-            request = protocol.decode_request(body)
-            document = protocol.encode_result(await self.sandbox.run(request))
+            if protocol.operation(body) == "kill_all":
+                document = protocol.encode_killed(await self.sandbox.kill_all())
+            else:
+                request = protocol.decode_request(body)
+                document = protocol.encode_result(await self.sandbox.run(request))
         except (RunnerError, ValueError) as error:
             document = protocol.encode_error(str(error))
         except TimeoutError, asyncio.IncompleteReadError, ConnectionError:

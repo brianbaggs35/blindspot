@@ -6,8 +6,9 @@ audit trail. Nothing a model writes comes through here.
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, cast
 
+import structlog
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from sqlalchemy import select
@@ -24,7 +25,9 @@ from app.tools.control import KILL_SWITCH_KEY, kill_switch_on, set_kill_switch, 
 from app.tools.manifest import ToolRisk
 from app.tools.policy import ANY, CEILING, DEFAULT_MODES, ApprovalMode
 from app.tools.registry import load_registry
+from app.tools.runner import LocalRunner, RunnerError
 
+log = structlog.get_logger()
 router = APIRouter(prefix="/api/tools/policy", tags=["tools"])
 
 MAX_GRANTS = 500
@@ -174,14 +177,22 @@ async def delete_grant(
 async def kill_switch(
     body: KillSwitchIn, request: Request, who: Admin, session: SessionDep
 ) -> KillSwitchIn:
-    """Stop every tool at once, or let them run again."""
+    """Stop every tool at once, or let them run again. Turning it on also kills the tools that
+    are running now, each with everything it started; a mission then stops at its next step."""
     await set_kill_switch(session, on=body.on)
+    stopped = 0
+    runner = cast("LocalRunner | None", request.app.state.tool_runner)
+    if body.on and runner is not None:
+        try:
+            stopped = await runner.kill_all()
+        except RunnerError:
+            log.exception("kill_switch_could_not_stop_running_tools")
     audit.record(
         session,
         request,
         "tool.policy.kill_switch",
         actor=who.user,
         target=("setting", KILL_SWITCH_KEY),
-        detail={"on": body.on},
+        detail={"on": body.on, "stopped": stopped},
     )
     return body

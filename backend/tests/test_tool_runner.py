@@ -362,6 +362,35 @@ async def test_the_timeout_kills_the_whole_process_group() -> None:
     assert not alive(child)
 
 
+SLEEPER = (
+    "import subprocess, time\n"
+    "child = subprocess.Popen(['sleep', '60'])\n"
+    "print(child.pid, flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+async def test_the_kill_switch_stops_every_run_that_is_going_and_what_each_started() -> None:
+    sandbox = Sandbox()
+    assert await sandbox.kill_all() == 0  # nothing is running
+    running = [
+        asyncio.create_task(sandbox.run(RunRequest((sys.executable, "-c", SLEEPER), RunLimits())))
+        for _ in range(2)
+    ]
+    for _ in range(100):
+        if sandbox.running == 2:
+            break
+        await asyncio.sleep(0.05)
+    await asyncio.sleep(1.5)  # long enough for each to have started its child and said so
+    assert await sandbox.kill_all() == 2
+    results = await asyncio.gather(*running)
+    assert [one.signal for one in results] == [signal.SIGKILL, signal.SIGKILL]
+    assert not any(one.timed_out for one in results)
+    await asyncio.sleep(0.3)
+    assert not any(alive(int(one.stdout.split()[0])) for one in results)
+    assert await sandbox.kill_all() == 0  # the runs are over and forgotten
+
+
 async def test_the_output_cap_kills_the_whole_process_group() -> None:
     code = (
         "import subprocess, sys\n"
@@ -560,6 +589,23 @@ def test_an_answer_that_is_not_understood_is_an_error(body: bytes) -> None:
         protocol.decode_answer(body)
 
 
+def test_a_message_says_what_it_asks_for() -> None:
+    assert protocol.operation(b"{}") == "run"
+    assert protocol.operation(json.dumps(protocol.encode_kill_all()).encode()) == "kill_all"
+    assert protocol.operation(b'{"op": 7}') == ""
+    assert protocol.decode_killed(json.dumps(protocol.encode_killed(3)).encode()) == 3
+
+
+@pytest.mark.parametrize(
+    "body", [b'{"ok": true}', b'{"ok": true, "killed": "2"}', b'{"ok": true, "killed": true}']
+)
+def test_a_count_that_is_not_a_number_is_an_error(body: bytes) -> None:
+    with pytest.raises(RunnerError, match="refused"):
+        protocol.decode_killed(body)
+    with pytest.raises(RunnerError, match="no good"):
+        protocol.decode_killed(b'{"ok": false, "error": "no good"}')
+
+
 def test_the_error_the_launcher_gave_is_the_one_raised() -> None:
     with pytest.raises(RunnerError, match="no good"):
         protocol.decode_answer(b'{"ok": false, "error": "no good"}')
@@ -595,6 +641,22 @@ async def test_the_api_runs_a_tool_through_the_launcher(socket_path: str) -> Non
     assert stat.st_mode & 0o777 == 0o660
     assert Path(socket_path).parent.stat().st_mode & 0o7777 == 0o750
     assert stat.st_gid == os.getgid()
+
+
+async def test_the_api_can_stop_what_the_launcher_is_running(socket_path: str) -> None:
+    runner = LocalRunner.at(socket_path)
+    assert await runner.kill_all() == 0
+    going = asyncio.create_task(runner.run(python("import time; time.sleep(60)")))
+    await asyncio.sleep(0.5)
+    assert await runner.kill_all() == 1
+    result = await going
+    assert result.signal == signal.SIGKILL
+    assert not result.timed_out
+
+
+async def test_a_launcher_that_cannot_be_reached_cannot_be_told_to_stop(tmp_path: Path) -> None:
+    with pytest.raises(RunnerError, match="did not answer"):
+        await LocalRunner.at(str(tmp_path / "nothing.sock")).kill_all()
 
 
 async def test_a_stale_socket_is_replaced(tmp_path: Path) -> None:
