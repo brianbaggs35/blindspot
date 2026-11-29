@@ -6,6 +6,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-11-29
+
+The second version: the security tools and the agents. It adds the tool manifests and registry, the scope guard and permission policy, the core tool pack, the results pages, the agent runtime, the Agents page, findings and the Tools page, and `make up`, `make down` and `make delete`. The tool runner that executes a mission's steps comes in the next version, so missions still answer `no_runner`.
+
 ### Changed
 
 - The image now runs Python 3.14.10, nginx 1.31.10 and PostgreSQL 18.7, the latest patch releases. The build fails if a lower version would be installed, the smoke test checks the running container, and CI uses the same Python and PostgreSQL.
@@ -43,5 +47,6 @@ The first version: the foundation of the platform. It has the container, sign-in
 - **Pentests**: create, edit, clone, archive, trash, restore, export and import; a scope compiler that refuses ranges and addresses it must never allow; an authorization gate and status lifecycle (permission statement kept with who agreed, when and from where); a per-pentest checklist with status, notes, evidence links and custom tests; authorization warnings in the forms and a launch dialog that lists what will run.
 - **Documentation**: the platform plan, research notes, a guide for each part, the logo, and the Apache License 2.0.
 
-[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/brianbaggs35/blindspot/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/brianbaggs35/blindspot/releases/tag/v0.0.1
