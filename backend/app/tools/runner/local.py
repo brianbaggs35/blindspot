@@ -39,7 +39,7 @@ class LauncherClient:
                     body = await reader.readexactly(size)
                 finally:
                     writer.close()
-        except (OSError, asyncio.IncompleteReadError, TimeoutError) as error:
+        except (OSError, asyncio.IncompleteReadError) as error:  # a timeout is an OSError too
             raise RunnerError("the tool launcher did not answer") from error
         return protocol.decode_answer(body)
 

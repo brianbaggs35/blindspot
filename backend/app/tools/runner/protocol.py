@@ -3,7 +3,6 @@ length and a JSON document. Bytes (input and output) travel as base64, so the ou
 is carried exactly as it was, whatever it contained."""
 
 import base64
-import binascii
 import json
 import struct
 from typing import Any, cast
@@ -147,5 +146,5 @@ def _unbase64(text: object) -> bytes:
         raise ValueError("not text")
     try:
         return base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError) as error:
+    except ValueError as error:  # binascii.Error is one
         raise BadRequestError("a field is not base64") from error
