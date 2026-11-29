@@ -6,13 +6,17 @@ malformed, hostile or enormous.
 """
 
 import json
+import re
 from collections.abc import Callable
+from itertools import islice
 from typing import cast
 
 from app.tools.parsers.schema import MAX_ITEMS, MAX_WARNINGS, ToolResult
 
 MAX_INPUT_BYTES = 64 * 1024 * 1024
 MAX_JSON_DEPTH = 40
+MAX_STARTS = 50  # lines tried as the start of a report that is printed among other text
+_LINE_STARTS = re.compile(r"^\{", re.MULTILINE)
 
 JsonObject = dict[str, object]
 Parser = Callable[[bytes], ToolResult]
@@ -62,6 +66,21 @@ def _too_deep(value: object) -> bool:
             )
             stack.extend((child, depth + 1) for child in children)
     return False
+
+
+def json_object_among_text(text: str, *keys: str) -> JsonObject | None:
+    """The first object, among the lines of `text` that start with `{`, that has every key in
+    `keys`. For a tool that prints a banner or a summary around its JSON report."""
+    decoder = json.JSONDecoder()
+    for start in islice(_LINE_STARTS.finditer(text), MAX_STARTS):
+        try:
+            document, _ = decoder.raw_decode(text, start.start())
+        except json.JSONDecodeError, RecursionError:
+            continue
+        found = as_object(document)
+        if found is not None and all(key in found for key in keys) and not _too_deep(found):
+            return found
+    return None
 
 
 def json_lines(data: bytes) -> tuple[list[JsonObject], int]:

@@ -200,6 +200,13 @@ onMounted(() => load());
                 <dt>Image</dt>
                 <dd class="bs-address">{{ tool.image }}</dd>
               </template>
+              <template v-if="tool.license">
+                <dt>Licence</dt>
+                <dd data-test="licence">
+                  {{ tool.license }}
+                  <template v-if="tool.licensing_note"> · {{ tool.licensing_note }}</template>
+                </dd>
+              </template>
               <dt>Limits</dt>
               <dd>
                 {{ tool.limits.timeout_s }} s, {{ tool.limits.max_output_mb }} MB of output,

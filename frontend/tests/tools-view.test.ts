@@ -68,6 +68,15 @@ describe("the Tools page", () => {
     expect(text("Report")).toContain("Built in");
   });
 
+  it("says what licence a tool has and what it means, only when the tool has one", async () => {
+    const { wrapper } = await page();
+    const licence = (name: string) => card(wrapper, name).find("[data-test=licence]");
+    expect(licence("Nuclei").text().replace(/\s+/g, " ")).toBe(
+      "GPL-2.0 · Installed on its own and run as a separate program.",
+    );
+    expect(licence("Nmap").exists()).toBe(false);
+  });
+
   it("hides the Docker note once Docker is connected", async () => {
     const { wrapper } = await page({}, toolSettings({ docker: { reachable: true, note: "" } }));
     expect(wrapper.text()).not.toContain("No Docker socket");

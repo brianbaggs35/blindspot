@@ -1,0 +1,81 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": "CSP is not set for URL: http://127.0.0.1:8765/",
+      "evidence": "GET / HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "reference": "WSTG-CONF-12",
+      "severity": "low",
+      "tags": [
+        "csp",
+        "WSTG-CONF-12",
+        "OSHP-Content-Security-Policy"
+      ],
+      "target": "GET /",
+      "title": "Content Security Policy Configuration"
+    },
+    {
+      "confidence": "firm",
+      "detail": "X-Frame-Options is not set",
+      "evidence": "GET / HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "reference": "OSHP-X-Frame-Options",
+      "severity": "low",
+      "tags": [
+        "http_headers",
+        "OSHP-X-Frame-Options"
+      ],
+      "target": "GET /",
+      "title": "Clickjacking Protection"
+    },
+    {
+      "confidence": "firm",
+      "detail": "X-Content-Type-Options is not set",
+      "evidence": "GET / HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "reference": "OSHP-X-Content-Type-Options",
+      "severity": "low",
+      "tags": [
+        "http_headers",
+        "OSHP-X-Content-Type-Options"
+      ],
+      "target": "GET /",
+      "title": "MIME Type Confusion"
+    },
+    {
+      "confidence": "firm",
+      "detail": "Reflected Cross Site Scripting vulnerability found via injection in the parameter q",
+      "evidence": "GET /search?q=%3CScRiPt%3Ealert%28%27wpzgxjupyf%27%29%3C%2FsCrIpT%3E HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "reference": "WSTG-INPV-01",
+      "severity": "medium",
+      "tags": [
+        "xss",
+        "WSTG-INPV-01"
+      ],
+      "target": "GET /search (parameter q)",
+      "title": "Reflected Cross Site Scripting"
+    }
+  ],
+  "parser": "wapiti_json",
+  "raw_ref": null,
+  "technologies": [
+    {
+      "category": "Programming languages",
+      "name": "Python",
+      "target": "http://127.0.0.1:8765/",
+      "version": "3.13.18"
+    },
+    {
+      "category": "Web servers",
+      "name": "Apache HTTP Server",
+      "target": "http://127.0.0.1:8765/",
+      "version": "2.4.1"
+    }
+  ],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

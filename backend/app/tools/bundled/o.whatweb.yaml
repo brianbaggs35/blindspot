@@ -24,6 +24,8 @@ version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 600
 max_output_mb: 5
 parsers: [whatweb_json]
+license: GPL-2.0-or-later
+licensing_note: "Blindspot does not ship WhatWeb. It is installed on its own, and the program runs as a separate process, so its licence does not reach Blindspot."
 homepage: https://github.com/urbanadventurer/WhatWeb
 explain: "Recognises the software a site runs (server, framework, content system, scripts) from how it answers."
 could_go_wrong: "At level 3 it sends extra requests that look like probing. Level 1 sends one."

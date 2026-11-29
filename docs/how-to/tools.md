@@ -82,7 +82,7 @@ At most 100 custom tools can exist. Creating, changing and removing one is in th
 
 ## The core tool pack
 
-Fourteen tools ship with the app as YAML manifests in `backend/app/tools/bundled`. The letter of the id is the tier: `c` core, `p` pack, `o` optional, `b` built in.
+Sixteen tools ship with the app as YAML manifests in `backend/app/tools/bundled`. The letter of the id is the tier: `c` core, `p` pack, `o` optional, `b` built in.
 
 | Id            | Tool                          | Risk      | Output parser   | In the image |
 | ------------- | ----------------------------- | --------- | --------------- | ------------ |
@@ -95,6 +95,8 @@ Fourteen tools ship with the app as YAML manifests in `backend/app/tools/bundled
 | `p.pd`        | httpx, one plain request      | passive   | `httpx_jsonl`   | no           |
 | `o.whatweb`   | WhatWeb, software recognition | active    | `whatweb_json`  | no           |
 | `o.nikto`     | Nikto, old web scanner        | active    | `nikto_csv`     | no           |
+| `o.wapiti`    | Wapiti, injection scanner     | active    | `wapiti_json`   | no           |
+| `o.zap`       | OWASP ZAP, full web scanner   | intrusive | `zap_json`      | no           |
 | `b.headers`   | Headers, cookies, CORS, CSP   | passive   | built in        | built in     |
 | `b.jwt`       | Token inspector               | passive   | built in        | built in     |
 | `b.wellknown` | robots, sitemap, security.txt | passive   | built in        | built in     |
@@ -102,6 +104,17 @@ Fourteen tools ship with the app as YAML manifests in `backend/app/tools/bundled
 | `b.entropy`   | Session token strength        | active    | built in        | built in     |
 
 Only the small tools are in the image: nmap (27 MB), sqlmap (11 MB), `dig` and `whois`. The rest are installed by the Docker runner (BLI-24) or the administrator, because Nuclei alone is 151 MB; a tool that is not installed shows as missing on the Tools page (BLI-25) instead of failing a run. Nothing here is destructive: sqlmap runs at risk level 1 with no stacked queries, Nuclei always leaves out its denial-of-service, fuzzing and brute-force templates, and Nikto is told to skip its denial-of-service group.
+
+### Optional engines and their licences
+
+The four `o.` tools are optional: none is in the image, each is installed by the administrator (or, once the Docker runner exists, from an image), and the Tools page shows each one's licence and what it means for how Blindspot gets it. A tool runs as its own process, so its licence does not reach Blindspot.
+
+- **Wapiti** (GPL-2.0) crawls a site and tries cross-site scripting, SQL injection, redirects, CRLF injection and header checks. It is asked for a fixed list of modules; the ones that run commands, upload files, store scripts or guess passwords (`exec`, `file`, `upload`, `permanentxss`, `brute_login_form`, `timesql`) are left out, which is why it is `active`. Its parser reads the JSON report from among the banner and summary it prints. The fixture is real output (Wapiti 3.3.5 against a small local server).
+- **OWASP ZAP** (Apache-2.0) runs its quick scan from the command line, with the crawler and the active scanner, so it is `intrusive`. It is large and needs Java; use its official image and give the image with its digest in the tool's settings. Its parser reads the `traditional-json` report. The fixture is written from ZAP's documented report format, and the arguments are the documented quick-scan options: neither has been checked against a running ZAP yet, which cannot be done here, so check them when the Docker runner can run it.
+- **Nikto** (the program is GPL-2.0) is never bundled. Its vulnerability databases may only come with the official package or image, so Blindspot never contains them (a test checks that no Dockerfile or database file of Nikto is in the repository). Install Nikto from its official package or image.
+- **WhatWeb** (GPL-2.0 or later) identifies the software of a site.
+
+All of them end as the one result shape below. Not yet: SearXNG, and a one-click pull of the official Nikto image, which need the Docker runner (BLI-24).
 
 ### One result shape
 
