@@ -43,6 +43,15 @@ describe("the chat panel", () => {
     expect(panelText()).toContain("can be wrong");
   });
 
+  it("cannot be reached while it is closed, and can once it is open", async () => {
+    await mountWithApp(Panel, "/");
+    const body = () => document.body.querySelector(".bs-chat-body");
+    expect(body()?.hasAttribute("inert")).toBe(true);
+    useChatStore().open = true;
+    await flushPromises();
+    expect(body()?.hasAttribute("inert")).toBe(false);
+  });
+
   it("copes with a message arriving while it is closed", async () => {
     await mountWithApp(Panel, "/");
     const chat = useChatStore();
