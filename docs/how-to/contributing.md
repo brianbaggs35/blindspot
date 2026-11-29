@@ -13,9 +13,9 @@ Every change starts with a ticket on the [BLI board](https://brianbaggs.atlassia
 | Pull request title       | Starts with the same ticket key                                    | `BLI-12 Add the app shell`             |
 | Pull request description | Starts with the attribution comment from the template              | see `.github/pull_request_template.md` |
 
-Pull requests are **stacked**: each one is based on the branch below it, so the whole stack can be merged bottom-up once CI is green. The first PR of a stack is based on `master`.
+Pull requests are **one linear stack**: every branch is cut from the head of the previous pull request, and its base is that pull request (the first is based on `master`). There is never a second stack, a branch is never merged into another, and nothing is dropped, so the whole stack merges cleanly, bottom-up, once CI is green. A new pull request goes on top of the current tip.
 
-A fix to a lower pull request is committed on that branch, then cherry-picked onto the branches above it with the same one-line message, so no branch is ever force-pushed. A pull request may therefore carry commits with a lower ticket's key, as long as at least one commit uses its own key.
+A branch is pushed, and its pull request opened, only once the pull request below it is green. A fix to a lower pull request is therefore made on that branch first (one new commit with its ticket key, pushed normally), and any branches above it that have not been pushed yet are rebased onto the fixed branch with `git rebase --onto <fixed branch> <its old head> <higher branch>`. Never cherry-pick a fix up the stack, merge a base into a head (no merge commits) or force-push a pushed branch. A pull request carries only commits with its own ticket key.
 
 The `PR hygiene` workflow checks the title, the branch and every commit message (one line, starting with a ticket key, at least one with the pull request's own). Dependency update pull requests from Dependabot use the dependency ticket (BLI-23).
 
