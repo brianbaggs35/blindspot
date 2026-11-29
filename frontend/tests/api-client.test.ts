@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   ApiError,
+  followStream,
   openStream,
   describe as describeError,
   setSessionEndedHandler,
@@ -29,6 +30,33 @@ describe("openStream", () => {
       vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
     );
     await expect(openStream("/api/chat", {})).rejects.toMatchObject({ code: "network" });
+  });
+});
+
+describe("followStream", () => {
+  it("asks for an event stream by GET and gives the body", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response("id: 1\n\n")));
+    vi.stubGlobal("fetch", fetchMock);
+    const signal = new AbortController().signal;
+    expect(await followStream("/api/events/x?after=0", signal)).toBeInstanceOf(ReadableStream);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/events/x?after=0",
+      expect.objectContaining({ method: "GET", headers: { Accept: "text/event-stream" }, signal }),
+    );
+  });
+
+  it("says so when there is no body, and when the server refuses", async () => {
+    const signal = new AbortController().signal;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    );
+    await expect(followStream("/api/events/x", signal)).rejects.toMatchObject({ code: "network" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("{}", { status: 404 }))),
+    );
+    await expect(followStream("/api/events/x", signal)).rejects.toMatchObject({ status: 404 });
   });
 });
 

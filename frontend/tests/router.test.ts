@@ -40,6 +40,7 @@ describe("router", () => {
       "/pentests/:id/findings",
       "/pentests/:id/findings/:fid",
       "/pentests/:id/agents",
+      "/pentests/:id/missions/:mid",
       "/agents",
       "/methodologies",
       "/ai-providers",

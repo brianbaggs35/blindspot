@@ -112,6 +112,22 @@ export async function openStream(
   return response.body;
 }
 
+/** Follow a stream the server keeps open (server-sent events), by GET. */
+export async function followStream(
+  path: string,
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const response = await send(path, {
+    method: "GET",
+    headers: { Accept: "text/event-stream" },
+    signal,
+  });
+  if (response.body === null) {
+    throw new ApiError(0, "network", "Blindspot did not send an answer.");
+  }
+  return response.body;
+}
+
 /** Send a file as the whole request body (the API reads the bytes as they are). */
 export async function upload<T>(path: string, file: Blob): Promise<T> {
   const response = await send(path, {

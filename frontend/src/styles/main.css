@@ -386,3 +386,57 @@ pre,
     grid-column: 1 / -1;
   }
 }
+
+/* Mission control: the meters, the plan, the tool calls and the activity feed. */
+.bs-meters li {
+  display: grid;
+  grid-template-columns: 5rem minmax(80px, 30%) 1fr;
+  align-items: center;
+  gap: var(--bs-space);
+}
+
+.bs-plan {
+  margin-top: 4px;
+}
+
+.bs-plan li {
+  justify-content: space-between;
+  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
+}
+
+.bs-plan li > p {
+  flex-basis: 100%;
+}
+
+.bs-feed li {
+  display: block;
+}
+
+.bs-scroll {
+  overflow-x: auto;
+  max-height: 24rem;
+  overflow-y: auto;
+  border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
+  border-radius: 8px;
+}
+
+.bs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.bs-table th,
+.bs-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 600px) {
+  .bs-meters li {
+    grid-template-columns: 1fr;
+  }
+}

@@ -195,7 +195,7 @@ With no rule: passive tools run on their own, active tools ask a person, intrusi
 | `DELETE /api/tools/policy/grants/{id}` | admin | Remove a rule                                                         |
 | `PUT /api/tools/policy/kill-switch`    | admin | `{"on": true}` stops every tool at once, `{"on": false}` lets them go |
 
-Pausing a pentest is its status (`running` to `paused`): a paused pentest runs no tools. Every change is in the audit trail (`tool.policy.grant`, `tool.policy.revoke`, `tool.policy.kill_switch`). Errors: `grant_destructive` and `grant_needs_a_person` (422), `tool_not_found`, `pentest_not_found` and `grant_not_found` (404), `too_many_grants` (409).
+Pausing a pentest is its status (`running` to `paused`): a paused pentest runs no tools. Every change is in the audit trail (`tool.policy.grant`, `tool.policy.revoke`, `tool.policy.kill_switch`, with how many running tools it stopped). Turning the kill switch on also kills the tools that are running now, each with everything it started; see [Mission control](mission-control.md#the-kill-switch). Errors: `grant_destructive` and `grant_needs_a_person` (422), `tool_not_found`, `pentest_not_found` and `grant_not_found` (404), `too_many_grants` (409).
 
 ## The local runner
 
