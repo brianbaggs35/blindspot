@@ -84,7 +84,7 @@ def export_json(items: list[dict[str, object]]) -> str:
     return json.dumps({"blindspot_findings": 1, "findings": items}, indent=2)
 
 
-def _safe(value: object) -> str:
+def safe_cell(value: object) -> str:
     """A cell a spreadsheet will not run as a formula."""
     text = "" if value is None else str(value)
     return f"'{text}" if text.startswith(_FORMULA) else text
@@ -103,7 +103,7 @@ def export_csv(items: list[dict[str, object]]) -> str:
             "references": " ".join(cast(StringList, item["references"])),
             "evidence": "; ".join(f"{e['kind']}: {e['title']}" for e in evidence),
         }
-        writer.writerow([_safe(row[name]) for name in CSV_COLUMNS])
+        writer.writerow([safe_cell(row[name]) for name in CSV_COLUMNS])
     return out.getvalue()
 
 

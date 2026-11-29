@@ -266,6 +266,8 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("PUT", "/api/tools/policy/kill-switch"): "admin",
         ("GET", "/api/dashboard"): "user",
         ("POST", "/api/chat"): "user",
+        ("GET", "/api/usage"): "user",
+        ("GET", "/api/usage/export"): "admin",
         ("GET", "/api/tools/settings"): "user",
         ("PUT", "/api/tools/settings/default"): "admin",
         ("PUT", "/api/tools/settings/{tool_id}"): "admin",

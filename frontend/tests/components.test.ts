@@ -42,7 +42,7 @@ describe("NavMenu", () => {
     });
     expect(wrapper.find(".v-divider").exists()).toBe(true);
     expect(wrapper.text()).not.toContain("System");
-    expect(wrapper.findAll("a")).toHaveLength(8);
+    expect(wrapper.findAll("a")).toHaveLength(9);
   });
 
   it("says when a link is used", async () => {
@@ -238,6 +238,7 @@ describe("CommandPalette", () => {
       expect.stringContaining("Methodologies"),
       expect.stringContaining("Tools"),
       expect.stringContaining("AI providers"),
+      expect.stringContaining("AI usage"),
       expect.stringContaining("Users"),
       expect.stringContaining("Audit log"),
       expect.stringContaining("Account"),
@@ -273,7 +274,7 @@ describe("CommandPalette", () => {
 
   it("runs a command that is clicked, and starts empty the next time", async () => {
     const { ui } = await open();
-    items()[10]?.click();
+    items()[11]?.click();
     await flushPromises();
     expect(ui.effects).toBe(false);
     expect(ui.paletteOpen).toBe(false);

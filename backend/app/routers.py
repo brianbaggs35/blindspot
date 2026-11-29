@@ -26,11 +26,13 @@ from app.terms.routes import router as terms_router
 from app.tools.policy_routes import router as tool_policy_router
 from app.tools.routes import router as tools_router
 from app.tools.settings_routes import router as tool_settings_router
+from app.usage.routes import router as usage_router
 
 ROUTERS: list[APIRouter] = [
     health_router,
     dashboard_router,
     chat_router,
+    usage_router,
     auth_router,
     passkey_router,
     users_router,
