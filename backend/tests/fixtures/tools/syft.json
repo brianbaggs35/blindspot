@@ -1,0 +1,27 @@
+{
+  "artifacts": [
+    {
+      "id": "93a0daacc39c1a57",
+      "name": "requests",
+      "version": "2.19.0",
+      "type": "python",
+      "foundBy": "python-package-cataloger",
+      "locations": [
+        {
+          "path": "/requirements.txt",
+          "accessPath": "/requirements.txt",
+          "annotations": {
+            "evidence": "primary"
+          }
+        }
+      ],
+      "licenses": [],
+      "language": "python",
+      "purl": "pkg:pypi/requests@2.19.0"
+    }
+  ],
+  "schema": {
+    "version": "16.1.13",
+    "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json"
+  }
+}

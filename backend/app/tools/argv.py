@@ -10,7 +10,7 @@ where it would be read as an option. The runner executes the list directly, with
 from dataclasses import dataclass
 
 from app.tools.manifest import Manifest, When
-from app.tools.params import Param, Scalar, ToolInputError, check_param
+from app.tools.params import WHOLE_SOURCE, Param, ParamType, Scalar, ToolInputError, check_param
 from app.tools.template import Piece, parse_template, starts_with_value
 
 MAX_ARGUMENTS = 2000
@@ -31,9 +31,24 @@ class Call:
     targets: tuple[str, ...]
 
 
-def checked_values(manifest: Manifest, given: dict[str, object]) -> dict[str, Value]:
+def _in_source(root: str | None, value: Scalar | list[Scalar], name: str) -> Value:
+    """A place in the imported source code as the full path the tool is given. A pentest with no
+    source code has no such place."""
+    if root is None:
+        raise ToolInputError(f"{name} is in the source code, and this pentest has none imported")
+
+    def full(one: Scalar) -> Scalar:
+        return root if one == WHOLE_SOURCE else f"{root}/{one}"
+
+    return [full(one) for one in value] if isinstance(value, list) else full(value)
+
+
+def checked_values(
+    manifest: Manifest, given: dict[str, object], source_root: str | None = None
+) -> dict[str, Value]:
     """Every parameter's value, checked, with defaults filled in. A value the manifest does not
-    know about is an error, not something to ignore."""
+    know about is an error, not something to ignore. A place in the source code becomes a full
+    path under `source_root`."""
     unknown = sorted(set(given) - set(manifest.params))
     if unknown:
         raise ToolInputError(f"{unknown[0]} is not a parameter of {manifest.id}")
@@ -46,7 +61,10 @@ def checked_values(manifest: Manifest, given: dict[str, object]) -> dict[str, Va
             if param.required:
                 raise ToolInputError(f"{name} is required")
             continue
-        values[name] = check_param(param, raw, name)
+        checked = check_param(param, raw, name)
+        values[name] = (
+            _in_source(source_root, checked, name) if param.type is ParamType.SOURCE else checked
+        )
     return values
 
 
@@ -110,10 +128,13 @@ def _targets(manifest: Manifest, values: dict[str, Value]) -> tuple[str, ...]:
     return tuple(found)
 
 
-def build_call(manifest: Manifest, given: dict[str, object]) -> Call:
+def build_call(
+    manifest: Manifest, given: dict[str, object], source_root: str | None = None
+) -> Call:
     """Check a call and build its argument list. Raises ToolInputError, with a message that is
-    safe to show, when the values do not fit the manifest."""
-    values = checked_values(manifest, given)
+    safe to show, when the values do not fit the manifest. `source_root` is where the pentest's
+    imported source code is, or None when it has none."""
+    values = checked_values(manifest, given, source_root)
     argv: list[str] = []
     if manifest.execution == "process" and manifest.binary:
         argv = [manifest.binary, *_arguments(manifest, values)]

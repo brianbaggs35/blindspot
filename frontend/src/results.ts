@@ -297,6 +297,22 @@ export const IMPORT_PARSERS: readonly { value: string; title: string; subtitle: 
   { value: "whatweb_json", title: "WhatWeb", subtitle: "JSON, from --log-json" },
   { value: "wafw00f_json", title: "wafw00f", subtitle: "JSON, from -f json" },
   { value: "nikto_csv", title: "Nikto", subtitle: "CSV, from -Format csv" },
+  { value: "semgrep_json", title: "Semgrep", subtitle: "JSON, from semgrep --json" },
+  {
+    value: "gitleaks_json",
+    title: "Gitleaks",
+    subtitle: "JSON, from --report-format json --redact",
+  },
+  {
+    value: "trufflehog_jsonl",
+    title: "TruffleHog",
+    subtitle: "JSON Lines, from trufflehog --json",
+  },
+  { value: "osv_json", title: "OSV-Scanner", subtitle: "JSON, from --format json" },
+  { value: "trivy_json", title: "Trivy", subtitle: "JSON, from trivy --format json" },
+  { value: "syft_json", title: "Syft", subtitle: "JSON, from -o syft-json" },
+  { value: "grype_json", title: "Grype", subtitle: "JSON, from -o json" },
+  { value: "checkov_json", title: "Checkov", subtitle: "JSON, from -o json" },
 ];
 
 /** The query string of the results list: only what is set. */

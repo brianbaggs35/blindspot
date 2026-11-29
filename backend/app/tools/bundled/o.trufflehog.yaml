@@ -1,0 +1,27 @@
+id: o.trufflehog
+name: TruffleHog
+tier: optional
+binary: trufflehog
+risk: passive
+params:
+  path:
+    {
+      type: source,
+      default: ".",
+      description: "The folder or file in the imported code to scan (all of it by default)",
+    }
+argv:
+  - filesystem
+  - "{path}"
+  - --json
+  - --no-verification
+  - --no-update
+version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 900
+max_output_mb: 20
+parsers: [trufflehog_jsonl]
+license: AGPL-3.0
+licensing_note: "Blindspot does not ship TruffleHog. It is installed on its own, and the program runs as a separate process, so its licence does not reach Blindspot. It is not linked into Blindspot and its code is not copied."
+homepage: https://github.com/trufflesecurity/trufflehog
+explain: "A second look for secrets in the imported source code, with detectors for hundreds of services, so a key that Gitleaks does not recognise can still be found."
+could_go_wrong: "It is run with checking turned off, so it never tries a secret against the service it belongs to; a finding says a secret of that kind is there, not that it still works. It sends nothing anywhere."

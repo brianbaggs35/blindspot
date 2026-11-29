@@ -8,6 +8,7 @@
       "confidence": "firm",
       "detail": "CSP is not set for URL: http://127.0.0.1:8765/",
       "evidence": "GET / HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "location": null,
       "reference": "WSTG-CONF-12",
       "severity": "low",
       "tags": [
@@ -22,6 +23,7 @@
       "confidence": "firm",
       "detail": "X-Frame-Options is not set",
       "evidence": "GET / HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "location": null,
       "reference": "OSHP-X-Frame-Options",
       "severity": "low",
       "tags": [
@@ -35,6 +37,7 @@
       "confidence": "firm",
       "detail": "X-Content-Type-Options is not set",
       "evidence": "GET / HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "location": null,
       "reference": "OSHP-X-Content-Type-Options",
       "severity": "low",
       "tags": [
@@ -48,6 +51,7 @@
       "confidence": "firm",
       "detail": "Reflected Cross Site Scripting vulnerability found via injection in the parameter q",
       "evidence": "GET /search?q=%3CScRiPt%3Ealert%28%27wpzgxjupyf%27%29%3C%2FsCrIpT%3E HTTP/1.1\nhost: 127.0.0.1:8765\nconnection: keep-alive\nuser-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0\naccept-language: en-US\naccept-encoding: gzip, deflate, br\naccept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "location": null,
       "reference": "WSTG-INPV-01",
       "severity": "medium",
       "tags": [

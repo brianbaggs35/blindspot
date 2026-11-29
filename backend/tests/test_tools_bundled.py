@@ -25,6 +25,14 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "o.nikto": {"url": "https://app.example.com/"},
     "o.wapiti": {"url": "https://app.example.com/", "scope": "domain", "max_scan_time": 120},
     "o.zap": {"url": "https://app.example.com/"},
+    "o.semgrep": {"path": "src", "ruleset": "p/owasp-top-ten"},
+    "o.gitleaks": {"path": "."},
+    "o.trufflehog": {"path": "config"},
+    "o.osv": {"path": "."},
+    "o.trivy": {"path": ".github/workflows"},
+    "o.syft": {"path": "."},
+    "o.grype": {"path": "."},
+    "o.checkov": {"path": "infra"},
     "p.pd": {"url": "https://app.example.com/"},
     "b.headers": {"url": "https://app.example.com/"},
     "b.jwt": {"token": "aaa.bbb.ccc"},
@@ -32,6 +40,22 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "b.spider": {"url": "https://app.example.com/", "max_pages": 10},
     "b.entropy": {"url": "https://app.example.com/", "cookie": "PHPSESSID", "samples": 5},
 }
+
+
+# The tools that read the imported source code, and nothing else.
+STATIC_TOOLS = (
+    "o.semgrep",
+    "o.gitleaks",
+    "o.trufflehog",
+    "o.osv",
+    "o.trivy",
+    "o.syft",
+    "o.grype",
+    "o.checkov",
+)
+
+
+SOURCE_ROOT = "/data/source/3f6c/blindspot-source"
 
 
 def test_the_core_pack_is_there() -> None:
@@ -67,7 +91,7 @@ def test_risk_classes_are_honest() -> None:
     assert TOOLS["c.sqlmap"].risk is ToolRisk.INTRUSIVE
     assert not [m.id for m in TOOLS.values() if m.risk is ToolRisk.DESTRUCTIVE]
     passive = {tool for tool, m in TOOLS.items() if m.risk is ToolRisk.PASSIVE}
-    assert passive == {"b.headers", "b.jwt", "b.wellknown", "p.pd"}
+    assert passive == {"b.headers", "b.jwt", "b.wellknown", "p.pd"} | set(STATIC_TOOLS)
 
 
 def test_every_tool_says_what_it_does_and_what_could_go_wrong() -> None:
@@ -79,10 +103,10 @@ def test_every_tool_says_what_it_does_and_what_could_go_wrong() -> None:
 
 @pytest.mark.parametrize("tool", sorted(EXAMPLES))
 def test_each_tool_makes_a_call_from_a_valid_request(tool: str) -> None:
-    call = build_call(TOOLS[tool], EXAMPLES[tool])
+    call = build_call(TOOLS[tool], EXAMPLES[tool], SOURCE_ROOT)
     assert call.tool == tool
     assert all(arg == arg.strip() and "\n" not in arg for arg in call.argv)
-    assert bool(call.targets) == (tool != "b.jwt")
+    assert bool(call.targets) == (tool != "b.jwt" and tool not in STATIC_TOOLS)
 
 
 @pytest.mark.parametrize("tool", sorted(t for t in EXAMPLES if not t.startswith("b.")))
@@ -97,7 +121,7 @@ def test_a_value_cannot_become_an_option_of_any_tool(tool: str) -> None:
 
 def test_the_commands_are_the_ones_the_tools_expect() -> None:
     def argv(tool: str) -> list[str]:
-        return list(build_call(TOOLS[tool], EXAMPLES[tool]).argv)
+        return list(build_call(TOOLS[tool], EXAMPLES[tool], SOURCE_ROOT).argv)
 
     assert argv("c.nmap")[:7] == ["nmap", "-oX", "-", "--open", "-n", "-sS", "--max-rate=100"]
     assert argv("c.nmap")[-2:] == ["10.0.0.5", "app.example.com"]
@@ -117,6 +141,21 @@ def test_the_commands_are_the_ones_the_tools_expect() -> None:
         "/dev/stdout",
     ]
     assert argv("p.waf") == ["wafw00f", "-f", "json", "-o", "-", "https://app.example.com/"]
+    root = SOURCE_ROOT
+    assert argv("o.semgrep") == [
+        *("semgrep", "scan", "--config", "p/owasp-top-ten", "--json", "--quiet"),
+        *("--metrics=off", "--disable-version-check", f"{root}/src"),
+    ]
+    assert argv("o.gitleaks")[:3] == ["gitleaks", "dir", root]
+    assert argv("o.trufflehog") == [
+        *("trufflehog", "filesystem", f"{root}/config", "--json"),
+        *("--no-verification", "--no-update"),
+    ]
+    assert argv("o.osv")[-1] == root
+    assert argv("o.trivy")[-1] == f"{root}/.github/workflows"
+    assert argv("o.syft")[:3] == ["syft", "scan", f"dir:{root}"]
+    assert argv("o.grype")[:2] == ["grype", f"dir:{root}"]
+    assert argv("o.checkov")[:3] == ["checkov", "-d", f"{root}/infra"]
 
 
 def test_the_defaults_never_ask_for_the_gentlest_setting_to_be_exceeded() -> None:
@@ -160,8 +199,39 @@ def test_nikto_is_never_bundled_and_its_databases_are_not_in_the_repository() ->
 
 def test_every_optional_engine_says_what_its_licence_means_for_how_it_is_obtained() -> None:
     optional = [m for m in TOOLS.values() if m.tier is Tier.OPTIONAL]
-    assert {m.id for m in optional} == {"o.whatweb", "o.nikto", "o.wapiti", "o.zap"}
+    assert {m.id for m in optional} == {"o.whatweb", "o.nikto", "o.wapiti", "o.zap", *STATIC_TOOLS}
     for manifest in optional:
         assert manifest.license, manifest.id
         assert len(manifest.licensing_note or "") > 40, manifest.id
         assert manifest.image is None, manifest.id  # none of them comes with the image
+
+
+def test_the_static_tools_read_the_imported_code_and_only_that() -> None:
+    assert {m.id for m in TOOLS.values() if m.reads_source()} == set(STATIC_TOOLS)
+    for tool in STATIC_TOOLS:
+        manifest = TOOLS[tool]
+        assert manifest.risk is ToolRisk.PASSIVE
+        assert manifest.target_params() == []  # nothing on the network is named
+        assert list(manifest.params["path"].model_dump(include={"type", "default"}).values()) == [
+            "source",
+            ".",
+        ]
+
+
+def test_a_static_tool_never_sends_code_or_secrets_anywhere() -> None:
+    """The flags that keep the code and anything found in it on the machine."""
+    gitleaks, trufflehog, semgrep, checkov = (
+        TOOLS[t].argv for t in ("o.gitleaks", "o.trufflehog", "o.semgrep", "o.checkov")
+    )
+    assert "--redact" in gitleaks  # a found secret is not even in the output
+    assert "--no-verification" in trufflehog  # a found secret is never tried on its service
+    assert "--metrics=off" in semgrep  # no usage data
+    assert "--skip-download" in checkov  # nothing is fetched from the vendor
+    assert "--no-resolve" in TOOLS["o.osv"].argv  # package names are not sent to a second service
+    assert "--disable-telemetry" in TOOLS["o.trivy"].argv
+    assert "auto" not in str(semgrep)  # `--config auto` needs the metrics on
+
+
+def test_a_tool_that_exits_with_one_when_it_finds_something_says_so() -> None:
+    assert TOOLS["o.osv"].ok_exit_codes == [0, 1]
+    assert [t for t, m in TOOLS.items() if m.ok_exit_codes != [0]] == ["o.osv"]

@@ -2,9 +2,10 @@
 line.
 
 A value is checked against its declared type before it reaches an argument list: no control
-characters (so no NUL and no new line), a length limit, and for a port list, a target or a file
-the shape that kind of value has. Nothing here ever runs a command or looks at the network, so
-whether a target is allowed at all is decided by the scope guard, not here.
+characters (so no NUL and no new line), a length limit, and for a port list, a target, a file or
+a place in the imported source code the shape that kind of value has. Nothing here ever runs a
+command or looks at the network, so whether a target is allowed at all is decided by the scope
+guard, not here.
 """
 
 import ipaddress
@@ -35,6 +36,9 @@ _PORTS = re.compile(rf"^(?:top-\d{{1,5}}|{_PORT_OR_RANGE}(?:,{_PORT_OR_RANGE})*)
 _PORT_SUFFIX = re.compile(r"(?::\d{1,5})?", re.ASCII)
 _PORT_ONLY = re.compile(r"\d{1,5}", re.ASCII)
 _FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+# A place in the imported source code may start with a dot (`.github`), which a file name may not.
+_SOURCE = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._/@+-]*$")
+WHOLE_SOURCE = "."
 
 
 class ToolInputError(ValueError):
@@ -51,10 +55,19 @@ class ParamType(StrEnum):
     PORTS = "ports"
     TARGET = "target"
     FILE = "file"
+    # A folder or file inside the source code imported for the pentest, as a path from its top
+    # folder (`.` is all of it). The argument list gets the full path, made by `argv.py`.
+    SOURCE = "source"
 
 
 # The types that may be given as a list.
-LISTABLE = (ParamType.STRING, ParamType.ENUM, ParamType.TARGET, ParamType.FILE)
+LISTABLE = (
+    ParamType.STRING,
+    ParamType.ENUM,
+    ParamType.TARGET,
+    ParamType.FILE,
+    ParamType.SOURCE,
+)
 
 
 class Param(Strict):
@@ -122,7 +135,7 @@ def _limits_problem(param: Param) -> str | None:
     if not 1 <= param.max_items <= 1000:
         return "max_items must be between 1 and 1000"
     if param.many and (param.type not in LISTABLE or param.default is not None):
-        return "a list must be a string, enum, target or file, and has no default"
+        return "a list must be a string, enum, target, file or source path, and has no default"
     if param.required and param.default is not None:
         return "a value that is required has no default"
     return None
@@ -256,6 +269,16 @@ def _file(_param: Param, raw: object, name: str) -> Scalar:
     return text
 
 
+def _source(_param: Param, raw: object, name: str) -> Scalar:
+    text = _text(raw, name, MAX_FILE)
+    if text == WHOLE_SOURCE:
+        return text
+    segments = text.split("/")
+    if _SOURCE.fullmatch(text) is None or any(s in ("", ".", "..") for s in segments):
+        raise ToolInputError(f"{name} must be a path inside the source code with no '..'")
+    return text
+
+
 _CHECKS = {
     ParamType.STRING: _string,
     ParamType.INTEGER: _integer,
@@ -264,6 +287,7 @@ _CHECKS = {
     ParamType.PORTS: _ports,
     ParamType.TARGET: _target,
     ParamType.FILE: _file,
+    ParamType.SOURCE: _source,
 }
 
 

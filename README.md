@@ -14,7 +14,7 @@ Blindspot is a self-hosted platform for **web application penetration testing wi
 
 ## What it will do
 
-- **Run a whole pentest**: black box, grey box or white box, with a guided form for scope, access, rules of engagement, written authorization and contacts.
+- **Run a whole pentest**: black box, grey box or white box (a white-box pentest takes the client's code, which stays on this machine, and reads it with Semgrep, Gitleaks, Trivy and others), with a guided form for scope, access, rules of engagement, written authorization and contacts.
 - **Agents that mirror the methodology**: a Mission Commander, one agent per WSTG category (`WSTG-INFO`, `WSTG-ATHN`, ...), one sub-agent per test (`WSTG-INFO-01`, ...). Other methodologies (PTES, OSSTMM, ASVS) plug in as data.
 - **Mission Control**: a live command center with a "blindspot radar" of what is untested, an attack-surface graph, an event stream, approvals, and an emergency stop.
 - **Any security tool, safely**: nmap, nuclei, ffuf, sqlmap and more behind one sandboxed, permissioned, scope-checked path, with an optional Docker runner for stronger isolation.

@@ -187,8 +187,37 @@ _BY_SEVERITY: dict[Severity, Advice] = {
 }
 
 
-def advice_for(reference: str | None, severity: Severity) -> Advice:
-    """The advice for a finding: by reference (the longest matching prefix), else by severity."""
+# What to say about a finding from a tool that reads source code, by the kind of finding it is
+# (the tag the parser gave it), when nothing names the finding itself.
+_BY_KIND: dict[str, Advice] = {
+    "secret": Advice(
+        "A password, key or token is written in the code.",
+        "Anyone who can read the code, or a copy of it, can use that secret, and it stays in the "
+        "history of the code even after the line is removed.",
+        "Treat the secret as leaked: replace it at the service that issued it, then move the "
+        "new one out of the code into the settings of the place that runs it.",
+    ),
+    "dependency": Advice(
+        "The code uses a version of a library that has a known security problem.",
+        "Attackers read the lists of known problems too, and look for software that has them.",
+        "Update the library to the version that fixes it, then check that the code still works.",
+    ),
+    "iac": Advice(
+        "A setting in an infrastructure file is risky.",
+        "The setting is applied each time the file is used, so the risk returns with the system.",
+        "Change the setting in the file, not on the running system, so it stays fixed.",
+    ),
+    "code": Advice(
+        "The code is written in a way that is often unsafe.",
+        "A flaw in the code is a flaw in every copy of the application that runs it.",
+        "Read the lines it points to, confirm whether input can reach them, and fix the cause.",
+    ),
+}
+
+
+def advice_for(reference: str | None, severity: Severity, tags: list[str] | None = None) -> Advice:
+    """The advice for a finding: by reference (the longest matching prefix), else by the kind of
+    finding it is, else by severity."""
     if reference:
         found = ADVICE.get(reference)
         if found is not None:
@@ -196,4 +225,7 @@ def advice_for(reference: str | None, severity: Severity) -> Advice:
         prefixes = [key for key in ADVICE if reference.startswith(key)]
         if prefixes:
             return ADVICE[max(prefixes, key=len)]
+    for tag in tags or []:
+        if tag in _BY_KIND:
+            return _BY_KIND[tag]
     return _BY_SEVERITY[severity]

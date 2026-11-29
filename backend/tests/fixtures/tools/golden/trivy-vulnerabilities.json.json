@@ -1,0 +1,67 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "python-requests: Redirect from HTTPS to HTTP does not remove Authorization header Fixed in 2.20.0.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "requirements.txt"
+      },
+      "reference": "CVE-2018-18074",
+      "severity": "high",
+      "tags": [
+        "dependency"
+      ],
+      "target": "requirements.txt:1",
+      "title": "requests 2.19.0 has a known vulnerability: CVE-2018-18074"
+    },
+    {
+      "confidence": "certain",
+      "detail": "python-requests: Unintended leak of Proxy-Authorization header",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "requirements.txt"
+      },
+      "reference": "CVE-2023-32681",
+      "severity": "medium",
+      "tags": [
+        "dependency"
+      ],
+      "target": "requirements.txt:1",
+      "title": "requests 2.19.0 has a known vulnerability: CVE-2023-32681"
+    },
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": 4,
+        "line": 1,
+        "path": "Dockerfile"
+      },
+      "reference": "DS-0002",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Dockerfile Security Check"
+      ],
+      "target": "Dockerfile:1",
+      "title": "Image user should not be 'root'"
+    }
+  ],
+  "parser": "trivy_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

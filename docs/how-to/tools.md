@@ -82,43 +82,61 @@ At most 100 custom tools can exist. Creating, changing and removing one is in th
 
 ## The core tool pack
 
-Sixteen tools ship with the app as YAML manifests in `backend/app/tools/bundled`. The letter of the id is the tier: `c` core, `p` pack, `o` optional, `b` built in.
+Twenty-four tools ship with the app as YAML manifests in `backend/app/tools/bundled`. The letter of the id is the tier: `c` core, `p` pack, `o` optional, `b` built in.
 
-| Id            | Tool                          | Risk      | Output parser   | In the image |
-| ------------- | ----------------------------- | --------- | --------------- | ------------ |
-| `c.nmap`      | Nmap, ports and services      | active    | `nmap_xml`      | yes          |
-| `c.sqlmap`    | sqlmap, SQL injection         | intrusive | none (raw text) | yes          |
-| `c.nuclei`    | Nuclei, template checks       | active    | `nuclei_jsonl`  | no           |
-| `p.ffuf`      | ffuf, hidden paths            | active    | `ffuf_json`     | no           |
-| `p.testssl`   | testssl.sh, TLS               | active    | `testssl_json`  | no           |
-| `p.waf`       | wafw00f, firewall detection   | active    | `wafw00f_json`  | no           |
-| `p.pd`        | httpx, one plain request      | passive   | `httpx_jsonl`   | no           |
-| `o.whatweb`   | WhatWeb, software recognition | active    | `whatweb_json`  | no           |
-| `o.nikto`     | Nikto, old web scanner        | active    | `nikto_csv`     | no           |
-| `o.wapiti`    | Wapiti, injection scanner     | active    | `wapiti_json`   | no           |
-| `o.zap`       | OWASP ZAP, full web scanner   | intrusive | `zap_json`      | no           |
-| `b.headers`   | Headers, cookies, CORS, CSP   | passive   | built in        | built in     |
-| `b.jwt`       | Token inspector               | passive   | built in        | built in     |
-| `b.wellknown` | robots, sitemap, security.txt | passive   | built in        | built in     |
-| `b.spider`    | Forms and parameters          | active    | built in        | built in     |
-| `b.entropy`   | Session token strength        | active    | built in        | built in     |
+| Id             | Tool                          | Risk      | Output parser      | In the image |
+| -------------- | ----------------------------- | --------- | ------------------ | ------------ |
+| `c.nmap`       | Nmap, ports and services      | active    | `nmap_xml`         | yes          |
+| `c.sqlmap`     | sqlmap, SQL injection         | intrusive | none (raw text)    | yes          |
+| `c.nuclei`     | Nuclei, template checks       | active    | `nuclei_jsonl`     | no           |
+| `p.ffuf`       | ffuf, hidden paths            | active    | `ffuf_json`        | no           |
+| `p.testssl`    | testssl.sh, TLS               | active    | `testssl_json`     | no           |
+| `p.waf`        | wafw00f, firewall detection   | active    | `wafw00f_json`     | no           |
+| `p.pd`         | httpx, one plain request      | passive   | `httpx_jsonl`      | no           |
+| `o.whatweb`    | WhatWeb, software recognition | active    | `whatweb_json`     | no           |
+| `o.nikto`      | Nikto, old web scanner        | active    | `nikto_csv`        | no           |
+| `o.wapiti`     | Wapiti, injection scanner     | active    | `wapiti_json`      | no           |
+| `o.zap`        | OWASP ZAP, full web scanner   | intrusive | `zap_json`         | no           |
+| `o.semgrep`    | Semgrep, code patterns        | passive   | `semgrep_json`     | no           |
+| `o.gitleaks`   | Gitleaks, secrets in code     | passive   | `gitleaks_json`    | no           |
+| `o.trufflehog` | TruffleHog, secrets in code   | passive   | `trufflehog_jsonl` | no           |
+| `o.osv`        | OSV-Scanner, dependencies     | passive   | `osv_json`         | no           |
+| `o.trivy`      | Trivy, dependencies and IaC   | passive   | `trivy_json`       | no           |
+| `o.syft`       | Syft, software inventory      | passive   | `syft_json`        | no           |
+| `o.grype`      | Grype, known vulnerabilities  | passive   | `grype_json`       | no           |
+| `o.checkov`    | Checkov, infrastructure code  | passive   | `checkov_json`     | no           |
+| `b.headers`    | Headers, cookies, CORS, CSP   | passive   | built in           | built in     |
+| `b.jwt`        | Token inspector               | passive   | built in           | built in     |
+| `b.wellknown`  | robots, sitemap, security.txt | passive   | built in           | built in     |
+| `b.spider`     | Forms and parameters          | active    | built in           | built in     |
+| `b.entropy`    | Session token strength        | active    | built in           | built in     |
 
 Only the small tools are in the image: nmap (27 MB), sqlmap (11 MB), `dig` and `whois`. The rest are installed by the Docker runner (BLI-24) or the administrator, because Nuclei alone is 151 MB; a tool that is not installed shows as missing on the Tools page (BLI-25) instead of failing a run. Nothing here is destructive: sqlmap runs at risk level 1 with no stacked queries, Nuclei always leaves out its denial-of-service, fuzzing and brute-force templates, and Nikto is told to skip its denial-of-service group.
 
 ### Optional engines and their licences
 
-The four `o.` tools are optional: none is in the image, each is installed by the administrator (or, once the Docker runner exists, from an image), and the Tools page shows each one's licence and what it means for how Blindspot gets it. A tool runs as its own process, so its licence does not reach Blindspot.
+The twelve `o.` tools are optional: none is in the image, each is installed by the administrator (or, once the Docker runner exists, from an image), and the Tools page shows each one's licence and what it means for how Blindspot gets it. A tool runs as its own process, so its licence does not reach Blindspot.
 
 - **Wapiti** (GPL-2.0) crawls a site and tries cross-site scripting, SQL injection, redirects, CRLF injection and header checks. It is asked for a fixed list of modules; the ones that run commands, upload files, store scripts or guess passwords (`exec`, `file`, `upload`, `permanentxss`, `brute_login_form`, `timesql`) are left out, which is why it is `active`. Its parser reads the JSON report from among the banner and summary it prints. The fixture is real output (Wapiti 3.3.5 against a small local server).
 - **OWASP ZAP** (Apache-2.0) runs its quick scan from the command line, with the crawler and the active scanner, so it is `intrusive`. It is large and needs Java; use its official image and give the image with its digest in the tool's settings. Its parser reads the `traditional-json` report. The fixture is written from ZAP's documented report format, and the arguments are the documented quick-scan options: neither has been checked against a running ZAP yet, which cannot be done here, so check them when the Docker runner can run it.
 - **Nikto** (the program is GPL-2.0) is never bundled. Its vulnerability databases may only come with the official package or image, so Blindspot never contains them (a test checks that no Dockerfile or database file of Nikto is in the repository). Install Nikto from its official package or image.
 - **WhatWeb** (GPL-2.0 or later) identifies the software of a site.
 
-All of them end as the one result shape below. Not yet: SearXNG, and a one-click pull of the official Nikto image, which need the Docker runner (BLI-24).
+The eight tools that read source code are described under [Source-code tools](#source-code-tools-white-box). All of them end as the one result shape below. Not yet: SearXNG, and a one-click pull of the official Nikto image, which need the Docker runner (BLI-24).
+
+### Source-code tools (white box)
+
+Eight optional tools read the code of a white-box pentest instead of attacking a target: Semgrep (patterns of insecure code; GNU LGPL-2.1, its rules are under the Semgrep Rules License), Gitleaks (MIT) and TruffleHog (AGPL-3.0) for secrets, OSV-Scanner, Trivy and Grype (Apache-2.0) for known vulnerabilities in dependencies, Syft (Apache-2.0) for the inventory of software, and Checkov (Apache-2.0) for Terraform, Kubernetes, Docker and similar files. All are `passive`: they only read files, so they need no scope, and they run only on a white-box pentest that has had its code imported (see [Source code](source-code.md)). Each runs as its own process, so none of these licences reaches Blindspot.
+
+- A parameter of the new type `source` takes a path inside the imported code (default: the whole of it). It is checked as a relative path with no `..`, then joined to the folder Blindspot unpacked the code into, so a call can never read outside the code.
+- Every tool is started with the switches that keep it quiet and offline where it can be: Gitleaks `--redact`, TruffleHog `--no-verification --no-update` (it never tries a key it finds), Semgrep `--metrics=off --disable-version-check`, OSV-Scanner `--no-resolve`, Trivy `--disable-telemetry`, Checkov `--soft-fail --skip-download`. A manifest can list the exit codes that mean "ran, found something" (`ok_exit_codes`), as OSV-Scanner exits with 1 when it finds a vulnerability.
+- What a result stores is a **place** (`path`, `line`, `end_line`), never the code: the parsers leave out the matched code and a found secret. A person reads the lines around a place from the imported code, with secrets hidden, with **View code** on a result (see [Source code](source-code.md)).
+- What leaves the machine when these run: Semgrep fetches its rule sets, Trivy and Grype fetch their vulnerability databases, and OSV-Scanner sends package names and versions (never code) to OSV. Run them in an image with the databases already in it to avoid that.
+- The fixtures for Semgrep, Gitleaks, Checkov, Trivy (secrets and misconfiguration), Syft and OSV-Scanner are real output; those for Grype, TruffleHog and Trivy's vulnerabilities are written by hand from the documented formats because their databases could not be downloaded here (see `backend/tests/fixtures/tools/README.md`). Like the other optional tools, they cannot run end to end until the Docker runner (BLI-24) exists.
 
 ### One result shape
 
-Every tool, parsed or built in, ends as a `ToolResult` (`app/tools/parsers/schema.py`): hosts with services, web responses, technologies, TLS findings, issues (a title, a severity, how sure the check is, a target, evidence and a reference such as a template id), credentials, artifacts, a list of warnings and a `truncated` flag. Agents, the results pages and the findings code read only this, never a tool's own format. `summarize(result)` makes the plain-words lines shown first on a results page.
+Every tool, parsed or built in, ends as a `ToolResult` (`app/tools/parsers/schema.py`): hosts with services, web responses, technologies, TLS findings, issues (a title, a severity, how sure the check is, a target, evidence, a code location for tools that read code, and a reference such as a template id), credentials, artifacts, a list of warnings and a `truncated` flag. Agents, the results pages and the findings code read only this, never a tool's own format. `summarize(result)` makes the plain-words lines shown first on a results page.
 
 A parser is a function from bytes to a `ToolResult` and is listed in `PARSERS`. The rules every parser follows:
 

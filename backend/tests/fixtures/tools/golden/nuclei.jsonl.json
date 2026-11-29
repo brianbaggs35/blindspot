@@ -8,6 +8,7 @@
       "confidence": "firm",
       "detail": "Checks for missing HTTP security headers.",
       "evidence": "Strict-Transport-Security, Content-Security-Policy",
+      "location": null,
       "reference": "http-missing-security-headers",
       "severity": "info",
       "tags": [
@@ -22,6 +23,7 @@
       "confidence": "firm",
       "detail": "Path traversal in Apache HTTP Server 2.4.49.",
       "evidence": null,
+      "location": null,
       "reference": "cve-2021-41773",
       "severity": "critical",
       "tags": [
@@ -37,6 +39,7 @@
       "confidence": "firm",
       "detail": null,
       "evidence": null,
+      "location": null,
       "reference": "tech-detect",
       "severity": "info",
       "tags": [],

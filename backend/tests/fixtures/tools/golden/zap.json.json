@@ -8,6 +8,7 @@
       "confidence": "firm",
       "detail": "Cross-site Scripting (XSS) is an attack technique that involves echoing attacker-supplied code into a user's browser instance.",
       "evidence": "\"><scrIpt>alert(1);</scRipt>",
+      "location": null,
       "reference": "CWE-79",
       "severity": "high",
       "tags": [
@@ -21,6 +22,7 @@
       "confidence": "firm",
       "detail": "Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks, including Cross Site Scripting (XSS) and data injection attacks. Seen 2 times.",
       "evidence": null,
+      "location": null,
       "reference": "CWE-693",
       "severity": "medium",
       "tags": [
@@ -34,6 +36,7 @@
       "confidence": "firm",
       "detail": "The web/application server is leaking version information via the \"Server\" HTTP response header.",
       "evidence": "Apache/2.4.1",
+      "location": null,
       "reference": "CWE-200",
       "severity": "low",
       "tags": [
@@ -47,6 +50,7 @@
       "confidence": "tentative",
       "detail": "The response appears to contain suspicious comments which may help an attacker.",
       "evidence": null,
+      "location": null,
       "reference": "ZAP-10027",
       "severity": "info",
       "tags": [

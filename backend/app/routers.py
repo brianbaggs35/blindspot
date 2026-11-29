@@ -24,6 +24,7 @@ from app.pentests.routes import router as pentests_router
 from app.results.routes import router as results_router
 from app.setup.routes import router as certificates_router
 from app.setup.routes import setup_router
+from app.source.routes import router as source_router
 from app.terms.routes import router as terms_router
 from app.tools.policy_routes import router as tool_policy_router
 from app.tools.routes import router as tools_router
@@ -46,6 +47,7 @@ ROUTERS: list[APIRouter] = [
     gate_router,
     checklist_router,
     pentests_router,
+    source_router,
     results_router,
     findings_router,
     cve_router,

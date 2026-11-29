@@ -38,6 +38,15 @@ CASES = [
     ("httpx_jsonl", "httpx.jsonl"),
     ("wapiti_json", "wapiti.txt"),
     ("zap_json", "zap.json"),
+    ("semgrep_json", "semgrep.json"),
+    ("gitleaks_json", "gitleaks.json"),
+    ("trufflehog_jsonl", "trufflehog.jsonl"),
+    ("osv_json", "osv.json"),
+    ("trivy_json", "trivy.json"),
+    ("trivy_json", "trivy-vulnerabilities.json"),
+    ("syft_json", "syft.json"),
+    ("grype_json", "grype.json"),
+    ("checkov_json", "checkov.json"),
 ]
 
 
@@ -328,6 +337,15 @@ EMPTY = [
     ("httpx_jsonl", b"\n\n"),
     ("wapiti_json", wapiti({})),
     ("zap_json", zap()),
+    ("semgrep_json", b'{"results": [], "errors": []}'),
+    ("gitleaks_json", b"[]"),
+    ("trufflehog_jsonl", b'{"level": "info", "msg": "finished"}\n'),
+    ("trufflehog_jsonl", b""),
+    ("osv_json", b'{"results": []}'),
+    ("trivy_json", b'{"SchemaVersion": 2, "Results": []}'),
+    ("syft_json", b'{"artifacts": []}'),
+    ("grype_json", b'{"matches": []}'),
+    ("checkov_json", b'[{"check_type": "terraform", "results": {"failed_checks": []}}]'),
 ]
 
 
@@ -357,6 +375,18 @@ MALFORMED = [
     ("wapiti_json", b"the scan was stopped"),
     ("zap_json", b'{"@programName": "ZAP"}'),
     ("zap_json", b'{"@programName": "ZAP", "site": 1}'),
+    ("semgrep_json", b'{"results": 4}'),
+    ("semgrep_json", b"[]"),
+    ("gitleaks_json", b'{"a": 1}'),
+    ("gitleaks_json", b""),
+    ("trufflehog_jsonl", b"plain text\nmore text\n"),
+    ("osv_json", b'{"results": 1}'),
+    ("trivy_json", b'{"Results": []}'),
+    ("trivy_json", b"[]"),
+    ("syft_json", b'{"artifacts": 1}'),
+    ("grype_json", b'{"matches": {}}'),
+    ("checkov_json", b'{"a": 1}'),
+    ("checkov_json", b"[1]"),
 ]
 
 

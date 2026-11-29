@@ -1,0 +1,69 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 12,
+        "path": "app/server.py"
+      },
+      "reference": "demo.python.sql-injection-format",
+      "severity": "high",
+      "tags": [
+        "code",
+        "CWE-89",
+        "A03"
+      ],
+      "target": "app/server.py:12",
+      "title": "SQL built by string formatting can be injected."
+    },
+    {
+      "confidence": "tentative",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 17,
+        "path": "app/server.py"
+      },
+      "reference": "demo.python.shell-true",
+      "severity": "medium",
+      "tags": [
+        "code",
+        "CWE-78"
+      ],
+      "target": "app/server.py:17",
+      "title": "A command run through a shell can be injected."
+    },
+    {
+      "confidence": "tentative",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 21,
+        "path": "app/server.py"
+      },
+      "reference": "demo.python.weak-hash",
+      "severity": "low",
+      "tags": [
+        "code"
+      ],
+      "target": "app/server.py:21",
+      "title": "MD5 is not suitable for passwords."
+    }
+  ],
+  "parser": "semgrep_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

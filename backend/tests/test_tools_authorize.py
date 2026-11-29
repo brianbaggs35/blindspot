@@ -4,6 +4,7 @@ Each test is something an agent, or a model behind it, might try."""
 
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,7 +21,7 @@ from app.tools.control import load_grants, set_kill_switch
 from app.tools.manifest import Manifest
 from app.tools.params import ToolInputError
 from app.tools.policy import ApprovalMode
-from app.tools.registry import Tool, fingerprint
+from app.tools.registry import Tool, bundled_tools, fingerprint
 
 SHOP = "93.184.216.34"
 AUTO, ASK, DENY = ApprovalMode.AUTO, ApprovalMode.ASK, ApprovalMode.DENY
@@ -321,3 +322,16 @@ async def test_the_rules_can_be_read_for_one_pentest_or_for_all(
         ("passive", "auto"),
         ("passive", "deny"),
     ]
+
+
+async def test_a_tool_that_reads_source_code_is_refused_on_a_pentest_that_is_not_white_box(
+    admin: TestClient, sessions: async_sessionmaker[AsyncSession], tmp_path: Path
+) -> None:
+    made = running(admin)
+    semgrep = next(one for one in bundled_tools() if one.manifest.id == "o.semgrep")
+    row = await pentest_row(sessions, made)
+    call = build_call(semgrep.manifest, {}, str(tmp_path))
+    async with sessions() as session:
+        answer = await authorize(session, row, "test-agent", semgrep, call, resolver=lookup)
+    assert answer.mode is DENY
+    assert answer.reason == "A tool that reads source code can only be used on a white-box pentest."

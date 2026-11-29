@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import type { Friendly } from "../../api/types";
+import { ref } from "vue";
+import type { CodeLocation, Friendly } from "../../api/types";
 import { SEVERITY_COLORS, SEVERITY_LABELS, withTerms } from "../../results";
+import CodeDialog from "./CodeDialog.vue";
 
 // The result in plain words: what was found, why it matters and what to do, with a tooltip on
 // each technical term. Everything here comes from templates, never from the tool's own text.
-defineProps<{ friendly: Friendly }>();
+defineProps<{ friendly: Friendly; pentestId: string }>();
+
+const shown = ref<CodeLocation | null>(null);
+const codeOpen = ref(false);
+function showCode(place: CodeLocation) {
+  shown.value = place;
+  codeOpen.value = true;
+}
 
 const GRADE_COLORS: Record<string, string> = {
   A: "success",
@@ -111,8 +120,18 @@ const GRADE_COLORS: Record<string, string> = {
             </dd>
           </template>
         </dl>
+        <v-btn
+          v-if="card.location"
+          class="mt-2"
+          variant="tonal"
+          size="small"
+          @click="showCode(card.location)"
+        >
+          View code
+        </v-btn>
       </v-card-text>
     </v-card>
+    <CodeDialog v-if="shown" v-model="codeOpen" :pentest-id="pentestId" :location="shown" />
     <p v-if="friendly.hidden_cards > 0" class="text-body-2">
       {{ friendly.hidden_cards }} more, less serious, are in the technical view.
     </p>

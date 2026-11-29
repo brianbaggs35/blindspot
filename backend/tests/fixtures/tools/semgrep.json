@@ -1,0 +1,98 @@
+{
+  "version": "1.187.0",
+  "results": [
+    {
+      "check_id": "demo.python.sql-injection-format",
+      "path": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py",
+      "start": {
+        "line": 12,
+        "col": 5,
+        "offset": 273
+      },
+      "end": {
+        "line": 12,
+        "col": 67,
+        "offset": 335
+      },
+      "extra": {
+        "message": "SQL built by string formatting can be injected.",
+        "metadata": {
+          "cwe": [
+            "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+          ],
+          "owasp": [
+            "A03:2021 - Injection"
+          ],
+          "confidence": "HIGH",
+          "category": "security"
+        },
+        "severity": "ERROR",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "validation_state": "NO_VALIDATOR",
+        "engine_kind": "OSS"
+      }
+    },
+    {
+      "check_id": "demo.python.shell-true",
+      "path": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py",
+      "start": {
+        "line": 17,
+        "col": 12,
+        "offset": 394
+      },
+      "end": {
+        "line": 17,
+        "col": 60,
+        "offset": 442
+      },
+      "extra": {
+        "message": "A command run through a shell can be injected.",
+        "metadata": {
+          "cwe": [
+            "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+          ],
+          "confidence": "MEDIUM",
+          "category": "security"
+        },
+        "severity": "WARNING",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "validation_state": "NO_VALIDATOR",
+        "engine_kind": "OSS"
+      }
+    },
+    {
+      "check_id": "demo.python.weak-hash",
+      "path": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py",
+      "start": {
+        "line": 21,
+        "col": 12,
+        "offset": 478
+      },
+      "end": {
+        "line": 21,
+        "col": 42,
+        "offset": 508
+      },
+      "extra": {
+        "message": "MD5 is not suitable for passwords.",
+        "metadata": {},
+        "severity": "INFO",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "validation_state": "NO_VALIDATOR",
+        "engine_kind": "OSS"
+      }
+    }
+  ],
+  "errors": [],
+  "paths": {
+    "scanned": [
+      "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py"
+    ]
+  },
+  "engine_requested": "OSS",
+  "skipped_rules": [],
+  "profiling_results": []
+}

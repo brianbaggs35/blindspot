@@ -1,0 +1,30 @@
+id: o.osv
+name: OSV-Scanner
+tier: optional
+binary: osv-scanner
+risk: passive
+params:
+  path:
+    {
+      type: source,
+      default: ".",
+      description: "The folder or file in the imported code to scan (all of it by default)",
+    }
+argv:
+  - scan
+  - source
+  - -r
+  - --no-resolve
+  - --format
+  - json
+  - "{path}"
+version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 900
+max_output_mb: 50
+ok_exit_codes: [0, 1]
+parsers: [osv_json]
+license: Apache-2.0
+licensing_note: "Blindspot does not ship OSV-Scanner. It is installed on its own, and the program runs as a separate process."
+homepage: https://google.github.io/osv-scanner/
+explain: "Reads the lock files and requirements files in the imported code and looks each package and version up in the open OSV database of known vulnerabilities."
+could_go_wrong: "It sends the names and versions of the packages (never the code) to the OSV service to look them up. It exits with 1 when it finds vulnerabilities, which is a result, not a failure. A package that is not in a lock file is not seen."

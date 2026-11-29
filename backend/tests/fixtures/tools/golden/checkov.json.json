@@ -1,0 +1,267 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": "In /Dockerfile.ADD.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 2,
+        "path": "Dockerfile"
+      },
+      "reference": "CKV_DOCKER_4",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "dockerfile"
+      ],
+      "target": "Dockerfile:2",
+      "title": "Ensure that COPY is used instead of ADD in Dockerfiles"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In /Dockerfile..",
+      "evidence": null,
+      "location": {
+        "end_line": 4,
+        "line": 1,
+        "path": "Dockerfile"
+      },
+      "reference": "CKV_DOCKER_2",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "dockerfile"
+      ],
+      "target": "Dockerfile:1",
+      "title": "Ensure that HEALTHCHECK instructions have been added to container images"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In /Dockerfile..",
+      "evidence": null,
+      "location": {
+        "end_line": 4,
+        "line": 1,
+        "path": "Dockerfile"
+      },
+      "reference": "CKV_DOCKER_3",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "dockerfile"
+      ],
+      "target": "Dockerfile:1",
+      "title": "Ensure that a user for the container has been created"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_security_group.open.",
+      "evidence": null,
+      "location": {
+        "end_line": 10,
+        "line": 1,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_24",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:1",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_security_group.open.",
+      "evidence": null,
+      "location": {
+        "end_line": 10,
+        "line": 1,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_23",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:1",
+      "title": "Ensure every security group and rule has a description"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV2_AWS_6",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure that S3 bucket has a Public Access block"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV2_AWS_62",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure S3 buckets should have event notifications enabled"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_security_group.open.",
+      "evidence": null,
+      "location": {
+        "end_line": 10,
+        "line": 1,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV2_AWS_5",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:1",
+      "title": "Ensure that Security Groups are attached to another resource"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_18",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure the S3 bucket has access logging enabled"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV2_AWS_61",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure that an S3 bucket has a lifecycle configuration"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_144",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure that S3 bucket has cross-region replication enabled"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_20",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Bucket has an ACL defined which allows public READ access."
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_21",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure all data stored in the S3 bucket have versioning enabled"
+    },
+    {
+      "confidence": "firm",
+      "detail": "In aws_s3_bucket.data.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "CKV_AWS_145",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "terraform"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "Ensure that S3 buckets are encrypted with KMS by default"
+    }
+  ],
+  "parser": "checkov_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

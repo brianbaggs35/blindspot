@@ -11,7 +11,8 @@ from collections.abc import Callable
 from itertools import islice
 from typing import cast
 
-from app.tools.parsers.schema import MAX_ITEMS, MAX_WARNINGS, ToolResult
+from app.source.paths import relative_path
+from app.tools.parsers.schema import MAX_ITEMS, MAX_WARNINGS, CodeLocation, Severity, ToolResult
 
 MAX_INPUT_BYTES = 64 * 1024 * 1024
 MAX_JSON_DEPTH = 40
@@ -140,6 +141,41 @@ def number(value: object) -> int | None:
     if isinstance(value, str) and value.strip().isdecimal():
         return int(value)
     return None
+
+
+def code_location(path: object, line: object = None, end: object = None) -> CodeLocation | None:
+    """Where a static tool found something, as a place in the imported source code, or None when
+    the path is not a path inside it. A finding about a whole file (a lock file, a manifest) is at
+    its first line."""
+    clean = relative_path(path)
+    if clean is None:
+        return None
+    first = number(line)
+    first = first if first is not None and first >= 1 else 1
+    last = number(end)
+    return CodeLocation(
+        path=clean, line=first, end_line=last if last is not None and last > first else None
+    )
+
+
+def place(location: CodeLocation | None) -> str | None:
+    """`path:line` for a location, to show as the issue's target."""
+    return f"{location.path}:{location.line}" if location is not None else None
+
+
+def severity_of_score(score: object) -> Severity | None:
+    """The severity a CVSS score (a number, or text of one) stands for, or None when it is not
+    one."""
+    try:
+        value = float(str(score))
+    except ValueError:
+        return None
+    if not 0 <= value <= 10:
+        return None
+    for floor, severity in ((9.0, Severity.CRITICAL), (7.0, Severity.HIGH), (4.0, Severity.MEDIUM)):
+        if value >= floor:
+            return severity
+    return Severity.LOW if value > 0 else Severity.INFO
 
 
 def as_object(value: object) -> JsonObject | None:
