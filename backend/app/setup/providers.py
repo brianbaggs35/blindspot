@@ -13,6 +13,9 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+PERSONAL_ACCESS_LABEL = "Personal access token"
+KEY_LABEL = "API key"
+
 
 @dataclass(frozen=True)
 class Variable:
@@ -70,7 +73,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "digitalocean",
         "DigitalOcean",
         "dns_dgon",
-        (Variable("DO_API_KEY", "Personal access token"),),
+        (Variable("DO_API_KEY", PERSONAL_ACCESS_LABEL),),
         "DigitalOcean, API, Tokens",
     ),
     Provider(
@@ -84,7 +87,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "godaddy",
         "GoDaddy",
         "dns_gd",
-        (Variable("GD_Key", "API key"), Variable("GD_Secret", "API secret")),
+        (Variable("GD_Key", KEY_LABEL), Variable("GD_Secret", "API secret")),
         "GoDaddy Developer Portal, API keys",
     ),
     Provider(
@@ -93,7 +96,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "dns_namecheap",
         (
             Variable("NAMECHEAP_USERNAME", "Username"),
-            Variable("NAMECHEAP_API_KEY", "API key"),
+            Variable("NAMECHEAP_API_KEY", KEY_LABEL),
             Variable("NAMECHEAP_SOURCEIP", "The address you allowed in the API settings"),
         ),
         "Namecheap, Profile, Tools, API access",
@@ -114,7 +117,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "gandi",
         "Gandi",
         "dns_gandi_livedns",
-        (Variable("GANDI_LIVEDNS_TOKEN", "Personal access token"),),
+        (Variable("GANDI_LIVEDNS_TOKEN", PERSONAL_ACCESS_LABEL),),
         "Gandi, Organizations, Personal access tokens",
     ),
     Provider(
@@ -122,7 +125,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "Porkbun",
         "dns_porkbun",
         (
-            Variable("PORKBUN_API_KEY", "API key"),
+            Variable("PORKBUN_API_KEY", KEY_LABEL),
             Variable("PORKBUN_SECRET_API_KEY", "Secret API key"),
         ),
         "Porkbun, Account, API access (and switch API access on for the domain)",
@@ -138,14 +141,14 @@ PROVIDERS: tuple[Provider, ...] = (
         "linode",
         "Linode (Akamai)",
         "dns_linode_v4",
-        (Variable("LINODE_V4_API_KEY", "Personal access token"),),
+        (Variable("LINODE_V4_API_KEY", PERSONAL_ACCESS_LABEL),),
         "Linode Cloud Manager, API Tokens",
     ),
     Provider(
         "vultr",
         "Vultr",
         "dns_vultr",
-        (Variable("VULTR_API_KEY", "API key"),),
+        (Variable("VULTR_API_KEY", KEY_LABEL),),
         "Vultr, Account, API",
     ),
 )

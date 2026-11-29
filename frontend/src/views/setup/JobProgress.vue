@@ -20,15 +20,14 @@ const WORDS: Record<StepState, string> = {
   failed: "failed",
 };
 
-const current = computed(
-  () =>
-    props.job.steps.find((step) => step.state === "running")?.label ??
-    (props.job.status === "succeeded"
-      ? "Finished"
-      : props.job.status === "failed"
-        ? "Stopped"
-        : ""),
-);
+const ENDED = { succeeded: "Finished", failed: "Stopped" } as const;
+
+const current = computed(() => {
+  const running = props.job.steps.find((step) => step.state === "running");
+  if (running) return running.label;
+  const { status } = props.job;
+  return status === "running" ? "" : ENDED[status];
+});
 </script>
 
 <template>
