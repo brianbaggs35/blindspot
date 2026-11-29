@@ -131,6 +131,7 @@ export function settings(changes: Partial<AgentSettings> = {}): AgentSettings {
   return {
     budget,
     built_in_budget: budget,
+    techniques: { readback: false, history_tokens: 3000 },
     presets: [
       {
         id: "passive-recon",

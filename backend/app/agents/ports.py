@@ -15,6 +15,10 @@ from app.tools.parsers.schema import Severity, ToolResult
 from app.tools.registry import Tool
 
 Confidence = Literal["low", "medium", "high"]
+# What a fact is about, so another agent finds a login path or a session scheme by what it is.
+FactKind = Literal["login_path", "session", "framework", "role", "endpoint", "waf", "other"]
+READ_TOOL = "read"  # the name a read-back step carries in the log
+MAX_READ = 4000
 
 
 class Strict(BaseModel):
@@ -30,12 +34,23 @@ class ToolRequest(Strict):
     why: Annotated[str, Field(max_length=300)] = ""
 
 
+class ReadRequest(Strict):
+    """The agent wants to read more of an earlier step's result than the short account it was
+    shown. Only offered when the administrator turned the read-back technique on."""
+
+    kind: Literal["read"] = "read"
+    step: Annotated[int, Field(ge=1, le=10_000)]
+    offset: Annotated[int, Field(ge=0, le=10_000_000)] = 0
+    length: Annotated[int, Field(ge=1, le=MAX_READ)] = 2000
+
+
 class FactIn(Strict):
     """Something learned about the target, for the other agents to reuse."""
 
     subject: Annotated[str, Field(min_length=1, max_length=200)]
     fact: Annotated[str, Field(min_length=1, max_length=2000)]
     confidence: Confidence = "medium"
+    kind: FactKind = "other"
 
 
 class FindingIn(Strict):
@@ -60,7 +75,7 @@ class Finish(Strict):
     facts: list[FactIn] = Field(default_factory=list[FactIn], max_length=50)
 
 
-Decision = Annotated[ToolRequest | Finish, Field(discriminator="kind")]
+Decision = Annotated[ToolRequest | ReadRequest | Finish, Field(discriminator="kind")]
 
 
 @dataclass(frozen=True)
@@ -73,7 +88,7 @@ class Spend:
 
 @dataclass(frozen=True)
 class Turn:
-    decision: ToolRequest | Finish
+    decision: ToolRequest | ReadRequest | Finish
     spend: Spend = field(default_factory=Spend)
 
 
@@ -125,6 +140,7 @@ class Context:
     history: list[HistoryItem]
     facts: list[str]
     steps_left: int
+    readback: bool = False  # whether the agent may ask to read an earlier result in more detail
 
 
 class Brain(Protocol):

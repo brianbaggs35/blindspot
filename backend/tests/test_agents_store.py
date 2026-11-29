@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from tests.agents_helpers import (
@@ -23,6 +24,7 @@ from app.agents import budget
 from app.agents.budget import Budget, Spent
 from app.agents.ports import FactIn
 from app.agents.store import (
+    DIGEST_LIMIT,
     HISTORY_LIMIT,
     add_facts,
     charge,
@@ -66,10 +68,13 @@ async def test_facts_are_found_by_what_they_are_about_and_the_latest_come_when_n
         )
     async with sessions() as session:
         about_login = await facts_for(session, mission_id, "login form")
-        assert about_login[0] == "login page: the login form posts to /signin (medium confidence)"
+        assert (
+            about_login[0]
+            == "[other] login page: the login form posts to /signin (medium confidence)"
+        )
         nothing_matches = await facts_for(session, mission_id, "kubernetes")
         assert len(nothing_matches) == 2
-        assert "server: runs nginx behind a CDN (high confidence)" in nothing_matches
+        assert "[other] server: runs nginx behind a CDN (high confidence)" in nothing_matches
         assert await facts_for(session, uuid.uuid4(), "login") == []
 
 
@@ -113,9 +118,61 @@ async def test_a_long_history_is_folded_into_one_line(
         items = await history_of(session, task.id)
     assert len(items) == HISTORY_LIMIT + 1
     assert (items[0].seq, items[0].status) == (0, "folded")
-    assert items[0].account == "4 earlier steps with b.headers (see the log)."
+    assert items[0].account.startswith(
+        "4 earlier steps (number, tool, how it ended): 1 b.headers denied, 2 b.headers denied"
+    )
     assert items[1].account == "refusal 5"
     assert items[-1].seq == HISTORY_LIMIT + 4
+
+
+async def test_the_history_is_folded_by_size_and_keeps_at_least_the_newest_step(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    mission_id = await mission(admin, sessions)
+    task = await task_of(sessions, mission_id, HEADERS_TEST)
+    async with sessions.begin() as session:
+        for number in range(1, 7):
+            session.add(
+                MissionStep(
+                    mission_id=mission_id,
+                    task_id=task.id,
+                    seq=number,
+                    status="denied",
+                    tool="b.headers",
+                    request={},
+                    note="x" * 400,
+                )
+            )
+    async with sessions() as session:
+        small = await history_of(session, task.id, 500)
+        tiny = await history_of(session, task.id, 1)
+        large = await history_of(session, task.id, 50_000)
+    # 400 characters weigh 120 tokens: four fit in 500 tokens, and one is always kept.
+    assert [one.seq for one in small] == [0, 3, 4, 5, 6]
+    assert [one.seq for one in tiny] == [0, 6]
+    assert [one.seq for one in large] == [1, 2, 3, 4, 5, 6]
+    assert len(small[0].account) <= DIGEST_LIMIT
+
+
+async def test_a_fact_says_what_it_is_and_which_test_learned_it(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    mission_id = await mission(admin, sessions)
+    task = await task_of(sessions, mission_id, HEADERS_TEST)
+    async with sessions.begin() as session:
+        add_facts(
+            session,
+            mission_id,
+            task.id,
+            [FactIn(subject="sign-in", fact="POST /login", kind="login_path", confidence="high")],
+        )
+    async with sessions() as session:
+        [told] = await facts_for(session, mission_id, "sign-in")
+    assert told == (
+        f"[login_path] sign-in: POST /login (high confidence, learned in test {HEADERS_TEST})"
+    )
+    with pytest.raises(ValidationError):
+        FactIn(subject="a", fact="b", kind="secret")  # pyright: ignore[reportArgumentType]
 
 
 async def test_spending_adds_up_and_a_missing_row_is_an_error(

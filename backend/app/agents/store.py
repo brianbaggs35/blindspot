@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.budget import Spent
-from app.agents.ports import FactIn, HistoryItem
+from app.agents.ports import MAX_READ, READ_TOOL, FactIn, HistoryItem
 from app.db.models import (
     Mission,
     MissionEvent,
@@ -19,7 +19,10 @@ from app.db.models import (
 from app.results.service import summary_of
 
 ACCOUNT_LIMIT = 700
-HISTORY_LIMIT = 16  # steps shown in full; older ones are folded into one line
+READ_LIMIT = MAX_READ  # a read-back step keeps the whole slice it was given
+HISTORY_LIMIT = 16  # steps shown in full at most; older ones are folded into one line
+HISTORY_TOKENS = 3000  # about how much of the history is shown before the older steps are folded
+DIGEST_LIMIT = 600
 _ENGLISH = text("'english'")
 
 
@@ -67,6 +70,7 @@ def add_facts(
                 subject=one.subject,
                 fact=one.fact,
                 confidence=one.confidence,
+                kind=one.kind,
                 source_result_id=source,
             )
         )
@@ -74,32 +78,31 @@ def add_facts(
 
 async def facts_for(session: AsyncSession, mission_id: uuid.UUID, query: str) -> list[str]:
     """What the agents learned that is about `query` (PostgreSQL full-text search), best first; the
-    latest facts when nothing matches."""
-    rank = func.ts_rank(
-        func.to_tsvector(_ENGLISH, MissionFact.subject + " " + MissionFact.fact),
-        func.websearch_to_tsquery(_ENGLISH, query),
-    )
-    match = func.to_tsvector(_ENGLISH, MissionFact.subject + " " + MissionFact.fact).op("@@")(
-        func.websearch_to_tsquery(_ENGLISH, query)
+    latest facts when nothing matches. Each says what kind of thing it is, how sure it is and which
+    test learned it."""
+    document = func.to_tsvector(_ENGLISH, MissionFact.subject + " " + MissionFact.fact)
+    wanted = func.websearch_to_tsquery(_ENGLISH, query)
+    base = (
+        select(MissionFact, MissionTask.ref)
+        .outerjoin(MissionTask, MissionTask.id == MissionFact.task_id)
+        .where(MissionFact.mission_id == mission_id)
+        .limit(10)
     )
     found = (
-        await session.scalars(
-            select(MissionFact)
-            .where(MissionFact.mission_id == mission_id, match)
-            .order_by(rank.desc(), MissionFact.created_at.desc())
-            .limit(10)
+        await session.execute(
+            base.where(document.op("@@")(wanted)).order_by(
+                func.ts_rank(document, wanted).desc(), MissionFact.created_at.desc()
+            )
         )
     ).all()
     if not found:
-        found = (
-            await session.scalars(
-                select(MissionFact)
-                .where(MissionFact.mission_id == mission_id)
-                .order_by(MissionFact.created_at.desc())
-                .limit(10)
-            )
-        ).all()
-    return [f"{one.subject}: {one.fact} ({one.confidence} confidence)" for one in found]
+        found = (await session.execute(base.order_by(MissionFact.created_at.desc()))).all()
+    return [_told(one, test) for one, test in found]
+
+
+def _told(fact: MissionFact, test: str | None) -> str:
+    source = f", learned in test {test}" if test else ""
+    return f"[{fact.kind}] {fact.subject}: {fact.fact} ({fact.confidence} confidence{source})"
 
 
 async def account_of(session: AsyncSession, step: MissionStep) -> str:
@@ -111,10 +114,21 @@ async def account_of(session: AsyncSession, step: MissionStep) -> str:
             return "Done; the result was deleted."
         lines = summary_of(row).summary
         return " ".join(lines)[:ACCOUNT_LIMIT] or "Done; the tool reported nothing."
-    return (step.note or step.status)[:ACCOUNT_LIMIT]
+    limit = READ_LIMIT if step.tool == READ_TOOL else ACCOUNT_LIMIT
+    return (step.note or step.status)[:limit]
 
 
-async def history_of(session: AsyncSession, task_id: uuid.UUID) -> list[HistoryItem]:
+def _weight(item: HistoryItem) -> int:
+    """About how many tokens a step takes in the prompt (four characters to a token)."""
+    return len(item.account) // 4 + 20
+
+
+async def history_of(
+    session: AsyncSession, task_id: uuid.UUID, tokens: int = HISTORY_TOKENS
+) -> list[HistoryItem]:
+    """The steps of a test as the agent sees them. The newest are shown in full while they fit in
+    `tokens` (and at most `HISTORY_LIMIT` of them); the older ones become one line that names each
+    step, so the agent can ask to read one back."""
     steps = (
         await session.scalars(
             select(MissionStep).where(MissionStep.task_id == task_id).order_by(MissionStep.seq)
@@ -123,13 +137,19 @@ async def history_of(session: AsyncSession, task_id: uuid.UUID) -> list[HistoryI
     items = [
         HistoryItem(one.seq, one.tool, one.status, await account_of(session, one)) for one in steps
     ]
-    if len(items) <= HISTORY_LIMIT:
+    shown = 0
+    used = 0
+    for item in reversed(items):
+        if shown >= HISTORY_LIMIT or (shown > 0 and used + _weight(item) > tokens):
+            break
+        shown += 1
+        used += _weight(item)
+    if shown == len(items):
         return items
-    older, recent = items[:-HISTORY_LIMIT], items[-HISTORY_LIMIT:]
-    tools = sorted({one.tool for one in older})
-    digest = HistoryItem(
-        0, "-", "folded", f"{len(older)} earlier steps with {', '.join(tools)} (see the log)."
-    )
+    older, recent = items[: len(items) - shown], items[len(items) - shown :]
+    names = ", ".join(f"{one.seq} {one.tool} {one.status}" for one in older)
+    account = f"{len(older)} earlier steps (number, tool, how it ended): {names}"
+    digest = HistoryItem(0, "-", "folded", account[:DIGEST_LIMIT])
     return [digest, *recent]
 
 
