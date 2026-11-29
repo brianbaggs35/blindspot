@@ -109,6 +109,12 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/agents/studio",
+    name: "agent-studio",
+    component: () => import("../views/StudioView.vue"),
+    meta: { title: "Agent Studio" },
+  },
+  {
     path: "/methodologies",
     name: "methodologies",
     component: () => import("../views/MethodologiesView.vue"),

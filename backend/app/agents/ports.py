@@ -5,6 +5,7 @@ A model's answer has no place to say "this is allowed" or "skip the scope check"
 the scope guard and the permission policy about every request itself.
 """
 
+import uuid
 from dataclasses import dataclass, field
 from typing import Annotated, Literal, Protocol
 
@@ -124,6 +125,9 @@ class Brief:
     evidence_wanted: list[str]
     success: str
     failure: str
+    # Instructions an administrator added in Agent Studio, level by level. They can only ask the
+    # agent to be more careful.
+    additional: str = ""
 
 
 @dataclass(frozen=True)
@@ -141,6 +145,8 @@ class Context:
     facts: list[str]
     steps_left: int
     readback: bool = False  # whether the agent may ask to read an earlier result in more detail
+    model_ref: uuid.UUID | None = None  # a model chosen for this test, else the role's default
+    temperature: float | None = None
 
 
 class Brain(Protocol):

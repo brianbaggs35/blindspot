@@ -27,11 +27,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.budget import Budget, Spent, mission_exhausted, task_exhausted
+from app.agents.context import make_context
 from app.agents.plan import SETTLED, PlannedCategory, plan_mission
 from app.agents.ports import (
     READ_TOOL,
     Brain,
-    Brief,
     Context,
     Execution,
     Executor,
@@ -74,6 +74,7 @@ from app.pentests.checklist import rows_of, snapshot
 from app.results.service import Run, record_result, summary_of
 from app.source.ai import code_notes, consent_given
 from app.source.store import root_of as source_root_of
+from app.studio.effective import Resolved, keys_for, layers_of, resolve
 from app.tools.argv import Call, build_call
 from app.tools.authorize import Verdict, authorize, source_problem
 from app.tools.control import kill_switch_on
@@ -88,6 +89,7 @@ ROLE = AgentRole.TEST_AGENT.value
 SEVERITIES = (Severity.INFO, Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL)
 MAX_OUTCOME_FINDINGS = 50
 WAITING = "Waiting for a person to approve a step."
+ASKS_EVERY_STEP = "This agent is set in Agent Studio to ask a person before every step."
 
 Clock = Callable[[], float]
 Now = Callable[[], datetime]
@@ -131,6 +133,7 @@ class Assignment:
     task_id: uuid.UUID
     test: Test
     budget: Budget
+    config: Resolved
     registry: Registry
     base_seconds: float
     started: float
@@ -479,11 +482,16 @@ class MissionEngine:
                 task.status = "failed"
                 task.summary = "The test is not in the methodology snapshot."
                 return Gated(Gate.GO)
+            category, test = found
+            budget = Budget.model_validate(mission.budget)
+            layers = await layers_of(session, keys_for(category.id, test.id, pentest.id))
+            config = resolve(list(test.playbook.tools), budget, layers)
             run = Assignment(
                 mission_id=mission_id,
                 task_id=task_id,
-                test=found[1],
-                budget=Budget.model_validate(mission.budget),
+                test=test,
+                budget=config.budget(budget),
+                config=config,
                 registry=await self.registry(session),
                 base_seconds=spent_of(task.spent).seconds,
                 started=started,
@@ -582,31 +590,17 @@ class MissionEngine:
             facts = await facts_for(
                 session, run.mission_id, " ".join([test.name, *test.objectives[:3]])
             )
-        playbook = test.playbook
-        return Context(
+        return make_context(
             mission_id=str(run.mission_id),
-            pentest_name=pentest.name,
-            box=pentest.box,
-            in_scope=list(pentest.scope.get("in_scope", [])),
+            pentest=pentest,
+            test=test,
             max_risk=mission.plan.get("max_risk", pentest.rules["max_risk"]),
-            brief=Brief(
-                test_id=test.id,
-                name=test.name,
-                risk_class=test.risk_class.value,
-                objectives=list(test.objectives),
-                instructions=playbook.instructions,
-                safe_steps=list(playbook.safe_steps),
-                active_steps=list(playbook.active_steps),
-                intrusive_steps=list(playbook.intrusive_steps),
-                evidence_wanted=list(playbook.evidence),
-                success=playbook.success,
-                failure=playbook.failure,
-            ),
-            tools=explained(run.registry, playbook.tools),
+            tools=explained(run.registry, run.config.tools),
             history=history,
             facts=facts,
             steps_left=run.budget.steps_per_test - spent.steps,
             readback=techniques.readback,
+            resolved=run.config,
         )
 
     async def _read_back(
@@ -702,7 +696,7 @@ class MissionEngine:
         values must fit its manifest, and `authorize` must agree. Nothing a model wrote is read
         here except the tool id and the values, and both are checked."""
         tool = run.registry.get(tool_id)
-        if tool is None or tool_id not in run.test.playbook.tools:
+        if tool is None or tool_id not in run.config.tools:
             return Checked(None, None, None, f"{tool_id} is not a tool this test may use.")
         if problem := source_problem(pentest, tool):
             return Checked(tool, None, None, problem)
@@ -757,13 +751,18 @@ class MissionEngine:
                 )
             if checked.refusal is not None:
                 return self._refuse(session, step, mission, task, reason=checked.refusal)
-            if checked.verdict.mode is ApprovalMode.ASK:
+            asks = checked.verdict.mode is ApprovalMode.ASK
+            if run.config.require_approval and replay_of is None and not asks:
+                asks, reason = True, ASKS_EVERY_STEP
+            else:
+                reason = checked.verdict.reason
+            if asks:
                 if replay_of is not None:
                     return self._refuse(
                         session, step, mission, task, reason="A replay cannot wait for approval."
                     )
                 step.status = "awaiting_approval"
-                step.note = checked.verdict.reason
+                step.note = reason
                 emit(session, run.mission_id, "approval_needed", run.task_id, seq=seq)
                 return "waiting"
             await self._claim(session, step.id, ("planned",))

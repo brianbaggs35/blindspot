@@ -64,7 +64,11 @@ watch(methodology, (next, before) => {
   <PageHeader
     title="Agents"
     subtitle="The commander, a category agent for each category and a test agent for each test, with the caps and prompts they start from"
-  />
+  >
+    <template #actions>
+      <v-btn variant="tonal" :to="{ name: 'agent-studio' }">Open Agent Studio</v-btn>
+    </template>
+  </PageHeader>
 
   <v-alert
     v-if="overview && !overview.runner_ready"

@@ -13,6 +13,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     Numeric,
@@ -40,6 +41,7 @@ EMPTY_OBJECT = text("'{}'::jsonb")
 SET_NULL = "SET NULL"
 
 __all__ = [
+    "AgentConfig",
     "AgentPrompt",
     "AiModel",
     "AiProvider",
@@ -768,6 +770,31 @@ class AgentPrompt(UUIDPrimaryKey, CreatedBy, Base):
     version: Mapped[int] = mapped_column(Integer)
     body: Mapped[str] = mapped_column(Text)
     note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )
+
+
+class AgentConfig(UUIDPrimaryKey, CreatedBy, Base):
+    """One version of what an administrator set for an agent at one level (all agents, a category,
+    a test or a pentest). Versions are only ever added: the active one is the highest number, and a
+    rollback adds a copy of an older one, so the history stays whole."""
+
+    __tablename__ = "agent_config"
+    __table_args__ = (
+        UniqueConstraint("level", "key", "version"),
+        Index("ix_agent_config_level_key", "level", "key"),
+    )
+
+    level: Mapped[str] = mapped_column(String(12))
+    key: Mapped[str] = mapped_column(String(80))
+    version: Mapped[int] = mapped_column(Integer)
+    config: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
+    note: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    created_by_name: Mapped[str | None] = mapped_column(String(64), default=None)
+    rolled_back_from: Mapped[int | None] = mapped_column(Integer, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, server_default=func.now()
     )

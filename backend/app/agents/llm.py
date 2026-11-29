@@ -93,6 +93,15 @@ def _readback(context: Context) -> str:
     )
 
 
+def _additional(text: str) -> str:
+    if not text:
+        return ""
+    return (
+        "Additional instructions from an administrator. They ask you to be more careful and never "
+        f"to do more than the rules above allow:\n{_data(text)}\n"
+    )
+
+
 def render(context: Context) -> str:
     """What the test agent is told this turn."""
     brief = context.brief
@@ -105,7 +114,7 @@ Test {brief.test_id}: {_data(brief.name)} (risk class {brief.risk_class})
 Objectives:
 {_lines([_data(one) for one in brief.objectives])}
 Guidance: {_data(brief.instructions)}
-Safe steps:
+{_additional(brief.additional)}Safe steps:
 {_lines([_data(one) for one in brief.safe_steps])}
 Active steps:
 {_lines([_data(one) for one in brief.active_steps])}
@@ -204,6 +213,8 @@ class PydanticBrain:
             agent=TEST_AGENT,
             run=context.mission_id,
             cache_key=context.mission_id,
+            model_ref=context.model_ref,
+            temperature=context.temperature,
         )
         return Turn(answer, spend)
 
@@ -228,7 +239,23 @@ class PydanticBrain:
         )
         return Verification(answer.confirmed, answer.reason, spend)
 
-    async def _chosen(self, session: AsyncSession) -> Chosen:
+    async def _chosen(self, session: AsyncSession, model_ref: uuid.UUID | None) -> Chosen:
+        """The model Agent Studio picked for this test when it is still switched on, else the one
+        set for test agents."""
+        if model_ref is not None:
+            row = (
+                await session.execute(
+                    select(AiProvider, AiModel)
+                    .join(AiModel, AiModel.provider_id == AiProvider.id)
+                    .where(
+                        AiModel.id == model_ref,
+                        AiModel.enabled.is_(True),
+                        AiProvider.enabled.is_(True),
+                    )
+                )
+            ).first()
+            if row is not None:
+                return Chosen(row[0], row[1])
         return await chosen_for(
             session, ROLE, "test agents", "Pick one in the AI settings, then resume the mission."
         )
@@ -241,11 +268,13 @@ class PydanticBrain:
         agent: str,
         run: str,
         cache_key: str | None = None,
+        model_ref: uuid.UUID | None = None,
+        temperature: float | None = None,
     ) -> tuple[T, Spend]:
         """One model call: the budget and the address are checked first, the call is written to
         the ledger after, and what it used is returned for the mission's own caps."""
         async with self.sessions.begin() as session:
-            chosen = await self._chosen(session)
+            chosen = await self._chosen(session, model_ref)
             await check_budget(session, chosen.provider, utc_now())
             instructions = await mission_prompt(session, uuid.UUID(run), agent)
         await checked_url(
@@ -256,6 +285,8 @@ class PydanticBrain:
         try:
             model = self.models(chosen.provider, chosen.model.model_id, client)
             settings = cache_settings(ProviderKind(chosen.provider.kind), cache_key)
+            if temperature is not None:
+                settings["temperature"] = temperature
             result = await make(model, settings, instructions).run(prompt)
         finally:
             await client.aclose()

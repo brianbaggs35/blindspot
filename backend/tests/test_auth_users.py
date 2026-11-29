@@ -304,6 +304,13 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("DELETE", "/api/pentests/{pentest_id}/checklist/{test_id}"): "admin",
         ("POST", "/api/pentests/{pentest_id}/missions"): "admin",
         ("POST", "/api/pentests/{pentest_id}/missions/preview"): "admin",
+        ("GET", "/api/agents/studio/agent"): "user",
+        ("GET", "/api/agents/studio/config/{level}/{key}"): "user",
+        ("POST", "/api/agents/studio/config/{level}/{key}/preview"): "admin",
+        ("PUT", "/api/agents/studio/config/{level}/{key}"): "admin",
+        ("POST", "/api/agents/studio/config/{level}/{key}/rollback"): "admin",
+        ("GET", "/api/agents/studio/config/{level}/{key}/compare"): "user",
+        ("POST", "/api/agents/studio/dry-run"): "user",
         ("GET", "/api/agents/overview"): "user",
         ("GET", "/api/agents/settings"): "user",
         ("PUT", "/api/agents/settings/budget"): "admin",
@@ -407,6 +414,7 @@ def test_every_route_that_changes_something_needs_an_administrator_or_is_about_y
         "/api/terms/accept",
         "/api/chat",  # a question; what it proposes is done through routes with their own policy
         "/api/cve/match",  # a lookup by product and version (a body, so a POST); it changes nothing
+        "/api/agents/studio/dry-run",  # builds a test agent's first request; changes nothing
     }
     for route in routes():
         if (route.methods or set()) & {"POST", "PUT", "PATCH", "DELETE"}:

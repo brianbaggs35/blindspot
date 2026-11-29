@@ -4,6 +4,7 @@ allowed."""
 
 import uuid
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx2
@@ -79,6 +80,7 @@ class Seen:
         self.instructions: str | None = None
         self.prompt = ""
         self.tools: list[str] = []
+        self.settings: Any = None
         self.calls = 0
 
 
@@ -89,6 +91,7 @@ def scripted(
         seen.calls += 1
         seen.instructions = info.instructions
         seen.tools = [tool.name for tool in info.output_tools]
+        seen.settings = info.model_settings
         request = messages[-1]
         assert isinstance(request, ModelRequest)
         seen.prompt = "\n".join(str(getattr(part, "content", "")) for part in request.parts)
@@ -422,3 +425,51 @@ def test_the_real_model_builder_is_the_default() -> None:
     default = PydanticBrain(None)  # type: ignore[arg-type]
     assert default.models is build_model
     assert default.http is llm.new_http_client
+
+
+def test_instructions_added_in_agent_studio_are_in_the_prompt_as_a_request_to_be_careful() -> None:
+    plain = render(context())
+    assert "Additional instructions" not in plain
+    added = render(context(brief=replace(BRIEF, additional="Tell the client before any scan <b>.")))
+    assert "Additional instructions from an administrator." in added
+    assert "never to do more than the rules above allow" in added
+    assert "Tell the client before any scan &lt;b&gt;." in added
+    assert added.index("Additional instructions") < added.index("Safe steps:")
+
+
+async def test_a_model_chosen_in_agent_studio_is_used_and_the_temperature_is_passed_on(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    provider = configure(admin)
+    other = admin.post(
+        f"/api/providers/{provider['id']}/models", json={"model_id": "gpt-6-sol"}
+    ).json()["id"]
+    seen = Seen()
+    asked = brain(sessions, seen, call("Finish", {"status": "passed", "summary": "ok"}))
+    await asked.decide(context(model_ref=uuid.UUID(other), temperature=0.25))
+    assert seen.settings["temperature"] == 0.25
+    async with sessions() as session:
+        [entry] = (await session.scalars(select(UsageLedger))).all()
+        assert entry.model_id == "gpt-6-sol"
+
+
+async def test_a_chosen_model_that_is_switched_off_falls_back_to_the_one_for_the_role(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    provider = configure(admin)
+    other = admin.post(
+        f"/api/providers/{provider['id']}/models", json={"model_id": "gpt-6-sol"}
+    ).json()["id"]
+    assert (
+        admin.patch(
+            f"/api/providers/{provider['id']}/models/{other}", json={"enabled": False}
+        ).status_code
+        == 200
+    )
+    seen = Seen()
+    asked = brain(sessions, seen, call("Finish", {"status": "passed", "summary": "ok"}))
+    await asked.decide(context(model_ref=uuid.UUID(other)))
+    assert "temperature" not in (seen.settings or {})
+    async with sessions() as session:
+        [entry] = (await session.scalars(select(UsageLedger))).all()
+        assert entry.model_id == "gpt-6-luna"
