@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.conftest import add_account, another_browser
+from tests.conftest import add_account, another_browser, app_of
 from tests.pentest_helpers import make as make_pentest
 from tests.tools_helpers import NMAP
 
@@ -16,6 +16,7 @@ from app.db.events import connection_string
 from app.tools import policy_routes, registry
 from app.tools.manifest import Manifest
 from app.tools.registry import Tool, fingerprint
+from app.tools.runner import RunnerError
 
 POLICY = "/api/tools/policy"
 GRANTS = f"{POLICY}/grants"
@@ -134,6 +135,44 @@ def test_the_kill_switch_is_read_set_and_audited(admin: TestClient, database_url
     assert admin.get(POLICY).json()["kill_switch"] is False
     assert admin.put(f"{POLICY}/kill-switch", json={"on": "maybe"}).status_code == 422
     assert [name for name, _ in actions(database_url)] == ["tool.policy.kill_switch"] * 3
+
+
+class Stopper:
+    """A tool runner that says it stopped some tools, or cannot."""
+
+    def __init__(self, count: int | None) -> None:
+        self.count = count
+
+    async def kill_all(self) -> int:
+        if self.count is None:
+            raise RunnerError("the tool launcher did not answer")
+        return self.count
+
+
+def test_turning_the_kill_switch_on_stops_the_tools_that_are_running(
+    admin: TestClient, database_url: str
+) -> None:
+    app_of(admin).state.tool_runner = Stopper(2)
+    admin.put(f"{POLICY}/kill-switch", json={"on": True})
+    admin.put(f"{POLICY}/kill-switch", json={"on": False})  # turning it off stops nothing
+    app_of(admin).state.tool_runner = Stopper(None)  # one that cannot be reached
+    assert admin.put(f"{POLICY}/kill-switch", json={"on": True}).json() == {"on": True}
+    app_of(admin).state.tool_runner = None  # outside the container: nothing to stop
+    assert admin.put(f"{POLICY}/kill-switch", json={"on": True}).status_code == 200
+    with psycopg.connect(connection_string(database_url)) as connection:
+        details = [
+            row[0]
+            for row in connection.execute(
+                "SELECT detail FROM audit_event WHERE action = 'tool.policy.kill_switch' "
+                "ORDER BY id"
+            )
+        ]
+    assert details == [
+        {"on": True, "stopped": 2},
+        {"on": False, "stopped": 0},
+        {"on": True, "stopped": 0},
+        {"on": True, "stopped": 0},
+    ]
 
 
 def test_a_viewer_can_read_the_policy_and_change_nothing(admin: TestClient) -> None:

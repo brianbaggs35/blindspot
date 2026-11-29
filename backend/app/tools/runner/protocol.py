@@ -46,6 +46,30 @@ def encode_request(request: RunRequest) -> dict[str, Any]:
     }
 
 
+def operation(body: bytes) -> str:
+    """What a message asks for: `run` (the default) or `kill_all`."""
+    asked = _document(body).get("op", "run")
+    return asked if isinstance(asked, str) else ""
+
+
+def encode_kill_all() -> dict[str, Any]:
+    return {"op": "kill_all"}
+
+
+def encode_killed(count: int) -> dict[str, Any]:
+    return {"ok": True, "killed": count}
+
+
+def decode_killed(body: bytes) -> int:
+    """How many runs the launcher stopped, or the error it gave."""
+    document = _document(body)
+    killed = document.get("killed")
+    if document.get("ok") is not True or isinstance(killed, bool) or not isinstance(killed, int):
+        error = document.get("error")
+        raise RunnerError(error if isinstance(error, str) else "the launcher refused")
+    return killed
+
+
 def decode_request(body: bytes) -> RunRequest:
     """A request from the other side of the socket, checked as if it came from anyone."""
     document = _document(body)

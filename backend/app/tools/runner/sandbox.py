@@ -66,6 +66,7 @@ class Sandbox:
         self.ceiling = ceiling
         self.drop_bounding = can_drop_bounding() if drop_bounding is None else drop_bounding
         self._slots = asyncio.Semaphore(max_concurrent)
+        self._groups: set[int] = set()  # the process groups of the runs that are going now
         self.setpriv = setpriv
         if user is not None and setpriv is None:
             self.setpriv = shutil.which("setpriv")
@@ -138,6 +139,20 @@ class Sandbox:
             finally:
                 shutil.rmtree(work, ignore_errors=True)
 
+    @property
+    def running(self) -> int:
+        """How many runs are going now."""
+        return len(self._groups)
+
+    async def kill_all(self) -> int:
+        """Kill every run that is going now, with everything each started. Each one ends as a run
+        that was killed (its signal is 9), so whoever asked for it gets an answer. Returns how many
+        were stopped."""
+        groups = list(self._groups)
+        for group in groups:
+            kill_group(group)
+        return len(groups)
+
     def _work_directory(self) -> str:
         if self.work_root is not None:
             Path(self.work_root).mkdir(mode=0o711, parents=True, exist_ok=True)
@@ -175,12 +190,14 @@ class Sandbox:
             ) from error
         output = _Output(limits.max_output_bytes)
         timed_out = False
+        self._groups.add(process.pid)
         try:
             async with asyncio.timeout(limits.timeout_s):
                 await self._until_done(process, request.stdin, output)
         except TimeoutError:
             timed_out = True
         finally:
+            self._groups.discard(process.pid)
             kill_group(process.pid)
         code = await reap(process)
         return RunResult(

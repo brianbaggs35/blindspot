@@ -3,6 +3,7 @@ router that is added to the app must be added here (it is the only place the app
 
 from fastapi import APIRouter
 
+from app.agents.live_routes import router as live_router
 from app.agents.routes import router as missions_router
 from app.agents.settings_routes import router as agents_router
 from app.ai.connect import router as connect_router
@@ -32,6 +33,7 @@ ROUTERS: list[APIRouter] = [
     health_router,
     dashboard_router,
     chat_router,
+    live_router,
     usage_router,
     auth_router,
     passkey_router,
