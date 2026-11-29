@@ -48,8 +48,8 @@ const { data, failure, state, retry } = useDashboard();
           <h2 class="text-h6 mt-3">Find what you cannot see</h2>
           <p class="text-body-2 text-medium-emphasis mt-1">
             Nothing has been tested yet. Create the first pentest: say what is in scope, confirm you
-            have permission, and let the agents start. Only test systems you own or have written
-            permission to test.
+            have permission, and let the agents start. Only run it against systems you own or have
+            written permission to test.
           </p>
           <v-btn
             v-if="auth.isAdmin"
