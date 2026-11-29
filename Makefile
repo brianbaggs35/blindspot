@@ -112,7 +112,8 @@ terms: ## Write DISCLAIMER.md from the terms of use in backend/app/terms/text.py
 ## ---- Run it (docs/how-to/container.md) ---------------------------------------------------
 up: ## Build the image and start Blindspot; run it again after the code changes (the data is kept)
 	$(COMPOSE) up --detach --wait --wait-timeout 180 $(COMPOSE_UP_FLAGS)
-	@echo "Blindspot is running on https://localhost:$${BLINDSPOT_HTTPS_PORT:-443}"
+	@port="$${BLINDSPOT_HTTPS_PORT:-$$(sed -n 's/^BLINDSPOT_HTTPS_PORT=//p' .env 2>/dev/null | tail -n 1)}"; \
+		echo "Blindspot is running on https://localhost:$${port:-443}"
 	@echo "First start: read the setup code with 'docker compose logs blindspot'."
 
 down: ## Stop Blindspot and remove its container, keeping every volume and image so 'make up' brings it back with its data
