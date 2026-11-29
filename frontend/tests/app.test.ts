@@ -6,12 +6,16 @@ import App from "../src/App.vue";
 import { useThemeStore } from "../src/stores/theme";
 import { useUiStore } from "../src/stores/ui";
 import HomeView from "../src/views/HomeView.vue";
+import { empty } from "./dashboard-fixtures";
 import { mockApi, mountWithApp, setWidth } from "./helpers";
+
+const dashboard = { "GET /api/dashboard": { json: empty } };
 
 describe("App", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     setWidth(1280);
+    mockApi(dashboard);
   });
   afterEach(() => {
     document.body.innerHTML = "";
@@ -138,7 +142,7 @@ describe("the shell around the sign-in page and for a signed-in person", () => {
   });
 
   it("offers the account and sign-out from the account menu, and signs out", async () => {
-    const { calls } = mockApi({ "POST /api/auth/logout": { status: 204 } });
+    const { calls } = mockApi({ ...dashboard, "POST /api/auth/logout": { status: 204 } });
     const { wrapper, router, auth } = await mountWithApp(App);
     await flushPromises();
     await wrapper.get("button[aria-label='Account menu for Ada Admin']").trigger("click");
@@ -154,11 +158,11 @@ describe("the shell around the sign-in page and for a signed-in person", () => {
       expect(router.currentRoute.value.name).toBe("sign-in");
     });
     expect(auth.user).toBeNull();
-    expect(calls[0]?.key).toBe("POST /api/auth/logout");
+    expect(calls.map((call) => call.key)).toContain("POST /api/auth/logout");
   });
 
   it("still goes to the sign-in page when sign-out could not reach the server", async () => {
-    mockApi({ "POST /api/auth/logout": { status: 500, json: {} } });
+    mockApi({ ...dashboard, "POST /api/auth/logout": { status: 500, json: {} } });
     const { wrapper, router } = await mountWithApp(App);
     await flushPromises();
     await wrapper.get("button[aria-label='Account menu for Ada Admin']").trigger("click");
@@ -172,7 +176,9 @@ describe("the shell around the sign-in page and for a signed-in person", () => {
 
 describe("HomeView", () => {
   it("carries the permission reminder", async () => {
+    mockApi(dashboard);
     const { wrapper } = await mountWithApp(HomeView);
+    await flushPromises();
     expect(wrapper.text()).toContain("written permission");
     expect(wrapper.get("h1").text()).toBe("Overview");
   });
