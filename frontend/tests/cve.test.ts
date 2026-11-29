@@ -435,7 +435,7 @@ describe("the CVE data page", () => {
       key: "POST /api/cve/match",
       body: { product: "log4j", version: "2.14.1" },
     });
-    expect(wrapper.get("[role=status]").text()).toBe("2 CVEs, the most worrying first.");
+    expect(wrapper.get("output").text()).toBe("2 CVEs, the most worrying first.");
     await fields[2]?.setValue("apache");
     await fields[3]?.setValue("Maven");
     await form.trigger("submit");
@@ -467,7 +467,7 @@ describe("the CVE data page", () => {
     expect(wrapper.get("[data-test=no-matches]").text()).toContain("No CVE was found");
     await form.trigger("submit");
     await flushPromises();
-    expect(wrapper.get("[role=status]").text()).toBe("1 CVE, the most worrying first.");
+    expect(wrapper.get("output").text()).toBe("1 CVE, the most worrying first.");
     await form.trigger("submit");
     await flushPromises();
     expect(flat(wrapper)).toContain("The CVE services could not be reached");

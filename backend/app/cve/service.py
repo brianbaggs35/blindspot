@@ -216,28 +216,14 @@ class Enrichment:
         feeds: dict[str, CveFeed],
     ) -> CveOut:
         now = self._now()
-        notes: list[str] = []
-        stale = False
-        if problem:
-            notes.append(problem)
-        if record is not None and now - record.fetched_at >= FRESH:
-            stale = True
-            notes.append(
-                f"The description and CVSS score are from {_ago(now - record.fetched_at)}."
-            )
-        if score is not None and now - score.fetched_at >= FRESH:
-            stale = True
-            notes.append(f"The EPSS score is from {_ago(now - score.fetched_at)}.")
+        notes = [problem] if problem else []
+        stale, aging = _aging(now, record, score)
+        notes.extend(aging)
         if score is None and epss_problems:
             notes.append(f"No EPSS score yet: {epss_problems[0]}")
-        kev_feed = feeds.get("kev")
-        if kev_feed is None or kev_feed.refreshed_at is None:
-            notes.append(
-                "The CISA KEV list has not been downloaded yet, so exploitation status is unknown."
-            )
-        elif now - kev_feed.refreshed_at >= FEED_STALE:
-            stale = True
-            notes.append(f"The CISA KEV list is from {_ago(now - kev_feed.refreshed_at)}.")
+        list_stale, list_note = _kev_note(now, feeds.get("kev"))
+        stale = stale or list_stale
+        notes.extend(list_note)
         return CveOut(
             id=cve_id,
             known=record is not None,
@@ -375,6 +361,28 @@ class Enrichment:
 
 
 # --- helpers ---------------------------------------------------------------------------------
+
+
+def _aging(
+    now: datetime, record: CveRecord | None, score: CveEpss | None
+) -> tuple[bool, list[str]]:
+    """Whether the kept record or score is older than it should be, and what to say about it."""
+    notes: list[str] = []
+    if record is not None and now - record.fetched_at >= FRESH:
+        notes.append(f"The description and CVSS score are from {_ago(now - record.fetched_at)}.")
+    if score is not None and now - score.fetched_at >= FRESH:
+        notes.append(f"The EPSS score is from {_ago(now - score.fetched_at)}.")
+    return bool(notes), notes
+
+
+def _kev_note(now: datetime, feed: CveFeed | None) -> tuple[bool, list[str]]:
+    if feed is None or feed.refreshed_at is None:
+        return False, [
+            "The CISA KEV list has not been downloaded yet, so exploitation status is unknown."
+        ]
+    if now - feed.refreshed_at >= FEED_STALE:
+        return True, [f"The CISA KEV list is from {_ago(now - feed.refreshed_at)}."]
+    return False, []
 
 
 def _ago(delta: timedelta) -> str:
