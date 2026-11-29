@@ -79,7 +79,7 @@ function who(message: ChatMessage): string {
     class="bs-glass bs-chat"
     @update:model-value="chat.open = $event"
   >
-    <div class="bs-chat-body">
+    <div class="bs-chat-body" :inert="chat.open ? undefined : true">
       <header class="bs-chat-head">
         <h2 class="text-subtitle-1 font-weight-bold">{{ heading }}</h2>
         <v-btn
