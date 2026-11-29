@@ -85,7 +85,9 @@ class Sandbox:
             found = shutil.which(program, path=SEARCH_PATH)
         if found is None:
             raise RunnerError(f"{program} is not installed")
-        if os.path.basename(os.path.realpath(found)) in SHELLS:
+        # busybox is one program with many names (cat, env, sleep ...); it is refused by that name
+        # above and when it is called as a shell, but a name that is no shell may be run.
+        if os.path.basename(os.path.realpath(found)) in SHELLS - {"busybox"}:
             raise BadRequestError("a shell cannot be run")
         return found
 

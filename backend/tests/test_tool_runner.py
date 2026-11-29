@@ -183,6 +183,21 @@ async def test_a_shell_cannot_be_run(program: str) -> None:
         await target.run(job)
 
 
+async def test_a_multi_call_program_may_run_under_the_name_of_an_applet(tmp_path: Path) -> None:
+    """Where cat, env and sleep are all busybox, they must still run (a shell by that name or as
+    busybox itself must not)."""
+    one = tmp_path / "busybox"
+    shutil.copy(shutil.which("echo") or "/bin/echo", one)
+    applet = tmp_path / "applet"
+    applet.symlink_to(one)
+    done = await Sandbox().run(request(str(applet), "hello"))
+    assert done.stdout == b"hello\n"
+    job = request(str(one), "hello")
+    target = Sandbox()
+    with pytest.raises(BadRequestError, match="shell"):
+        await target.run(job)
+
+
 async def test_a_shell_under_another_name_cannot_be_run(tmp_path: Path) -> None:
     disguised = tmp_path / "harmless"
     disguised.symlink_to(shutil.which("sh") or "/bin/sh")
