@@ -1,7 +1,9 @@
 import { type Page } from "@playwright/test";
 import { ADMIN_STATE } from "./accounts";
+import { useTheme, violationsOf } from "./axe";
 import { expect, test } from "./fixtures";
 import { uniqueName } from "./people";
+import { themes } from "./pages";
 import { pickOption } from "./vuetify";
 
 const SCOPE = "https://shop.example.com";
@@ -94,6 +96,55 @@ test.describe("Agents (administrator)", () => {
     await expect(page.getByText("The default caps were put back.")).toBeVisible();
     await expect(page.getByLabel("Steps in a mission")).toHaveValue("300");
   });
+
+  test("switches a technique of the test agents, keeps it, and switches it off again", async ({
+    page,
+  }) => {
+    await openAgents(page, "Defaults and presets");
+    const readback = page.getByLabel("Let an agent read an earlier result in more detail");
+    await expect(readback).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Save the techniques" })).toBeDisabled();
+    await readback.setChecked(true);
+    await page.getByLabel("History shown to the model (tokens)").fill("10");
+    await expect(
+      page.getByText("History shown must be a whole number between 500 and 50000."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save the techniques" })).toBeDisabled();
+    await page.getByLabel("History shown to the model (tokens)").fill("1200");
+    await page.getByRole("button", { name: "Save the techniques" }).click();
+    await expect(page.getByText("The techniques were saved.")).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("tab", { name: "Defaults and presets" }).click();
+    await expect(
+      page.getByLabel("Let an agent read an earlier result in more detail"),
+    ).toBeChecked();
+    await expect(page.getByLabel("History shown to the model (tokens)")).toHaveValue("1200");
+
+    await page.getByLabel("Let an agent read an earlier result in more detail").setChecked(false);
+    await page.getByLabel("History shown to the model (tokens)").fill("3000");
+    await page.getByRole("button", { name: "Save the techniques" }).click();
+    await expect(page.getByText("The techniques were saved.")).toBeVisible();
+  });
+
+  for (const theme of themes) {
+    for (const width of [320, 1280]) {
+      test(`shows the techniques with no overflow or accessibility problem, ${theme} theme at ${String(width)}px`, async ({
+        page,
+      }) => {
+        await useTheme(page, theme);
+        await page.setViewportSize({ width, height: 900 });
+        await openAgents(page, "Defaults and presets");
+        await expect(page.getByText("Techniques of the test agents")).toBeVisible();
+        const overflow = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          client: document.documentElement.clientWidth,
+        }));
+        expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+        expect(await violationsOf(page)).toEqual([]);
+      });
+    }
+  }
 
   test("adds a version of a prompt, compares it, uses it and puts the built-in one back", async ({
     page,

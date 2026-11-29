@@ -720,6 +720,8 @@ class MissionFact(UUIDPrimaryKey, Base):
     subject: Mapped[str] = mapped_column(String(200))
     fact: Mapped[str] = mapped_column(Text)
     confidence: Mapped[str] = mapped_column(String(6))
+    # What the fact is about (the agents' `FactKind`); checked where it is written.
+    kind: Mapped[str] = mapped_column(String(12), default="other", server_default="other")
     source_result_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, server_default=func.now()

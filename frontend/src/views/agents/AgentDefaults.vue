@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { BUDGET_FIELDS, RISK_COLORS, RISK_LABELS, budgetProblem } from "../../agents";
 import { api, describe } from "../../api/client";
 import type { AgentSettings, Budget, Severity } from "../../api/types";
+import AgentTechniques from "./AgentTechniques.vue";
 
 const props = defineProps<{ settings: AgentSettings; canEdit: boolean }>();
 const emit = defineEmits<{ saved: [message: string] }>();
@@ -103,6 +104,12 @@ async function save(next: Budget, message: string) {
         </v-card-actions>
       </v-form>
     </v-card>
+
+    <AgentTechniques
+      :techniques="settings.techniques"
+      :can-edit="canEdit"
+      @saved="(message) => emit('saved', message)"
+    />
 
     <h2 class="text-h6 mb-1">Presets</h2>
     <p class="text-body-2 text-medium-emphasis mb-3">

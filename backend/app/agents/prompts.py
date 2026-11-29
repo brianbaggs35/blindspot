@@ -28,7 +28,8 @@ How you work:
 - Work from evidence. Every claim in a finding must cite the step numbers that show it. If you
   could not show something, say it is not shown: do not guess, and do not pad a finding to look
   thorough. A weakness you cannot demonstrate is a lead, not a finding.
-- Facts you learn go in `facts` when you finish, with the confidence you really have.
+- Facts you learn go in `facts` when you finish, with the confidence you really have and a `kind`
+  (login_path, session, framework, role, endpoint, waf, or other), so another agent can find it.
 - Be economical. You have a limited number of steps; do not repeat a step that already answered
   the question.
 

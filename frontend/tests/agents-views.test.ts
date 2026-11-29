@@ -224,10 +224,63 @@ describe("the defaults", () => {
     expect(document.body.textContent).toContain("The default caps were put back.");
   });
 
+  it("switches the techniques of the test agents and saves them", async () => {
+    let saved: unknown;
+    const { wrapper } = await agentsPage({
+      "PUT /api/agents/settings/techniques": (body) => {
+        saved = body;
+        return { json: body };
+      },
+    });
+    await openTab(wrapper, "Defaults and presets");
+    const save = () =>
+      wrapper.findAll("button").find((one) => one.text() === "Save the techniques");
+    expect(read(wrapper)).toContain("Techniques of the test agents");
+    expect(save()?.attributes("disabled")).toBeDefined();
+    await fieldNamed(
+      wrapper,
+      "VSwitch",
+      "Let an agent read an earlier result in more detail",
+    ).setValue(true);
+    await fieldNamed(wrapper, "VTextField", "History shown to the model (tokens)").setValue("900");
+    await flushPromises();
+    expect(save()?.attributes("disabled")).toBeUndefined();
+    await wrapper.findAll("form")[1]?.trigger("submit");
+    await flushPromises();
+    expect(saved).toEqual({ readback: true, history_tokens: 900 });
+    expect(document.body.textContent).toContain("The techniques were saved.");
+  });
+
+  it("will not save a history size the server would refuse, and says when saving fails", async () => {
+    let fail = true;
+    const { wrapper } = await agentsPage({
+      "PUT /api/agents/settings/techniques": (body) =>
+        fail ? { status: 500, json: { code: "boom", title: "Could not save" } } : { json: body },
+    });
+    await openTab(wrapper, "Defaults and presets");
+    const field = () => fieldNamed(wrapper, "VTextField", "History shown to the model (tokens)");
+    await field().setValue("10");
+    await flushPromises();
+    expect(read(wrapper)).toContain("History shown must be a whole number between 500 and 50000.");
+    const save = () =>
+      wrapper.findAll("button").find((one) => one.text() === "Save the techniques");
+    expect(save()?.attributes("disabled")).toBeDefined();
+    await field().setValue("1200");
+    await flushPromises();
+    await wrapper.findAll("form")[1]?.trigger("submit");
+    await flushPromises();
+    expect(read(wrapper)).toContain("Could not save");
+    fail = false;
+    await wrapper.findAll("form")[1]?.trigger("submit");
+    await flushPromises();
+    expect(document.body.textContent).toContain("The techniques were saved.");
+  });
+
   it("is read-only for a viewer", async () => {
     const { wrapper } = await agentsPage({}, viewer);
     await openTab(wrapper, "Defaults and presets");
     const buttons = wrapper.findAll("button").map((one) => one.text());
+    expect(buttons).not.toContain("Save the techniques");
     expect(buttons).not.toContain("Save the caps");
     expect(buttons).not.toContain("Put back the built-in caps");
     await openTab(wrapper, "Prompts");

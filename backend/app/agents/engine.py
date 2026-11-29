@@ -13,6 +13,7 @@ What it guarantees, and where:
 """
 
 import asyncio
+import json
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agents.budget import Budget, Spent, mission_exhausted, task_exhausted
 from app.agents.plan import SETTLED, PlannedCategory, plan_mission
 from app.agents.ports import (
+    READ_TOOL,
     Brain,
     Brief,
     Context,
@@ -37,9 +39,11 @@ from app.agents.ports import (
     FindingIn,
     Finish,
     HistoryItem,
+    ReadRequest,
     Spend,
     ToolRequest,
 )
+from app.agents.settings import current_techniques
 from app.agents.store import (
     account_of,
     add_facts,
@@ -60,6 +64,7 @@ from app.db.models import (
     MissionTask,
     Pentest,
     PentestCheck,
+    PentestResult,
 )
 from app.errors import AppError
 from app.findings.agent import record as record_findings
@@ -538,6 +543,9 @@ class MissionEngine:
         if isinstance(turn.decision, Finish):
             await self._conclude(run, turn.decision)
             return Gated(Gate.GO)
+        if isinstance(turn.decision, ReadRequest):
+            await self._read_back(run, next_seq, turn.decision, allowed=context.readback)
+            return None
         outcome = await self._request(run, next_seq, turn.decision)
         if outcome == "waiting":
             await self._set_status(run.task_id, "waiting")
@@ -567,7 +575,8 @@ class MissionEngine:
             mission = await required(session, Mission, run.mission_id)
             pentest = await required(session, Pentest, mission.pentest_id)
             test = run.test
-            history = await history_of(session, run.task_id)
+            techniques = await current_techniques(session)
+            history = await history_of(session, run.task_id, techniques.history_tokens)
             facts = await facts_for(
                 session, run.mission_id, " ".join([test.name, *test.objectives[:3]])
             )
@@ -595,7 +604,76 @@ class MissionEngine:
             history=history,
             facts=facts,
             steps_left=run.budget.steps_per_test - spent.steps,
+            readback=techniques.readback,
         )
+
+    async def _read_back(
+        self, run: Assignment, seq: int, request: ReadRequest, *, allowed: bool
+    ) -> None:
+        """Give the agent a slice of an earlier result of this test. It costs a step like any other,
+        so it cannot go on for ever. What is read is the normalized result (counts, titles, evidence
+        the parser kept), never the raw output, which can hold secrets."""
+        values = {"step": request.step, "offset": request.offset, "length": request.length}
+        async with self.sessions.begin() as session:
+            mission = await required(session, Mission, run.mission_id)
+            task = await required(session, MissionTask, run.task_id)
+            step = MissionStep(
+                mission_id=run.mission_id,
+                task_id=run.task_id,
+                seq=seq,
+                status="planned",
+                tool=READ_TOOL,
+                request={"values": values, "why": "read back", "replay_of": None},
+            )
+            session.add(step)
+            await session.flush()
+            slice_ = await self._slice(session, run, request) if allowed else None
+            if slice_ is None:
+                reason = (
+                    "Reading back is not turned on."
+                    if not allowed
+                    else f"Step {request.step} has no result to read."
+                )
+                self._refuse(session, step, mission, task, reason=reason)
+                return
+            step.status = "done"
+            step.note = slice_
+            charge(mission, steps=1)
+            charge(task, steps=1)
+            emit(
+                session,
+                run.mission_id,
+                "step_done",
+                run.task_id,
+                seq=seq,
+                tool=READ_TOOL,
+                status="done",
+            )
+
+    async def _slice(
+        self, session: AsyncSession, run: Assignment, request: ReadRequest
+    ) -> str | None:
+        """The part of an earlier step's result that was asked for, or None when there is none."""
+        earlier = await session.scalar(
+            select(MissionStep).where(
+                MissionStep.task_id == run.task_id,
+                MissionStep.seq == request.step,
+                MissionStep.status == "done",
+                MissionStep.tool != READ_TOOL,
+            )
+        )
+        row = (
+            await session.get(PentestResult, earlier.result_id)
+            if earlier is not None and earlier.result_id is not None
+            else None
+        )
+        if row is None or row.normalized is None:
+            return None
+        text = json.dumps(row.normalized, sort_keys=True, ensure_ascii=False)
+        part = text[request.offset : request.offset + request.length]
+        end = request.offset + len(part)
+        more = f" ({len(text) - end} more characters)" if end < len(text) else " (the end)"
+        return f"Characters {request.offset} to {end} of step {request.step}{more}: {part}"
 
     # ------------------------------------------------------------------ one step
 
@@ -841,7 +919,9 @@ class MissionEngine:
                 for one in (
                     await session.scalars(
                         select(MissionStep).where(
-                            MissionStep.task_id == run.task_id, MissionStep.status == "done"
+                            MissionStep.task_id == run.task_id,
+                            MissionStep.status == "done",
+                            MissionStep.tool != READ_TOOL,
                         )
                     )
                 ).all()

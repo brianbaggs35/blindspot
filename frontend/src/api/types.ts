@@ -542,9 +542,15 @@ export interface PromptInfo {
   versions: PromptVersion[];
 }
 
+export interface Techniques {
+  readback: boolean;
+  history_tokens: number;
+}
+
 export interface AgentSettings {
   budget: Budget;
   built_in_budget: Budget;
+  techniques: Techniques;
   presets: AgentPreset[];
   prompts: PromptInfo[];
   max_prompt: number;

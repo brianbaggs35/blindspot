@@ -5,6 +5,7 @@ a prompt needs an administrator and is recorded in the audit log.
 A prompt is never edited: a change adds a version, and a mission keeps the version it started with.
 """
 
+import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -14,6 +15,7 @@ from sqlalchemy import Float, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.budget import Budget
+from app.agents.evaluation import TARGETS, Score, evaluate, target_named
 from app.agents.prompts import AGENTS, BUILTIN, LABELS, MAX_PROMPT
 from app.agents.settings import (
     BUILTIN_VERSION,
@@ -22,14 +24,17 @@ from app.agents.settings import (
     activate,
     active_versions,
     add_version,
+    current_techniques,
     default_budget,
     save_budget,
+    save_techniques,
     versions_of,
     with_changes,
 )
+from app.agents.techniques import Techniques
 from app.auth import audit
 from app.auth.deps import Admin, SignedIn
-from app.db.models import AgentPrompt, Methodology, MissionTask, User
+from app.db.models import AgentPrompt, Methodology, Mission, MissionTask, User
 from app.db.session import SessionDep
 from app.errors import AppError
 from app.methodology.routes import seed
@@ -108,9 +113,26 @@ class PromptOut(BaseModel):
 class SettingsOut(BaseModel):
     budget: Budget
     built_in_budget: Budget
+    techniques: Techniques
     presets: list[PresetOut]
     prompts: list[PromptOut]
     max_prompt: int
+
+
+class TargetOut(BaseModel):
+    id: str
+    name: str
+    about: str
+    weaknesses: list[str]
+    min_recall: float
+    max_false_positive_rate: float
+
+
+class EvaluationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mission_id: uuid.UUID
+    target: Annotated[str, StringConstraints(max_length=32)]
 
 
 class PromptBody(BaseModel):
@@ -298,6 +320,7 @@ async def read_settings(_who: SignedIn, session: SessionDep) -> SettingsOut:
     return SettingsOut(
         budget=base,
         built_in_budget=Budget(),
+        techniques=await current_techniques(session),
         presets=[_preset_out(one, base) for one in PRESETS],
         prompts=await _prompts(session),
         max_prompt=MAX_PROMPT,
@@ -320,6 +343,54 @@ async def save_defaults(body: Budget, request: Request, who: Admin, session: Ses
         detail={"changed": changed},
     )
     return body
+
+
+@router.put("/settings/techniques")
+async def save_switches(
+    body: Techniques, request: Request, who: Admin, session: SessionDep
+) -> Techniques:
+    """Switch the techniques of the test agents on or off, and say how much history they see."""
+    before = await current_techniques(session)
+    await save_techniques(session, body)
+    changed = {
+        key: value for key, value in body.model_dump().items() if value != before.model_dump()[key]
+    }
+    audit.record(
+        session,
+        request,
+        "agents.techniques",
+        actor=who.user,
+        detail={"changed": changed},
+    )
+    return body
+
+
+@router.get("/evaluation-targets")
+async def read_targets(_who: SignedIn) -> list[TargetOut]:
+    """The applications with known weaknesses that a mission can be scored against."""
+    return [
+        TargetOut(
+            id=one.id,
+            name=one.name,
+            about=one.about,
+            weaknesses=[weakness.title for weakness in one.weaknesses],
+            min_recall=one.min_recall,
+            max_false_positive_rate=one.max_false_positive_rate,
+        )
+        for one in TARGETS
+    ]
+
+
+@router.post("/evaluations")
+async def score_mission(body: EvaluationIn, _who: Admin, session: SessionDep) -> Score:
+    """Score a finished mission against the known weaknesses of a target. It only reads."""
+    target = target_named(body.target)
+    if target is None:
+        raise AppError(404, "unknown_target", "There is no such target")
+    mission = await session.get(Mission, body.mission_id)
+    if mission is None:
+        raise AppError(404, "unknown_mission", "There is no such mission")
+    return await evaluate(session, mission, target)
 
 
 @router.get("/prompts/{agent}/{version}")

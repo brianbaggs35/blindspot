@@ -16,11 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.budget import Budget
 from app.agents.prompts import AGENTS, BUILTIN
+from app.agents.techniques import Techniques
 from app.db.models import AgentPrompt, AppSetting, Mission
 from app.methodology.spec import RiskClass
 
 BUDGET_KEY = "agents.budget"
 PROMPTS_KEY = "agents.prompts"
+TECHNIQUES_KEY = "agents.techniques"
 BUILTIN_VERSION = 0
 
 
@@ -91,6 +93,19 @@ async def default_budget(session: AsyncSession) -> Budget:
 
 async def save_budget(session: AsyncSession, budget: Budget) -> None:
     await _write(session, BUDGET_KEY, budget.model_dump())
+
+
+async def current_techniques(session: AsyncSession) -> Techniques:
+    """The techniques that are on. A stored value that no longer fits falls back to the defaults."""
+    stored = await _read(session, TECHNIQUES_KEY)
+    try:
+        return Techniques.model_validate(stored) if stored is not None else Techniques()
+    except ValidationError:
+        return Techniques()
+
+
+async def save_techniques(session: AsyncSession, techniques: Techniques) -> None:
+    await _write(session, TECHNIQUES_KEY, techniques.model_dump())
 
 
 def with_changes(base: Budget, changes: dict[str, Any]) -> Budget:
