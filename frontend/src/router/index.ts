@@ -2,6 +2,7 @@ import {
   mdiAccountCircleOutline,
   mdiAccountGroupOutline,
   mdiBrain,
+  mdiChartBoxOutline,
   mdiClipboardListOutline,
   mdiHistory,
   mdiRadar,
@@ -116,6 +117,15 @@ export const routes: RouteRecordRaw[] = [
     meta: {
       title: "AI providers",
       nav: { label: "AI providers", group: "system", order: 30, icon: mdiBrain },
+    },
+  },
+  {
+    path: "/usage",
+    name: "usage",
+    component: () => import("../views/UsageView.vue"),
+    meta: {
+      title: "AI usage",
+      nav: { label: "AI usage", group: "system", order: 35, icon: mdiChartBoxOutline },
     },
   },
   {

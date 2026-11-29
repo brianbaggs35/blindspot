@@ -13,6 +13,7 @@ export const pages: readonly PageEntry[] = [
   { name: "home", path: "/" },
   { name: "tools", path: "/tools" },
   { name: "ai providers", path: "/ai-providers" },
+  { name: "ai usage", path: "/usage" },
   { name: "pentests", path: "/pentests" },
   { name: "agents", path: "/agents" },
   { name: "methodologies", path: "/methodologies" },

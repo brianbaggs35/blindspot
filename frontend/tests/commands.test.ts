@@ -27,6 +27,7 @@ describe("commands", () => {
       "go:/methodologies",
       "go:/tools",
       "go:/ai-providers",
+      "go:/usage",
       "go:/users",
       "go:/audit",
       "go:/account",
@@ -40,6 +41,7 @@ describe("commands", () => {
       "Methodologies",
       "Tools",
       "AI providers",
+      "AI usage",
       "Users",
       "Audit log",
       "Account",
@@ -53,12 +55,12 @@ describe("commands", () => {
     const first = buildCommands(router);
     await first[0]?.run();
     expect(router.currentRoute.value.path).toBe("/");
-    first[9]?.run();
     first[10]?.run();
+    first[11]?.run();
     expect(useThemeStore().name).toBe("daylight");
     expect(useUiStore().effects).toBe(false);
     const second = buildCommands(router);
-    expect(second.map((entry) => entry.title).slice(9)).toEqual([
+    expect(second.map((entry) => entry.title).slice(10)).toEqual([
       "Switch to the dark theme",
       "Turn visual effects on",
     ]);

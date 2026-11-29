@@ -336,3 +336,53 @@ pre,
   flex-direction: column;
   gap: var(--bs-space);
 }
+
+/* The usage page: the four numbers, the cost-per-day bars and the budget rows. */
+.bs-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: calc(var(--bs-space) * 2);
+}
+
+.bs-chart {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 160px;
+  border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.38);
+}
+
+.bs-chart li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 1px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.bs-chart-bar {
+  display: block;
+  width: 100%;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 2px 2px 0 0;
+}
+
+.bs-budgets li {
+  display: grid;
+  grid-template-columns: auto minmax(80px, 20%) 1fr auto;
+  align-items: center;
+  gap: var(--bs-space);
+}
+
+@media (width <= 600px) {
+  .bs-budgets li {
+    grid-template-columns: auto 1fr;
+  }
+
+  .bs-budgets li :is(.v-progress-linear, .bs-bar-count) {
+    grid-column: 1 / -1;
+  }
+}
