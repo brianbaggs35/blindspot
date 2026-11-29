@@ -321,6 +321,26 @@ export interface Letter {
   uploaded_at: string;
 }
 
+export interface SourceInfo {
+  filename: string;
+  sha256: string;
+  archive_bytes: number;
+  file_count: number;
+  unpacked_bytes: number;
+  skipped: number;
+  languages: string[];
+  imported_at: string;
+  imported_by: string | null;
+  ai_consent: { by: string; at: string } | null;
+}
+
+export interface SourceExcerpt {
+  path: string;
+  start: number;
+  lines: string[];
+  hidden: boolean;
+}
+
 export interface Pentest extends PentestSummary {
   description: string;
   methodology_name: string;
@@ -416,10 +436,18 @@ export interface ResultList {
   agents: string[];
 }
 
+/** A place in the imported source code: never the code itself. */
+export interface CodeLocation {
+  path: string;
+  line: number;
+  end_line: number | null;
+}
+
 export interface FriendlyCard {
   title: string;
   severity: Severity;
   target: string | null;
+  location: CodeLocation | null;
   what: string;
   why: string;
   todo: string;

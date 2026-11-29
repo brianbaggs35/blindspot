@@ -1,0 +1,30 @@
+id: o.checkov
+name: Checkov
+tier: optional
+binary: checkov
+risk: passive
+params:
+  path:
+    {
+      type: source,
+      default: ".",
+      description: "The folder in the imported code to scan (all of it by default)",
+    }
+argv:
+  - -d
+  - "{path}"
+  - -o
+  - json
+  - --quiet
+  - --compact
+  - --soft-fail
+  - --skip-download
+version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 900
+max_output_mb: 50
+parsers: [checkov_json]
+license: Apache-2.0
+licensing_note: "Blindspot does not ship Checkov. It is installed on its own (a Python package), and the program runs as a separate process."
+homepage: https://www.checkov.io/
+explain: "Checks infrastructure files in the imported code (Terraform, CloudFormation, Kubernetes, Dockerfiles, GitHub Actions) against hundreds of rules for risky settings."
+could_go_wrong: "It only reads files and sends nothing anywhere (it is told not to fetch anything). It judges each file alone, so a setting that another file corrects can still be flagged."

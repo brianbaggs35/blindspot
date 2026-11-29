@@ -64,6 +64,10 @@ def test_a_built_in_tool_has_a_handler_and_no_command() -> None:
         ({"image": "nmap:latest"}, "pattern"),
         ({"surprise": 1}, "Extra inputs are not permitted"),
         ({"id": "nmap"}, "pattern"),
+        ({"ok_exit_codes": []}, "at least 1 item"),
+        ({"ok_exit_codes": [0, 1, 2, 3, 4]}, "at most 4 items"),
+        ({"ok_exit_codes": [256]}, "less than or equal to 255"),
+        ({"ok_exit_codes": [-1]}, "greater than or equal to 0"),
     ],
 )
 def test_a_manifest_that_is_wrong_is_refused(changes: dict[str, Any], message: str) -> None:
@@ -162,3 +166,8 @@ def test_a_template_is_understood_piece_by_piece() -> None:
     spread = parse_template("{hosts...}")
     assert spread[0].spread
     assert spread[0].name == "hosts"
+
+
+def test_a_tool_says_which_exit_codes_mean_it_printed_its_report() -> None:
+    assert load(manifest(NMAP)).ok_exit_codes == [0]
+    assert load(manifest(NMAP, ok_exit_codes=[0, 1])).ok_exit_codes == [0, 1]

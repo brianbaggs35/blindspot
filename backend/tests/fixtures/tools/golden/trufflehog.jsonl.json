@@ -1,0 +1,84 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 5,
+        "path": "app/server.py"
+      },
+      "reference": "Github",
+      "severity": "high",
+      "tags": [
+        "secret",
+        "Github"
+      ],
+      "target": "app/server.py:5",
+      "title": "Secret in the code: Github"
+    },
+    {
+      "confidence": "certain",
+      "detail": "TruffleHog showed this secret to be live.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 6,
+        "path": "app/server.py"
+      },
+      "reference": "AWS",
+      "severity": "critical",
+      "tags": [
+        "secret",
+        "AWS",
+        "verified"
+      ],
+      "target": "app/server.py:6",
+      "title": "Secret in the code: AWS"
+    },
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "config/.env"
+      },
+      "reference": "PrivateKey",
+      "severity": "high",
+      "tags": [
+        "secret",
+        "PrivateKey"
+      ],
+      "target": "config/.env:1",
+      "title": "Secret in the code: PrivateKey"
+    },
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": null,
+      "reference": "Slack",
+      "severity": "high",
+      "tags": [
+        "secret",
+        "Slack"
+      ],
+      "target": null,
+      "title": "Secret in the code: Slack"
+    }
+  ],
+  "parser": "trufflehog_jsonl",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

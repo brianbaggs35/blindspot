@@ -13,5 +13,7 @@ output when the Docker runner (BLI-24) can run the tools.
 
 `wapiti.txt` is real output, captured on 2026-11-29 with Wapiti 3.3.5 against a tiny local web server (the whole standard output, with the banner and the closing sentence around the JSON report). `zap.json` is written by hand from the documented `traditional-json` report of ZAP 2.16, because ZAP could not be run in the build environment; replace it with captured output when the Docker runner can run ZAP.
 
+The white-box tools' fixtures (BLI-30): `semgrep.json`, `gitleaks.json` (run with `--redact`), `checkov.json`, `trivy.json` (secrets and misconfigurations), `syft.json` and `osv.json` are real output, captured on 2026-11-29 from the tools run over a tiny sample project (paths rewritten to the folder the app unpacks code into, and long lists trimmed). `grype.json`, `trufflehog.jsonl` and `trivy-vulnerabilities.json` are written by hand from the documented formats, because those tools' vulnerability and detector databases could not be downloaded in the build environment; `trufflehog.jsonl` holds only an obviously fake secret. Replace them with captured output when the Docker runner (BLI-24) can run the tools.
+
 `golden/` holds what each parser makes of each fixture. After changing a parser on purpose, run
 `BLINDSPOT_UPDATE_GOLDEN=1 uv run pytest tests/test_tools_parsers.py` and read the diff.

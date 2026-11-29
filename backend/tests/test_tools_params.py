@@ -32,6 +32,10 @@ def param(**fields: Any) -> Param:
         ({"type": "target"}, "http://10.0.0.5:8080/a"),
         ({"type": "file"}, "common.txt"),
         ({"type": "file"}, "lists/web/common-1.txt"),
+        ({"type": "source"}, "."),
+        ({"type": "source"}, "src/app/main.py"),
+        ({"type": "source"}, ".github/workflows/ci.yml"),
+        ({"type": "source"}, "packages/@scope/lib+x"),
     ],
 )
 def test_a_good_value_is_accepted_as_it_is(fields: dict[str, Any], value: object) -> None:
@@ -81,6 +85,15 @@ def test_a_good_value_is_accepted_as_it_is(fields: dict[str, Any], value: object
         ({"type": "file"}, "a//b", "relative file path"),
         ({"type": "file"}, "a/./b", "relative file path"),
         ({"type": "file"}, "-rf", "relative file path"),
+        ({"type": "source"}, "/etc/passwd", "inside the source code"),
+        ({"type": "source"}, "../secret", "inside the source code"),
+        ({"type": "source"}, "a/../b", "inside the source code"),
+        ({"type": "source"}, "a//b", "inside the source code"),
+        ({"type": "source"}, "a/./b", "inside the source code"),
+        ({"type": "source"}, "-rf", "inside the source code"),
+        ({"type": "source"}, "a b", "inside the source code"),
+        ({"type": "source"}, "", "between 1 and"),
+        ({"type": "source"}, 7, "must be text"),
     ],
 )
 def test_a_bad_value_is_refused_with_a_reason(

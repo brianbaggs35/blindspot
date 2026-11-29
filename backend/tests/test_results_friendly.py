@@ -12,6 +12,7 @@ from app.results.friendly import SCORECARD, friendly
 from app.results.glossary import GLOSSARY, terms_in
 from app.tools.parsers import PARSERS, parse_output
 from app.tools.parsers.schema import (
+    CodeLocation,
     Host,
     Issue,
     Service,
@@ -32,6 +33,14 @@ FILES = {
     "httpx_jsonl": "httpx.jsonl",
     "wapiti_json": "wapiti.txt",
     "zap_json": "zap.json",
+    "semgrep_json": "semgrep.json",
+    "gitleaks_json": "gitleaks.json",
+    "trufflehog_jsonl": "trufflehog.jsonl",
+    "osv_json": "osv.json",
+    "trivy_json": "trivy.json",
+    "syft_json": "syft.json",
+    "grype_json": "grype.json",
+    "checkov_json": "checkov.json",
 }
 TOKEN = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
 
@@ -206,3 +215,26 @@ def test_terms_that_appear_are_explained_once() -> None:
     assert terms_in("a portal") == []  # a word that only contains a term is not the term
     view = friendly(result(issue("headers:no-csp", Severity.MEDIUM)))
     assert "CSP" in {t["term"] for t in view.terms}
+
+
+def test_a_finding_from_a_tool_that_reads_code_is_explained_by_its_kind_and_shows_where() -> None:
+    where = CodeLocation(path="app/db.py", line=12)
+    by_kind = {
+        kind: advice_for("rule-with-no-text-of-its-own", Severity.HIGH, [kind])
+        for kind in ("secret", "dependency", "iac", "code")
+    }
+    assert len({a.what for a in by_kind.values()}) == 4
+    assert "replace it" in by_kind["secret"].todo
+    assert advice_for("rule", Severity.HIGH, ["other"]) is advice_for("rule", Severity.HIGH)
+    # A reference the advice knows wins over the kind.
+    assert advice_for("headers:no-csp", Severity.LOW, ["secret"]) is ADVICE["headers:no-csp"]
+    flagged = Issue(
+        title="Something",
+        severity=Severity.HIGH,
+        tags=["code"],
+        location=where,
+        target="app/db.py:12",
+    )
+    card = friendly(result(flagged)).cards[0]
+    assert card.location == where
+    assert card.what == by_kind["code"].what

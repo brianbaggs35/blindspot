@@ -1,0 +1,321 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": "Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "Dockerfile"
+      },
+      "reference": "DS-0002",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Dockerfile Security Check"
+      ],
+      "target": "Dockerfile:1",
+      "title": "Image user should not be 'root'"
+    },
+    {
+      "confidence": "firm",
+      "detail": "You should use COPY instead of ADD unless you want to extract a tar file. Note that an ADD command will extract a tar file, which adds the risk of Zip-based vulnerabilities. Accordingly, it is advised to use a COPY command, which does not extract tar files.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 2,
+        "path": "Dockerfile"
+      },
+      "reference": "DS-0005",
+      "severity": "low",
+      "tags": [
+        "iac",
+        "Dockerfile Security Check"
+      ],
+      "target": "Dockerfile:2",
+      "title": "ADD instead of COPY"
+    },
+    {
+      "confidence": "firm",
+      "detail": "You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "Dockerfile"
+      },
+      "reference": "DS-0026",
+      "severity": "low",
+      "tags": [
+        "iac",
+        "Dockerfile Security Check"
+      ],
+      "target": "Dockerfile:1",
+      "title": "No HEALTHCHECK defined"
+    },
+    {
+      "confidence": "firm",
+      "detail": "S3 buckets should block public ACLs on buckets and any objects they contain. By blocking, PUTs with fail if the object has any public ACL a.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0086",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Access block should block public ACL"
+    },
+    {
+      "confidence": "firm",
+      "detail": "S3 bucket policy should have block public policy to prevent users from putting a policy that enable public access.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0087",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Access block should block public policy"
+    },
+    {
+      "confidence": "firm",
+      "detail": "Ensures S3 bucket logging is enabled for S3 buckets",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0089",
+      "severity": "low",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Bucket Logging"
+    },
+    {
+      "confidence": "firm",
+      "detail": "Versioning in Amazon S3 is a means of keeping multiple variants of an object in the same bucket.\n\nYou can use the S3 Versioning feature to preserve, retrieve, and restore every version of every object stored in your buckets.\n\nWith versioning you can recover more easily from both unintended user actions and application failures.\n\nWhen you enable versioning, also keep in mind the potential costs of ",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0090",
+      "severity": "medium",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Data should be versioned"
+    },
+    {
+      "confidence": "firm",
+      "detail": "S3 buckets should ignore public ACLs on buckets and any objects they contain. By ignoring rather than blocking, PUT calls with public ACLs will still be applied but the ACL will be ignored.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0091",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Access Block should Ignore Public ACL"
+    },
+    {
+      "confidence": "firm",
+      "detail": "Buckets should not have ACLs that allow public access",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 14,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0092",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:14",
+      "title": "S3 Buckets not publicly accessible through ACL."
+    },
+    {
+      "confidence": "firm",
+      "detail": "S3 buckets should restrict public policies for the bucket. By enabling, the restrict_public_buckets, only the bucket owner and AWS Services can access if it has a public policy.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0093",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 Access block should restrict public bucket to limit access"
+    },
+    {
+      "confidence": "firm",
+      "detail": "The \"block public access\" settings in S3 override individual policies that apply to a given bucket, meaning that all public access can be controlled in one central types for that bucket. It is therefore good practice to define these settings for each bucket in order to clearly define the public access that can be allowed for it.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0094",
+      "severity": "low",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 buckets should each define an aws_s3_bucket_public_access_block"
+    },
+    {
+      "confidence": "firm",
+      "detail": "Security groups provide stateful filtering of ingress and egress network traffic to AWS\nresources. It is recommended that no security group allows unrestricted ingress access to\nremote server administration ports, such as SSH to port 22 and RDP to port 3389.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 8,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0107",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:8",
+      "title": "Security groups should not allow unrestricted ingress to SSH or RDP from any IP address."
+    },
+    {
+      "confidence": "firm",
+      "detail": "Security group rules should include a description for auditing purposes.\n\nSimplifies auditing, debugging, and managing security groups.",
+      "evidence": null,
+      "location": {
+        "end_line": 9,
+        "line": 4,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0124",
+      "severity": "low",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:4",
+      "title": "Missing description for security group rule."
+    },
+    {
+      "confidence": "firm",
+      "detail": "Encryption using AWS keys provides protection for your S3 buckets. To gain greater control over encryption, such as key rotation, access policies, and auditability, use customer managed keys (CMKs) with SSE-KMS.\nNote that SSE-KMS is not supported for S3 server access logging destination buckets; in such cases, use SSE-S3 instead.",
+      "evidence": null,
+      "location": {
+        "end_line": 15,
+        "line": 12,
+        "path": "infra/main.tf"
+      },
+      "reference": "AWS-0132",
+      "severity": "high",
+      "tags": [
+        "iac",
+        "Terraform Security Check"
+      ],
+      "target": "infra/main.tf:12",
+      "title": "S3 encryption should use Customer Managed Keys"
+    },
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 6,
+        "path": "app/server.py"
+      },
+      "reference": "aws-access-key-id",
+      "severity": "critical",
+      "tags": [
+        "secret",
+        "aws-access-key-id"
+      ],
+      "target": "app/server.py:6",
+      "title": "Secret in the code: AWS Access Key ID"
+    },
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 7,
+        "path": "app/server.py"
+      },
+      "reference": "aws-secret-access-key",
+      "severity": "critical",
+      "tags": [
+        "secret",
+        "aws-secret-access-key"
+      ],
+      "target": "app/server.py:7",
+      "title": "Secret in the code: AWS Secret Access Key"
+    },
+    {
+      "confidence": "firm",
+      "detail": null,
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 5,
+        "path": "app/server.py"
+      },
+      "reference": "github-pat",
+      "severity": "critical",
+      "tags": [
+        "secret",
+        "github-pat"
+      ],
+      "target": "app/server.py:5",
+      "title": "Secret in the code: GitHub Personal Access Token"
+    }
+  ],
+  "parser": "trivy_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

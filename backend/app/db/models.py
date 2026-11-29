@@ -71,6 +71,7 @@ __all__ = [
     "PentestCheck",
     "PentestLetter",
     "PentestResult",
+    "PentestSource",
     "PlaybookOverride",
     "Role",
     "ToolGrant",
@@ -446,6 +447,33 @@ class PentestAttestation(UUIDPrimaryKey, Base):
     scope_hash: Mapped[str] = mapped_column(String(64))
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     withdrawn_reason: Mapped[str | None] = mapped_column(String(200), default=None)
+
+
+class PentestSource(Base):
+    """The source code imported for a white-box pentest: what was uploaded and what came out of
+    it. The files are kept under the data directory. `ai_consent_*` says who allowed pieces of the
+    code to be sent to an AI provider, and when; without it, none of it ever is. A new import
+    clears the consent, because the code it covered is gone."""
+
+    __tablename__ = "pentest_source"
+
+    pentest_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey(PENTEST_ID, ondelete="CASCADE"), primary_key=True
+    )
+    filename: Mapped[str] = mapped_column(String(200))
+    sha256: Mapped[str] = mapped_column(String(64))
+    archive_bytes: Mapped[int] = mapped_column(BigInteger)
+    file_count: Mapped[int] = mapped_column(Integer)
+    unpacked_bytes: Mapped[int] = mapped_column(BigInteger)
+    skipped: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    languages: Mapped[Any] = mapped_column(JSONB, default=list, server_default=EMPTY_LIST)
+    imported_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, default=None)
+    imported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )
+    ai_consent_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, default=None)
+    ai_consent_by_name: Mapped[str | None] = mapped_column(String(64), default=None)
+    ai_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 
 class PentestLetter(Base):

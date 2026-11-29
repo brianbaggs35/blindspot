@@ -1,0 +1,49 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "Requests before 2.20.0 sends an HTTP Authorization header to an http URI upon receiving a same-hostname https-to-http redirect. Fixed in 2.20.0.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "requirements.txt"
+      },
+      "reference": "GHSA-x84v-xcm2-53pg",
+      "severity": "medium",
+      "tags": [
+        "dependency"
+      ],
+      "target": "requirements.txt:1",
+      "title": "requests 2.19.0 has a known vulnerability: GHSA-x84v-xcm2-53pg"
+    },
+    {
+      "confidence": "certain",
+      "detail": "Requests before 2.31.0 can leak Proxy-Authorization headers to destination servers when redirected to an HTTPS endpoint.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "requirements.txt"
+      },
+      "reference": "GHSA-j8r2-6x86-q33q",
+      "severity": "medium",
+      "tags": [
+        "dependency"
+      ],
+      "target": "requirements.txt:1",
+      "title": "requests 2.19.0 has a known vulnerability: GHSA-j8r2-6x86-q33q"
+    }
+  ],
+  "parser": "grype_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

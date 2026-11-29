@@ -196,3 +196,60 @@ def test_an_optional_target_that_is_not_given_is_not_a_target() -> None:
     )
     both = build_call(tool, {"url": "https://a.example.com/", "proxy": "10.0.0.9:8080"})
     assert both.targets == ("https://a.example.com/", "10.0.0.9:8080")
+
+
+SCANNER = {
+    "id": "o.scan",
+    "name": "Scanner",
+    "tier": "optional",
+    "binary": "scanner",
+    "risk": "passive",
+    "params": {"path": {"type": "source", "default": "."}},
+    "argv": ["--json", "{path}"],
+    "explain": "Reads the code.",
+    "could_go_wrong": "Nothing.",
+}
+ROOT = "/data/source/3f6c/blindspot-source"
+
+
+def test_a_place_in_the_source_code_becomes_a_full_path_under_the_imported_code() -> None:
+    scanner = Manifest.model_validate(SCANNER)
+    assert build_call(scanner, {}, ROOT).argv == ("scanner", "--json", ROOT)
+    assert build_call(scanner, {"path": "src/app"}, ROOT).argv == (
+        "scanner",
+        "--json",
+        f"{ROOT}/src/app",
+    )
+    assert scanner.reads_source()
+    assert not nmap().reads_source()
+
+
+def test_a_tool_that_reads_source_has_no_target_to_hold_to_the_scope() -> None:
+    assert build_call(Manifest.model_validate(SCANNER), {}, ROOT).targets == ()
+
+
+def test_a_tool_that_reads_source_cannot_run_on_a_pentest_with_none_imported() -> None:
+    with pytest.raises(ToolInputError, match="has none imported"):
+        build_call(Manifest.model_validate(SCANNER), {}, None)
+
+
+def test_a_list_of_places_each_become_a_full_path() -> None:
+    many = Manifest.model_validate(
+        SCANNER
+        | {
+            "params": {"paths": {"type": "source", "many": True, "required": True}},
+            "argv": ["{paths...}"],
+        }
+    )
+    assert build_call(many, {"paths": [".", "a/b"]}, ROOT).argv == (
+        "scanner",
+        ROOT,
+        f"{ROOT}/a/b",
+    )
+
+
+def test_a_place_outside_the_source_code_never_reaches_the_command() -> None:
+    scanner = Manifest.model_validate(SCANNER)
+    for hostile in ("../../etc/passwd", "/etc/passwd", "a/../../b", "--version"):
+        with pytest.raises(ToolInputError):
+            build_call(scanner, {"path": hostile}, ROOT)

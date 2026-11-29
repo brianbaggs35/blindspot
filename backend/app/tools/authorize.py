@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.netguard import Resolver, system_resolver
-from app.db.models import Pentest, ToolSetting
+from app.db.models import Box, Pentest, ToolSetting
 from app.pentests.scope import DEFAULT_METHODS, CompiledScope, ScopeError
 from app.tools.argv import Call
 from app.tools.control import kill_switch_on, load_grants
@@ -63,11 +63,21 @@ def compile_stored_scope(stored: dict[str, Any]) -> CompiledScope | None:
         return None
 
 
-async def _precheck(session: AsyncSession, tool: Tool, call: Call) -> str | None:
-    """Why the call must not run whatever the policy says: it is for another tool, or the Tools
-    settings have switched the tool off or limited it below its risk class."""
+def source_problem(pentest: Pentest, tool: Tool) -> str | None:
+    """Why a tool that reads source code may not be used on this pentest, or None."""
+    if tool.manifest.reads_source() and pentest.box != Box.WHITE.value:
+        return "A tool that reads source code can only be used on a white-box pentest."
+    return None
+
+
+async def _precheck(session: AsyncSession, pentest: Pentest, tool: Tool, call: Call) -> str | None:
+    """Why the call must not run whatever the policy says: it is for another tool, the tool reads
+    source code and the pentest is not a white-box one, or the Tools settings have switched the
+    tool off or limited it below its risk class."""
     if call.tool != tool.manifest.id:
         return "The call is for a different tool than the one it was checked against."
+    if problem := source_problem(pentest, tool):
+        return problem
     return refusal(tool.manifest, await session.get(ToolSetting, tool.manifest.id))
 
 
@@ -82,7 +92,7 @@ async def authorize(
 ) -> Verdict:
     """May `role` run `call` of `tool` on `pentest`?"""
     manifest = tool.manifest
-    if reason := await _precheck(session, tool, call):
+    if reason := await _precheck(session, pentest, tool, call):
         return _denied(reason)
     standing = Standing(await kill_switch_on(session), pentest.id, pentest.status)
     policy = decide(

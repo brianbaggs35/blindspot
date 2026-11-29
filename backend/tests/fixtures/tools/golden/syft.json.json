@@ -1,0 +1,21 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [],
+  "parser": "syft_json",
+  "raw_ref": null,
+  "technologies": [
+    {
+      "category": "python",
+      "name": "requests",
+      "target": "requirements.txt",
+      "version": "2.19.0"
+    }
+  ],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

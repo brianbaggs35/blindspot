@@ -135,6 +135,14 @@ def test_every_parser_belongs_to_a_bundled_tool() -> None:
         "p.pd",
         "o.wapiti",
         "o.zap",
+        "o.semgrep",
+        "o.gitleaks",
+        "o.trufflehog",
+        "o.osv",
+        "o.trivy",
+        "o.syft",
+        "o.grype",
+        "o.checkov",
     }
 
 

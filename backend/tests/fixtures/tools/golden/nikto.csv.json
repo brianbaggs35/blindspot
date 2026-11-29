@@ -8,6 +8,7 @@
       "confidence": "tentative",
       "detail": null,
       "evidence": null,
+      "location": null,
       "reference": null,
       "severity": "info",
       "tags": [
@@ -20,6 +21,7 @@
       "confidence": "tentative",
       "detail": null,
       "evidence": null,
+      "location": null,
       "reference": null,
       "severity": "info",
       "tags": [
@@ -32,6 +34,7 @@
       "confidence": "tentative",
       "detail": null,
       "evidence": null,
+      "location": null,
       "reference": null,
       "severity": "info",
       "tags": [
@@ -44,6 +47,7 @@
       "confidence": "tentative",
       "detail": null,
       "evidence": null,
+      "location": null,
       "reference": null,
       "severity": "info",
       "tags": [

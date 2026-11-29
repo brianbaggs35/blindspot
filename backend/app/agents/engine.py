@@ -72,8 +72,10 @@ from app.findings.schemas import Verification
 from app.methodology.spec import RISK_ORDER, RiskClass, Test
 from app.pentests.checklist import rows_of, snapshot
 from app.results.service import Run, record_result, summary_of
+from app.source.ai import code_notes, consent_given
+from app.source.store import root_of as source_root_of
 from app.tools.argv import Call, build_call
-from app.tools.authorize import Verdict, authorize
+from app.tools.authorize import Verdict, authorize, source_problem
 from app.tools.control import kill_switch_on
 from app.tools.params import ToolInputError
 from app.tools.parsers.schema import Severity
@@ -669,6 +671,17 @@ class MissionEngine:
         )
         if row is None or row.normalized is None:
             return None
+        tool = run.registry.get(earlier.tool) if earlier is not None else None
+        # What a static tool says about the code can quote it, so it stays here without consent.
+        if (
+            tool is not None
+            and tool.manifest.reads_source()
+            and not await consent_given(session, row.pentest_id)
+        ):
+            return (
+                f"Step {request.step} is a result about the imported source code, which has "
+                "not been allowed to be shared with the AI."
+            )
         text = json.dumps(row.normalized, sort_keys=True, ensure_ascii=False)
         part = text[request.offset : request.offset + request.length]
         end = request.offset + len(part)
@@ -691,8 +704,10 @@ class MissionEngine:
         tool = run.registry.get(tool_id)
         if tool is None or tool_id not in run.test.playbook.tools:
             return Checked(None, None, None, f"{tool_id} is not a tool this test may use.")
+        if problem := source_problem(pentest, tool):
+            return Checked(tool, None, None, problem)
         try:
-            call = build_call(tool.manifest, dict(values))
+            call = build_call(tool.manifest, dict(values), source_root_of(pentest.id))
         except ToolInputError as error:
             return Checked(tool, None, None, str(error))
         verdict = await authorize(session, pentest, ROLE, tool, call, resolver=self.resolver)
@@ -809,12 +824,15 @@ class MissionEngine:
             charge(mission, steps=1)
             charge(task, steps=1)
             lines = [] if failed else summary_of(row).summary
+            if lines and execution.result is not None:
+                # Quotes of the code, which are empty unless an administrator allowed them.
+                lines = [*lines, *await code_notes(session, mission.pentest_id, execution.result)]
             if lines:
                 add_facts(
                     session,
                     run.mission_id,
                     run.task_id,
-                    [_fact_of(tool.manifest.id, call, lines)],
+                    [_fact_of(tool, call, lines)],
                     source=row.id,
                 )
             emit(
@@ -968,6 +986,9 @@ def _findings_in(task: MissionTask) -> int:
     return len(cast("list[object]", found)) if isinstance(found, list) else 0
 
 
-def _fact_of(tool_id: str, call: Call, lines: list[str]) -> FactIn:
-    target = ", ".join(call.targets)[:100] or "the target"
-    return FactIn(subject=f"{tool_id} on {target}", fact=" ".join(lines)[:1900], confidence="high")
+def _fact_of(tool: Tool, call: Call, lines: list[str]) -> FactIn:
+    nothing = "the imported source code" if tool.manifest.reads_source() else "the target"
+    target = ", ".join(call.targets)[:100] or nothing
+    return FactIn(
+        subject=f"{tool.manifest.id} on {target}", fact=" ".join(lines)[:1900], confidence="high"
+    )

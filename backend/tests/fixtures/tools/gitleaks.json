@@ -1,0 +1,42 @@
+[
+  {
+    "RuleID": "github-pat",
+    "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+    "StartLine": 5,
+    "EndLine": 5,
+    "StartColumn": 18,
+    "EndColumn": 57,
+    "Match": "REDACTED",
+    "Secret": "REDACTED",
+    "File": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py",
+    "SymlinkFile": "",
+    "Commit": "",
+    "Entropy": 4.7653117,
+    "Author": "",
+    "Email": "",
+    "Date": "",
+    "Message": "",
+    "Tags": [],
+    "Fingerprint": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py:github-pat:5"
+  },
+  {
+    "RuleID": "generic-api-key",
+    "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+    "StartLine": 7,
+    "EndLine": 7,
+    "StartColumn": 2,
+    "EndColumn": 67,
+    "Match": "AWS_SECRET_ACCESS_KEY = \"REDACTED\"",
+    "Secret": "REDACTED",
+    "File": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py",
+    "SymlinkFile": "",
+    "Commit": "",
+    "Entropy": 4.884184,
+    "Author": "",
+    "Email": "",
+    "Date": "",
+    "Message": "",
+    "Tags": [],
+    "Fingerprint": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source/app/server.py:generic-api-key:7"
+  }
+]

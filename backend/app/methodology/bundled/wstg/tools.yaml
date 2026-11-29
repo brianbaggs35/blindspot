@@ -23,7 +23,7 @@ tests:
     manual_review: false
     approach: "Subdomains, ports, virtual hosts, certificates (CT logs), cloud assets"
   WSTG-INFO-05:
-    tools: [b.spider, b.jsstatic, c.whitebox, c.trufflehog]
+    tools: [b.spider, b.jsstatic, o.gitleaks, o.trufflehog, o.semgrep]
     risk: active
     manual_review: false
     approach: "Comments, metadata, source maps, secrets in JS; Gitleaks on supplied source"
@@ -38,7 +38,7 @@ tests:
     manual_review: false
     approach: "Authenticated and unauthenticated crawl, state graph of pages and flows"
   WSTG-INFO-08:
-    tools: [p.pd, o.whatweb, p.retire, b.http]
+    tools: [p.pd, o.whatweb, p.retire, b.http, o.syft, o.grype, o.osv, o.trivy]
     risk: active
     manual_review: false
     approach: "Framework and CMS fingerprints, library versions"
@@ -53,15 +53,15 @@ tests:
     manual_review: false
     approach: "Exposed services, management ports, server config"
   WSTG-CONF-02:
-    tools: [c.nuclei, b.http, p.wapiti, o.nikto]
+    tools: [c.nuclei, b.http, p.wapiti, o.nikto, o.checkov]
     risk: intrusive
     manual_review: false
     approach: "Default pages, debug endpoints, known misconfigs (templates)"
   WSTG-CONF-03:
-    tools: [p.ffuf, c.gobuster, c.nuclei, b.http, o.nikto]
+    tools: [p.ffuf, c.gobuster, c.nuclei, b.http, o.nikto, o.gitleaks]
     risk: active
     manual_review: false
-    approach: "Backup, old, temp and unreferenced files; exposed .git/.env"
+    approach: "Backup, old, temp and unreferenced files; exposed .git/.env; secrets in supplied source"
   WSTG-CONF-04:
     tools: [p.ffuf, c.nuclei, p.403, b.http]
     risk: active
@@ -78,7 +78,7 @@ tests:
     manual_review: false
     approach: "HSTS presence, max-age, includeSubDomains, preload"
   WSTG-CONF-07:
-    tools: [c.whitebox, p.checkov]
+    tools: [o.trivy, o.checkov]
     risk: safe
     manual_review: false
     approach: "File permissions in source/containers (white box); black box: exposed file listing"
@@ -443,7 +443,7 @@ tests:
     manual_review: false
     approach: "Mixed content, forms over HTTP, sensitive data in URLs"
   WSTG-CRYP-04:
-    tools: [b.jsstatic, b.session, c.whitebox]
+    tools: [b.jsstatic, b.session, o.semgrep]
     risk: active
     manual_review: false
     approach: "Weak algorithms, constants, token quality; Semgrep on source"

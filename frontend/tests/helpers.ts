@@ -86,10 +86,13 @@ export function mockApi(handlers: Record<string, Handler>) {
     const reply = typeof handler === "function" ? handler(body, { method, path }) : handler;
     const status = reply.status ?? (reply.json === undefined ? 204 : 200);
     return Promise.resolve(
-      new Response(status === 204 ? null : JSON.stringify(reply.json ?? {}), {
-        status,
-        headers: { "Content-Type": "application/json", ...reply.headers },
-      }),
+      new Response(
+        status === 204 ? null : JSON.stringify(reply.json === undefined ? {} : reply.json),
+        {
+          status,
+          headers: { "Content-Type": "application/json", ...reply.headers },
+        },
+      ),
     );
   });
   vi.stubGlobal("fetch", fetchMock);

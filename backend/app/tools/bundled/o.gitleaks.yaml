@@ -1,0 +1,33 @@
+id: o.gitleaks
+name: Gitleaks
+tier: optional
+binary: gitleaks
+risk: passive
+params:
+  path:
+    {
+      type: source,
+      default: ".",
+      description: "The folder or file in the imported code to scan (all of it by default)",
+    }
+argv:
+  - dir
+  - "{path}"
+  - --no-banner
+  - --no-color
+  - --redact
+  - --report-format
+  - json
+  - --report-path
+  - "-"
+  - --exit-code
+  - "0"
+version: { args: [version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 900
+max_output_mb: 20
+parsers: [gitleaks_json]
+license: MIT
+licensing_note: "Blindspot does not ship Gitleaks. It is installed on its own, and the program runs as a separate process."
+homepage: https://github.com/gitleaks/gitleaks
+explain: "Looks through the imported source code for secrets that were left in it: passwords, API keys, access tokens and private keys."
+could_go_wrong: "It only reads files and sends nothing anywhere. It hides what it finds, so a finding says where a secret is, not what it is. A secret that does not follow a known pattern is not found, and a harmless example can be."

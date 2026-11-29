@@ -1,0 +1,70 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "/data/source/3f6c1e0a-6b0a-4d6e-9d51-0f3c2b7a9e11/blindspot-source",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "requirements.txt",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2018-18074",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "FixedVersion": "2.20.0",
+          "Status": "fixed",
+          "Severity": "HIGH",
+          "Title": "python-requests: Redirect from HTTPS to HTTP does not remove Authorization header",
+          "Description": "The Requests package before 2.20.0 for Python sends an HTTP Authorization header to an http URI upon receiving a same-hostname https-to-http redirect.",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2018-18074"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-32681",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "Severity": "MEDIUM",
+          "Title": "python-requests: Unintended leak of Proxy-Authorization header"
+        },
+        {
+          "PkgName": "requests",
+          "Severity": "LOW"
+        }
+      ]
+    },
+    {
+      "Target": "Dockerfile",
+      "Class": "config",
+      "Type": "dockerfile",
+      "Misconfigurations": [
+        {
+          "Type": "Dockerfile Security Check",
+          "ID": "DS-0001",
+          "Title": "':latest' tag used",
+          "Message": "Specify a tag in the 'FROM' statement",
+          "Severity": "MEDIUM",
+          "Status": "PASS",
+          "CauseMetadata": {
+            "StartLine": 1,
+            "EndLine": 1
+          }
+        },
+        {
+          "Type": "Dockerfile Security Check",
+          "ID": "DS-0002",
+          "Title": "Image user should not be 'root'",
+          "Message": "Specify at least 1 USER command in Dockerfile with non-root user as argument",
+          "Severity": "HIGH",
+          "Status": "FAIL",
+          "CauseMetadata": {
+            "StartLine": 1,
+            "EndLine": 4
+          }
+        },
+        {
+          "Title": "A check with no id"
+        }
+      ]
+    }
+  ]
+}

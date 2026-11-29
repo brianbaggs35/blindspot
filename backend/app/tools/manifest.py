@@ -129,6 +129,11 @@ class Manifest(Strict):
     )
     timeout_s: int = Field(default=600, ge=1, le=86400)
     max_output_mb: int = Field(default=10, ge=1, le=512)
+    # The exit codes that mean the tool ran and printed its report. A tool that exits with 1 when
+    # it finds something (OSV-Scanner) lists 1 here; any other code is a failure.
+    ok_exit_codes: list[Annotated[int, Field(ge=0, le=255)]] = Field(
+        default_factory=lambda: [0], min_length=1, max_length=4
+    )
     parsers: list[ParserName] = Field(default_factory=list, max_length=8)
     image: Image | None = None
     homepage: Url | None = None
@@ -179,6 +184,10 @@ class Manifest(Strict):
     def target_params(self) -> list[str]:
         """The parameters that name what to test. The scope guard checks every one of them."""
         return [name for name, param in self.params.items() if param.type is ParamType.TARGET]
+
+    def reads_source(self) -> bool:
+        """Whether the tool looks at the pentest's imported source code."""
+        return any(param.type is ParamType.SOURCE for param in self.params.values())
 
 
 def _templates(manifest: Manifest) -> Iterator[tuple[str, str | None, tuple[Piece, ...]]]:

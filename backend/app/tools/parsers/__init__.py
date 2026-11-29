@@ -6,13 +6,21 @@ and the raw output is kept for a person to read.
 """
 
 from app.tools.parsers.base import ParseError, Parser
+from app.tools.parsers.checkov import parse_checkov_json
 from app.tools.parsers.ffuf import parse_ffuf_json
+from app.tools.parsers.gitleaks import parse_gitleaks_json
+from app.tools.parsers.grype import parse_grype_json
 from app.tools.parsers.httpx import parse_httpx_jsonl
 from app.tools.parsers.nikto import parse_nikto_csv
 from app.tools.parsers.nmap import parse_nmap_xml
 from app.tools.parsers.nuclei import parse_nuclei_jsonl
+from app.tools.parsers.osv import parse_osv_json
 from app.tools.parsers.schema import ToolResult
+from app.tools.parsers.semgrep import parse_semgrep_json
+from app.tools.parsers.syft import parse_syft_json
 from app.tools.parsers.testssl import parse_testssl_json
+from app.tools.parsers.trivy import parse_trivy_json
+from app.tools.parsers.trufflehog import parse_trufflehog_jsonl
 from app.tools.parsers.wafw00f import parse_wafw00f_json
 from app.tools.parsers.wapiti import parse_wapiti_json
 from app.tools.parsers.whatweb import parse_whatweb_json
@@ -29,6 +37,14 @@ PARSERS: dict[str, Parser] = {
     "httpx_jsonl": parse_httpx_jsonl,
     "wapiti_json": parse_wapiti_json,
     "zap_json": parse_zap_json,
+    "semgrep_json": parse_semgrep_json,
+    "gitleaks_json": parse_gitleaks_json,
+    "trufflehog_jsonl": parse_trufflehog_jsonl,
+    "osv_json": parse_osv_json,
+    "trivy_json": parse_trivy_json,
+    "syft_json": parse_syft_json,
+    "grype_json": parse_grype_json,
+    "checkov_json": parse_checkov_json,
 }
 
 

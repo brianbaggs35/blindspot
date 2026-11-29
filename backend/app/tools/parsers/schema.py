@@ -11,9 +11,10 @@ never printed, logged or dumped to JSON by accident, and are sealed in the vault
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, StringConstraints
+from pydantic import Field, SecretStr, StringConstraints, field_validator
 
 from app.methodology.spec import Strict
+from app.source.paths import relative_path
 
 MAX_ITEMS = 5000
 MAX_WARNINGS = 20
@@ -86,6 +87,23 @@ class TlsFinding(Strict):
     cve: list[Short] = Field(default_factory=list[str], max_length=20)
 
 
+class CodeLocation(Strict):
+    """Where in the imported source code something is: a file, as a path from the top folder, and
+    the line it starts on (and ends on, when it spans lines). It names a place and never holds
+    the code itself."""
+
+    path: Annotated[str, StringConstraints(max_length=500)]
+    line: int = Field(ge=1, le=10_000_000)
+    end_line: int | None = Field(default=None, ge=1, le=10_000_000)
+
+    @field_validator("path")
+    @classmethod
+    def _inside_the_code(cls, value: str) -> str:
+        if relative_path(value) != value:
+            raise ValueError("a code location is a path inside the source code")
+        return value
+
+
 class Issue(Strict):
     title: Short
     severity: Severity
@@ -94,6 +112,7 @@ class Issue(Strict):
     detail: Long | None = None
     reference: Short | None = None  # a template id, a rule id, a CVE
     evidence: Long | None = None
+    location: CodeLocation | None = None  # where in the imported source code, for static tools
     tags: list[Short] = Field(default_factory=list[str], max_length=20)
 
 

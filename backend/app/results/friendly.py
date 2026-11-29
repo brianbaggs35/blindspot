@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from app.results.advice import advice_for
 from app.results.glossary import terms_in
-from app.tools.parsers.schema import Issue, Severity, ToolResult
+from app.tools.parsers.schema import CodeLocation, Issue, Severity, ToolResult
 from app.tools.parsers.summary import summarize
 
 MAX_CARDS = 100
@@ -44,6 +44,7 @@ class Card(BaseModel):
     title: str
     severity: Severity
     target: str | None
+    location: CodeLocation | None
     what: str
     why: str
     todo: str
@@ -96,11 +97,12 @@ def _headline(result: ToolResult) -> str:
 
 
 def _card(issue: Issue) -> Card:
-    advice = advice_for(issue.reference, issue.severity)
+    advice = advice_for(issue.reference, issue.severity, issue.tags)
     return Card(
         title=issue.title,
         severity=issue.severity,
         target=issue.target,
+        location=issue.location,
         what=advice.what,
         why=advice.why,
         todo=advice.todo,
