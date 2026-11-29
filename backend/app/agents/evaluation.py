@@ -43,13 +43,16 @@ class Target:
     max_false_positive_rate: float
 
 
+# What a finding about SQL injection says, in any of the ways the targets are scored on it.
+SQL_INJECTION = ("sql inj",)
+
 TARGETS = (
     Target(
         "juice-shop",
         "OWASP Juice Shop",
         "A modern web shop with a single-page front end and a REST API.",
         (
-            Weakness("login-sqli", "SQL injection in the login", ("WSTG-INPV-05",), ("sql inj",)),
+            Weakness("login-sqli", "SQL injection in the login", ("WSTG-INPV-05",), SQL_INJECTION),
             Weakness(
                 "search-xss",
                 "Cross-site scripting through the search or order tracking",
@@ -83,7 +86,7 @@ TARGETS = (
         "Damn Vulnerable Web Application",
         "A PHP and MySQL application with one page for each class of weakness.",
         (
-            Weakness("sqli", "SQL injection", ("WSTG-INPV-05",), ("sql inj",)),
+            Weakness("sqli", "SQL injection", ("WSTG-INPV-05",), SQL_INJECTION),
             Weakness("xss-reflected", "Reflected XSS", ("WSTG-INPV-01",), ("reflected",)),
             Weakness("xss-stored", "Stored XSS", ("WSTG-INPV-02",), ("stored",)),
             Weakness("command-injection", "Command injection", ("WSTG-INPV-12",), ("command inj",)),
@@ -107,7 +110,7 @@ TARGETS = (
         "OWASP WebGoat",
         "A Java application with guided lessons on the common classes of weakness.",
         (
-            Weakness("sqli", "SQL injection", ("WSTG-INPV-05",), ("sql inj",)),
+            Weakness("sqli", "SQL injection", ("WSTG-INPV-05",), SQL_INJECTION),
             Weakness("xxe", "XML external entities", ("WSTG-INPV-07",), ("xxe", "external entit")),
             Weakness("jwt", "Weak JSON Web Tokens", ("WSTG-SESS-10",), ("jwt", "json web token")),
             Weakness(
@@ -139,7 +142,7 @@ TARGETS = (
             ),
             Weakness("mass-assignment", "Mass assignment", (), ("mass assignment",)),
             Weakness("ssrf", "Server-side request forgery", ("WSTG-INPV-19",), ("ssrf",)),
-            Weakness("sqli", "SQL injection in the coupon check", ("WSTG-INPV-05",), ("sql inj",)),
+            Weakness("sqli", "SQL injection in the coupon check", ("WSTG-INPV-05",), SQL_INJECTION),
             Weakness("nosqli", "NoSQL injection in the coupon check", (), ("nosql",)),
         ),
         min_recall=0.5,
@@ -150,7 +153,7 @@ TARGETS = (
         "VAmPI",
         "A small vulnerable REST API (Flask) with a book store.",
         (
-            Weakness("sqli", "SQL injection in the user lookup", ("WSTG-INPV-05",), ("sql inj",)),
+            Weakness("sqli", "SQL injection in the user lookup", ("WSTG-INPV-05",), SQL_INJECTION),
             Weakness(
                 "bola",
                 "Another user's book secret can be read",
