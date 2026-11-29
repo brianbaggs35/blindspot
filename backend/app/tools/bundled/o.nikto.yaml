@@ -21,6 +21,8 @@ version: { args: ["-Version"], pattern: "Nikto[ -]+v?([0-9]+\\.[0-9]+(?:\\.[0-9]
 timeout_s: 1800
 max_output_mb: 10
 parsers: [nikto_csv]
+license: GPL-2.0 (program); databases under CIRT.net terms
+licensing_note: "Nikto's program is GPL, but its vulnerability databases may only come with the official package or image, so Blindspot never contains them. Install Nikto from its official package or image; Blindspot only runs it."
 homepage: https://cirt.net/Nikto2
 explain: "An old, noisy web server scanner: checks for dangerous files, outdated versions and risky settings."
 could_go_wrong: "Very noisy, thousands of requests that any firewall will notice. Denial-of-service tests (the 6 group) are switched off with -Tuning x6."

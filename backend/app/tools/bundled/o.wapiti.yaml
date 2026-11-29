@@ -1,0 +1,46 @@
+id: o.wapiti
+name: Wapiti
+tier: optional
+binary: wapiti
+risk: active
+params:
+  url: { type: target, required: true, description: "The address to scan" }
+  scope:
+    type: enum
+    values: [url, page, folder, domain]
+    default: folder
+    description: "How far from the address it may crawl: only that page, its folder, or the whole domain"
+  max_scan_time:
+    {
+      type: integer,
+      minimum: 30,
+      maximum: 3600,
+      default: 600,
+      description: "Most seconds the whole scan may take",
+    }
+argv:
+  - -u
+  - "{url}"
+  - --scope
+  - "{scope}"
+  - -f
+  - json
+  - -o
+  - /dev/stdout
+  - --flush-session
+  - -m
+  - "http_headers,csp,cookieflags,wapp,methods,htaccess,backup,redirect,crlf,csrf,xss,sql"
+  - --max-scan-time
+  - "{max_scan_time}"
+  - -v
+  - "0"
+  - --no-bugreport
+version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 3600
+max_output_mb: 20
+parsers: [wapiti_json]
+license: GPL-2.0
+licensing_note: "Blindspot does not ship Wapiti. It is installed on its own (a Python package), and the program runs as a separate process, so its licence does not reach Blindspot."
+homepage: https://wapiti-scanner.github.io/
+explain: "Crawls a web application and tries injection and header checks on every form and parameter it finds: cross-site scripting, SQL injection, redirects, missing security headers."
+could_go_wrong: "It sends attack payloads to every parameter it finds, so it is noisy and can fill logs or forms with test data. The modules that run commands, upload files, store scripts or guess passwords are left out."

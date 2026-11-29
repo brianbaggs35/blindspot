@@ -1,0 +1,154 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.16.1",
+  "@generated": "Sun, 29 Nov 2026 21:58:12",
+  "site": [
+    {
+      "@name": "http://127.0.0.1:8765",
+      "@host": "127.0.0.1",
+      "@port": "8765",
+      "@ssl": "false",
+      "alerts": [
+        {
+          "pluginid": "40012",
+          "alertRef": "40012",
+          "alert": "Cross Site Scripting (Reflected)",
+          "name": "Cross Site Scripting (Reflected)",
+          "riskcode": "3",
+          "confidence": "2",
+          "riskdesc": "High (Medium)",
+          "desc": "<p>Cross-site Scripting (XSS) is an attack technique that involves echoing attacker-supplied code into a user's browser instance.</p>",
+          "instances": [
+            {
+              "id": "9",
+              "uri": "http://127.0.0.1:8765/search?q=%22%3E%3CscrIpt%3Ealert%281%29%3B%3C%2FscRipt%3E",
+              "method": "GET",
+              "param": "q",
+              "attack": "\"><scrIpt>alert(1);</scRipt>",
+              "evidence": "\"><scrIpt>alert(1);</scRipt>",
+              "otherinfo": ""
+            }
+          ],
+          "count": "1",
+          "solution": "<p>Phase: Architecture and Design</p><p>Use a vetted library or framework that does not allow this weakness to occur.</p>",
+          "otherinfo": "",
+          "reference": "<p>https://owasp.org/www-community/attacks/xss/</p>",
+          "cweid": "79",
+          "wascid": "8",
+          "sourceid": "1"
+        },
+        {
+          "pluginid": "10038",
+          "alertRef": "10038-1",
+          "alert": "Content Security Policy (CSP) Header Not Set",
+          "name": "Content Security Policy (CSP) Header Not Set",
+          "riskcode": "2",
+          "confidence": "3",
+          "riskdesc": "Medium (High)",
+          "desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks, including Cross Site Scripting (XSS) and data injection attacks.</p>",
+          "instances": [
+            {
+              "id": "2",
+              "uri": "http://127.0.0.1:8765/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "",
+              "otherinfo": ""
+            },
+            {
+              "id": "4",
+              "uri": "http://127.0.0.1:8765/item?id=1",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "",
+              "otherinfo": ""
+            }
+          ],
+          "count": "2",
+          "solution": "<p>Ensure that your web server, application server, load balancer, etc. is configured to set the Content-Security-Policy header.</p>",
+          "otherinfo": "",
+          "reference": "<p>https://developer.mozilla.org/en-US/docs/Web/Security/CSP</p>",
+          "cweid": "693",
+          "wascid": "15",
+          "sourceid": "3"
+        },
+        {
+          "pluginid": "10036",
+          "alertRef": "10036-1",
+          "alert": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+          "name": "Server Leaks Version Information via \"Server\" HTTP Response Header Field",
+          "riskcode": "1",
+          "confidence": "3",
+          "riskdesc": "Low (High)",
+          "desc": "<p>The web/application server is leaking version information via the &quot;Server&quot; HTTP response header.</p>",
+          "instances": [
+            {
+              "id": "6",
+              "uri": "http://127.0.0.1:8765/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "Apache/2.4.1",
+              "otherinfo": ""
+            }
+          ],
+          "count": "1",
+          "solution": "<p>Ensure that your web server is configured to suppress the \"Server\" header.</p>",
+          "otherinfo": "",
+          "reference": "<p>https://httpd.apache.org/docs/current/mod/core.html#servertokens</p>",
+          "cweid": "200",
+          "wascid": "13",
+          "sourceid": "3"
+        },
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "1",
+          "riskdesc": "Informational (Low)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "instances": [],
+          "count": "0",
+          "solution": "<p>Remove all comments that return information that may help an attacker.</p>",
+          "otherinfo": "",
+          "reference": "",
+          "cweid": "-1",
+          "wascid": "-1",
+          "sourceid": "3"
+        },
+        {
+          "pluginid": "10020",
+          "alertRef": "10020-1",
+          "alert": "Missing Anti-clickjacking Header",
+          "name": "Missing Anti-clickjacking Header",
+          "riskcode": "2",
+          "confidence": "0",
+          "riskdesc": "Medium (False Positive)",
+          "desc": "<p>The response does not protect against clickjacking attacks.</p>",
+          "instances": [
+            {
+              "id": "3",
+              "uri": "http://127.0.0.1:8765/",
+              "method": "GET",
+              "param": "x-frame-options",
+              "attack": "",
+              "evidence": "",
+              "otherinfo": ""
+            }
+          ],
+          "count": "1",
+          "solution": "<p>Set the X-Frame-Options header.</p>",
+          "otherinfo": "",
+          "reference": "",
+          "cweid": "1021",
+          "wascid": "15",
+          "sourceid": "3"
+        }
+      ]
+    }
+  ]
+}

@@ -59,6 +59,13 @@ test.describe("Tools (administrator)", () => {
       await expect(page.getByRole("heading", { name: "Tools", level: 1 })).toBeVisible();
       await expect(page.getByRole("combobox", { name: "Where tools run" })).toBeVisible();
 
+      const wapiti = page.getByLabel("Wapiti", { exact: true });
+      await expect(wapiti.locator("[data-test=licence]")).toContainText("GPL-2.0");
+      await expect(wapiti.locator("[data-test=licence]")).toContainText("does not ship Wapiti");
+      await expect(
+        page.getByLabel("Nikto", { exact: true }).locator("[data-test=licence]"),
+      ).toContainText("never contains them");
+
       await pickOption(page, page, "Where tools run", /^Prefer Local/);
       await expect(page.getByText("The default was saved.")).toBeVisible();
       await expect(page.getByText("Local, and Docker when Local cannot run.")).toBeVisible();

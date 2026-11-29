@@ -132,6 +132,10 @@ class Manifest(Strict):
     parsers: list[ParserName] = Field(default_factory=list, max_length=8)
     image: Image | None = None
     homepage: Url | None = None
+    # The licence of the program, and what the licence means for how Blindspot gets it (shown on
+    # the Tools page).
+    license: Annotated[str, StringConstraints(min_length=1, max_length=60)] | None = None
+    licensing_note: Text | None = None
     explain: Text
     could_go_wrong: Text
 

@@ -793,6 +793,8 @@ export interface ToolSetting {
   execution: string;
   risk: ToolRisk;
   explain: string;
+  license: string | null;
+  licensing_note: string | null;
   enabled: boolean;
   mode: "local" | "docker" | null;
   binary_path: string | null;

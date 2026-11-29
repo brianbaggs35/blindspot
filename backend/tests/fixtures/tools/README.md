@@ -11,5 +11,7 @@ certificate on the second port).
 noise they print (a banner line, a line that is JSON but not a result). Replace them with captured
 output when the Docker runner (BLI-24) can run the tools.
 
+`wapiti.txt` is real output, captured on 2026-11-29 with Wapiti 3.3.5 against a tiny local web server (the whole standard output, with the banner and the closing sentence around the JSON report). `zap.json` is written by hand from the documented `traditional-json` report of ZAP 2.16, because ZAP could not be run in the build environment; replace it with captured output when the Docker runner can run ZAP.
+
 `golden/` holds what each parser makes of each fixture. After changing a parser on purpose, run
 `BLINDSPOT_UPDATE_GOLDEN=1 uv run pytest tests/test_tools_parsers.py` and read the diff.

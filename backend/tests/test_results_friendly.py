@@ -30,6 +30,8 @@ FILES = {
     "nikto_csv": "nikto.csv",
     "nuclei_jsonl": "nuclei.jsonl",
     "httpx_jsonl": "httpx.jsonl",
+    "wapiti_json": "wapiti.txt",
+    "zap_json": "zap.json",
 }
 TOKEN = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
 

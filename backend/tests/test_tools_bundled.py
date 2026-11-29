@@ -23,6 +23,8 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "p.waf": {"url": "https://app.example.com/"},
     "o.whatweb": {"url": "https://app.example.com/", "aggression": 3},
     "o.nikto": {"url": "https://app.example.com/"},
+    "o.wapiti": {"url": "https://app.example.com/", "scope": "domain", "max_scan_time": 120},
+    "o.zap": {"url": "https://app.example.com/"},
     "p.pd": {"url": "https://app.example.com/"},
     "b.headers": {"url": "https://app.example.com/"},
     "b.jwt": {"token": "aaa.bbb.ccc"},
@@ -104,6 +106,16 @@ def test_the_commands_are_the_ones_the_tools_expect() -> None:
     assert not any(a.startswith("--technique") and "S" in a for a in argv("c.sqlmap"))
     assert argv("p.ffuf")[:5] == ["ffuf", "-u", "https://app.example.com/FUZZ", "-w", "common.txt"]
     assert argv("o.nikto")[-2:] == ["-Tuning", "x6"]
+    assert argv("o.wapiti")[:4] == ["wapiti", "-u", "https://app.example.com/", "--scope"]
+    assert argv("o.zap") == [
+        "zap.sh",
+        "-cmd",
+        "-silent",
+        "-quickurl",
+        "https://app.example.com/",
+        "-quickout",
+        "/dev/stdout",
+    ]
     assert argv("p.waf") == ["wafw00f", "-f", "json", "-o", "-", "https://app.example.com/"]
 
 
@@ -122,3 +134,34 @@ def test_every_file_in_the_folder_is_a_manifest_named_for_its_id() -> None:
     assert [f.stem for f in files] == sorted(TOOLS)
     for file in files:
         assert Manifest.model_validate(yaml.safe_load(file.read_text())).id == file.stem
+
+
+def test_wapiti_is_never_asked_to_run_what_changes_or_stores_data() -> None:
+    modules = build_call(TOOLS["o.wapiti"], {"url": "https://app.example.com/"}).argv
+    chosen = set(modules[modules.index("-m") + 1].split(","))
+    assert chosen.isdisjoint(
+        {"exec", "file", "upload", "permanentxss", "brute_login_form", "timesql"}
+    )
+    assert TOOLS["o.wapiti"].risk is ToolRisk.ACTIVE
+    assert TOOLS["o.zap"].risk is ToolRisk.INTRUSIVE
+
+
+def test_nikto_is_never_bundled_and_its_databases_are_not_in_the_repository() -> None:
+    manifest = TOOLS["o.nikto"]
+    assert (manifest.tier, manifest.image) == (Tier.OPTIONAL, None)
+    assert "never contains them" in (manifest.licensing_note or "")
+    root = BUNDLED.parents[3]
+    for dockerfile in (*root.glob("Dockerfile*"), *root.glob("docker/**/*")):
+        if dockerfile.is_file():
+            assert "nikto" not in dockerfile.read_text(errors="ignore").lower(), dockerfile
+    assert not list(root.rglob("nikto*.db")), "a Nikto database is in the repository"
+    assert not list(root.rglob("db_tests"))
+
+
+def test_every_optional_engine_says_what_its_licence_means_for_how_it_is_obtained() -> None:
+    optional = [m for m in TOOLS.values() if m.tier is Tier.OPTIONAL]
+    assert {m.id for m in optional} == {"o.whatweb", "o.nikto", "o.wapiti", "o.zap"}
+    for manifest in optional:
+        assert manifest.license, manifest.id
+        assert len(manifest.licensing_note or "") > 40, manifest.id
+        assert manifest.image is None, manifest.id  # none of them comes with the image

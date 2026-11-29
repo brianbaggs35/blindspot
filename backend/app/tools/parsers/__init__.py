@@ -14,7 +14,9 @@ from app.tools.parsers.nuclei import parse_nuclei_jsonl
 from app.tools.parsers.schema import ToolResult
 from app.tools.parsers.testssl import parse_testssl_json
 from app.tools.parsers.wafw00f import parse_wafw00f_json
+from app.tools.parsers.wapiti import parse_wapiti_json
 from app.tools.parsers.whatweb import parse_whatweb_json
+from app.tools.parsers.zap import parse_zap_json
 
 PARSERS: dict[str, Parser] = {
     "nmap_xml": parse_nmap_xml,
@@ -25,6 +27,8 @@ PARSERS: dict[str, Parser] = {
     "testssl_json": parse_testssl_json,
     "nuclei_jsonl": parse_nuclei_jsonl,
     "httpx_jsonl": parse_httpx_jsonl,
+    "wapiti_json": parse_wapiti_json,
+    "zap_json": parse_zap_json,
 }
 
 

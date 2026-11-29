@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,8 @@ CASES = [
     ("nikto_csv", "nikto.csv"),
     ("nuclei_jsonl", "nuclei.jsonl"),
     ("httpx_jsonl", "httpx.jsonl"),
+    ("wapiti_json", "wapiti.txt"),
+    ("zap_json", "zap.json"),
 ]
 
 
@@ -177,6 +180,143 @@ def test_httpx_makes_a_response_and_technologies_for_each_live_address() -> None
     assert result.warnings == ["2 lines were not results and were left out"]
 
 
+def wapiti(vulnerabilities: dict[str, object], **more: object) -> bytes:
+    report = {"vulnerabilities": vulnerabilities, "infos": {"target": "http://x/"}, **more}
+    return (
+        "banner\n[*] Launching module\n"
+        + json.dumps(report, indent=2)
+        + "\nA report has been generated\n"
+    ).encode()
+
+
+def test_wapiti_reads_its_report_from_among_the_banner_and_the_summary() -> None:
+    result = parsed("wapiti_json", "wapiti.txt")
+    assert [(i.title, i.severity.value, i.reference) for i in result.issues][-1] == (
+        "Reflected Cross Site Scripting",
+        "medium",
+        "WSTG-INPV-01",
+    )
+    xss = result.issues[-1]
+    assert xss.target == "GET /search (parameter q)"
+    assert xss.confidence.value == "firm"
+    assert xss.evidence is not None
+    assert xss.evidence.startswith("GET /search?q=")
+    assert xss.tags[:2] == ["xss", "WSTG-INPV-01"]
+    assert [(t.name, t.version, t.category) for t in result.technologies] == [
+        ("Python", "3.13.18", "Programming languages"),
+        ("Apache HTTP Server", "2.4.1", "Web servers"),
+    ]
+
+
+def test_wapiti_levels_stay_inside_the_five_severities() -> None:
+    entries = [{"level": level, "path": "/"} for level in (0, 4, 9, -3, "x", True, None)]
+    result = parse_output("wapiti_json", "o.wapiti", wapiti({"Thing": entries}))
+    assert [i.severity.value for i in result.issues] == [
+        "info",
+        "critical",
+        "critical",
+        "info",
+        "low",
+        "low",
+        "low",
+    ]
+    assert result.issues[0].target == "GET /"
+
+
+def test_wapiti_fingerprints_that_cannot_be_read_are_left_out_and_the_rest_kept() -> None:
+    fingerprints = [
+        {"info": "not json"},
+        {"info": '{"versions": ["1"]}'},
+        {"info": '["a"]'},
+        {"info": '{"name": "nginx"}'},
+        {"info": '{"name": "nginx"}'},
+        "text",
+    ]
+    result = parse_output(
+        "wapiti_json", "o.wapiti", wapiti({"Fingerprint web server": fingerprints, "Other": "x"})
+    )
+    assert [(t.name, t.version, t.category) for t in result.technologies] == [("nginx", None, None)]
+    assert result.issues == []
+
+
+def test_wapiti_says_how_many_anomalies_it_met() -> None:
+    anomalies = {"Internal Server Error": [{"path": "/a"}, {"path": "/b"}], "Timeout": []}
+    result = parse_output("wapiti_json", "o.wapiti", wapiti({}, anomalies=anomalies))
+    assert result.warnings == ["Wapiti met 2 anomalies (errors or timeouts) while it scanned"]
+    assert result.is_empty()
+
+
+def test_wapiti_skips_text_that_looks_like_the_start_of_a_report_but_is_not() -> None:
+    decoy = '{"vulnerabilities": 1}\n{broken\n'
+    result = parse_output("wapiti_json", "o.wapiti", decoy.encode() + wapiti({"Thing": [{}]}))
+    assert [i.title for i in result.issues] == ["Thing"]
+    for output in (b"{broken\n" * 60, decoy.encode() * 3, b'{"infos": {}}'):
+        with pytest.raises(ParseError):
+            parse_output("wapiti_json", "o.wapiti", output)
+
+
+def test_a_huge_wapiti_report_is_cut_at_the_cap() -> None:
+    entries = [{"level": 1, "path": f"/{n}"} for n in range(MAX_ITEMS + 5)]
+    result = parse_output("wapiti_json", "o.wapiti", wapiti({"Thing": entries}))
+    assert len(result.issues) == MAX_ITEMS
+    assert result.truncated
+
+
+def zap(*alerts: Mapping[str, object]) -> bytes:
+    return json.dumps(
+        {"@programName": "ZAP", "site": [{"@name": "http://x", "alerts": list(alerts)}, 4]}
+    ).encode()
+
+
+def test_zap_makes_one_issue_for_each_alert_and_leaves_out_false_positives() -> None:
+    result = parsed("zap_json", "zap.json")
+    assert [(i.title, i.severity.value, i.reference) for i in result.issues] == [
+        ("Cross Site Scripting (Reflected)", "high", "CWE-79"),
+        ("Content Security Policy (CSP) Header Not Set", "medium", "CWE-693"),
+        (
+            'Server Leaks Version Information via "Server" HTTP Response Header Field',
+            "low",
+            "CWE-200",
+        ),
+        ("Information Disclosure - Suspicious Comments", "info", "ZAP-10027"),
+    ]
+    xss, csp, leak, comments = result.issues
+    assert xss.target is not None
+    assert xss.target.endswith("(parameter q)")
+    assert xss.evidence == '"><scrIpt>alert(1);</scRipt>'
+    assert csp.detail is not None
+    assert csp.detail.endswith("Seen 2 times.")
+    assert "<p>" not in csp.detail
+    assert leak.detail is not None
+    assert 'the "Server" HTTP response header' in leak.detail
+    assert comments.target is None
+    assert xss.tags == ["plugin:40012", "wasc:8"]
+    assert comments.tags == ["plugin:10027"]
+    assert [i.confidence.value for i in result.issues] == ["firm", "firm", "firm", "tentative"]
+
+
+def test_zap_defaults_and_odd_values_do_not_stop_the_report() -> None:
+    odd = {"name": "A", "riskcode": "9", "confidence": "4", "instances": [7, {"uri": "http://x/"}]}
+    bare = {"alert": "B", "pluginid": "5"}
+    nameless: dict[str, object] = {"riskcode": "x", "confidence": "7", "cweid": "x", "desc": 4}
+    result = parse_output("zap_json", "o.zap", zap(odd, bare, nameless))
+    assert [(i.title, i.severity.value, i.confidence.value) for i in result.issues] == [
+        ("A", "high", "certain"),
+        ("B", "low", "firm"),
+        ("ZAP alert", "low", "firm"),
+    ]
+    assert result.issues[0].target == "GET http://x/"
+    assert [i.reference for i in result.issues] == [None, "ZAP-5", None]
+    assert result.issues[2].detail is None
+
+
+def test_a_huge_zap_report_is_cut_at_the_cap_and_a_report_among_logs_is_found() -> None:
+    alerts = [{"name": f"A{n}", "riskcode": "1"} for n in range(MAX_ITEMS + 5)]
+    result = parse_output("zap_json", "o.zap", b"Starting ZAP\n" + zap(*alerts))
+    assert len(result.issues) == MAX_ITEMS
+    assert result.truncated
+
+
 EMPTY = [
     ("nmap_xml", b'<?xml version="1.0"?><nmaprun scanner="nmap"></nmaprun>'),
     ("ffuf_json", b'{"results": []}'),
@@ -186,6 +326,8 @@ EMPTY = [
     ("nikto_csv", b'"Nikto - v2.1.5"\n'),
     ("nuclei_jsonl", b""),
     ("httpx_jsonl", b"\n\n"),
+    ("wapiti_json", wapiti({})),
+    ("zap_json", zap()),
 ]
 
 
@@ -212,6 +354,9 @@ MALFORMED = [
     ("nikto_csv", b"this is not a nikto report"),
     ("nuclei_jsonl", b"plain text\nmore text\n"),
     ("httpx_jsonl", b"[INF] started\n"),
+    ("wapiti_json", b"the scan was stopped"),
+    ("zap_json", b'{"@programName": "ZAP"}'),
+    ("zap_json", b'{"@programName": "ZAP", "site": 1}'),
 ]
 
 

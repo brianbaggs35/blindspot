@@ -121,6 +121,8 @@ class ToolSettingOut(BaseModel):
     execution: str
     risk: ToolRisk
     explain: str
+    license: str | None
+    licensing_note: str | None
     enabled: bool
     mode: Literal["local", "docker"] | None
     binary_path: str | None
@@ -188,6 +190,8 @@ def _out(tool: Tool, row: ToolSetting | None, default: RunMode, probe: Probe) ->
         execution=manifest.execution,
         risk=manifest.risk,
         explain=manifest.explain,
+        license=manifest.license,
+        licensing_note=manifest.licensing_note,
         enabled=row.enabled if row else True,
         mode=row.mode if row else None,  # pyright: ignore[reportArgumentType]
         binary_path=binary_of(manifest, row),

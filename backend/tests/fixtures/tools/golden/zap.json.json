@@ -1,0 +1,66 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": "Cross-site Scripting (XSS) is an attack technique that involves echoing attacker-supplied code into a user's browser instance.",
+      "evidence": "\"><scrIpt>alert(1);</scRipt>",
+      "reference": "CWE-79",
+      "severity": "high",
+      "tags": [
+        "plugin:40012",
+        "wasc:8"
+      ],
+      "target": "GET http://127.0.0.1:8765/search?q=%22%3E%3CscrIpt%3Ealert%281%29%3B%3C%2FscRipt%3E (parameter q)",
+      "title": "Cross Site Scripting (Reflected)"
+    },
+    {
+      "confidence": "firm",
+      "detail": "Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks, including Cross Site Scripting (XSS) and data injection attacks. Seen 2 times.",
+      "evidence": null,
+      "reference": "CWE-693",
+      "severity": "medium",
+      "tags": [
+        "plugin:10038",
+        "wasc:15"
+      ],
+      "target": "GET http://127.0.0.1:8765/",
+      "title": "Content Security Policy (CSP) Header Not Set"
+    },
+    {
+      "confidence": "firm",
+      "detail": "The web/application server is leaking version information via the \"Server\" HTTP response header.",
+      "evidence": "Apache/2.4.1",
+      "reference": "CWE-200",
+      "severity": "low",
+      "tags": [
+        "plugin:10036",
+        "wasc:13"
+      ],
+      "target": "GET http://127.0.0.1:8765/",
+      "title": "Server Leaks Version Information via \"Server\" HTTP Response Header Field"
+    },
+    {
+      "confidence": "tentative",
+      "detail": "The response appears to contain suspicious comments which may help an attacker.",
+      "evidence": null,
+      "reference": "ZAP-10027",
+      "severity": "info",
+      "tags": [
+        "plugin:10027"
+      ],
+      "target": null,
+      "title": "Information Disclosure - Suspicious Comments"
+    }
+  ],
+  "parser": "zap_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}
