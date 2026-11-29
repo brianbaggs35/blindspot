@@ -398,6 +398,7 @@ def test_every_route_that_changes_something_needs_an_administrator_or_is_about_y
         "/api/auth/passkeys/login",
         "/api/terms/accept",
         "/api/chat",  # a question; what it proposes is done through routes with their own policy
+        "/api/cve/match",  # a lookup by product and version (a body, so a POST); it changes nothing
     }
     for route in routes():
         if (route.methods or set()) & {"POST", "PUT", "PATCH", "DELETE"}:

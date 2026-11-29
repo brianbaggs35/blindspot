@@ -47,6 +47,7 @@ async function detail(handlers: Handlers = {}, user = undefined as typeof viewer
     [`GET ${BASE}`]: { json: findingOf() },
     "GET /api/pentests/p-1": { json: pentest() },
     "GET /api/findings/reference": { json: REFERENCE },
+    [`GET ${BASE}/cves`]: { json: { cves: [] } },
     ...handlers,
   });
   const mounted = await mountWithApp(

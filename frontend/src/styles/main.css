@@ -471,3 +471,11 @@ pre,
     grid-template-columns: 1fr;
   }
 }
+
+/* The CVE forms: a product, a version and what narrows it, in a row that wraps. */
+.bs-match {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--bs-space) calc(var(--bs-space) * 2);
+  align-items: start;
+}

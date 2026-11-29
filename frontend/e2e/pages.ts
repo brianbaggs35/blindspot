@@ -14,6 +14,7 @@ export const pages: readonly PageEntry[] = [
   { name: "tools", path: "/tools" },
   { name: "ai providers", path: "/ai-providers" },
   { name: "ai usage", path: "/usage" },
+  { name: "cve data", path: "/cve" },
   { name: "pentests", path: "/pentests" },
   { name: "agents", path: "/agents" },
   { name: "methodologies", path: "/methodologies" },
