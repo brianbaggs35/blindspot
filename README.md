@@ -10,7 +10,7 @@ Blindspot is a self-hosted platform for **web application penetration testing wi
 
 ## Status
 
-**Version 0.0.1, the foundation.** The container, sign-in, the secrets vault, the AI provider settings, the methodology engine with the WSTG checklist, and pentests with their authorization gate and checklist are built. The agents and the security tools are next, so Blindspot cannot run a test yet. See the [changelog](CHANGELOG.md) and [the plan](docs/PLAN.md); work is tracked on the BLI board in Jira, one ticket per pull request, as a stack of pull requests that can be merged in order.
+**Version 0.0.2, tools and agents.** The container, sign-in, the secrets vault, the AI provider settings, the methodology engine with the WSTG checklist, pentests with their authorization gate and checklist, the tool registry with its scope guard and permission policy, the core tool pack, results, the agent runtime and Agents page, findings and the Tools page are built. The tool runner that executes a mission's steps is the next piece, so Blindspot cannot run a test yet. See the [changelog](CHANGELOG.md) and [the plan](docs/PLAN.md); work is tracked on the BLI board in Jira, one ticket per pull request, as a stack of pull requests that can be merged in order.
 
 ## What it will do
 
