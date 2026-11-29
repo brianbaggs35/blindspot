@@ -85,7 +85,8 @@ export function askIssue(jobId: string): Promise<CertificateJob> {
 
 /** The address people use once the certificate is in place. */
 export function secureAddress(host: string, port: number): string {
-  return `https://${host}${port === 443 ? "" : `:${String(port)}`}`;
+  const suffix = port === 443 ? "" : `:${String(port)}`;
+  return `https://${host}${suffix}`;
 }
 
 /** Everything the variables of a provider still lack, in words. */

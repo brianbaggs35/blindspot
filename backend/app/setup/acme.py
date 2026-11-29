@@ -40,10 +40,13 @@ StepState = Literal["waiting", "running", "done", "failed"]
 
 # What acme.sh prints, in the order it prints it, and the step each line belongs to. A line that
 # matches none is still kept in the log. The patterns are tested on output recorded from acme.sh.
+# The names acme.sh's output is installed under, and certsync and nginx read.
+FULLCHAIN = "fullchain.pem"
+PRIVATE_KEY = "privkey.pem"
 _BASE64_LINE = re.compile(r"[A-Za-z0-9+/=]{40,}")
 _TIMESTAMP = re.compile(r"^\[[^\]]*\]\s*")
-STEPS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
-    ("keys", "Checking the DNS provider's keys", re.compile(r"(?!x)x")),
+STEPS: tuple[tuple[str, str, re.Pattern[str] | None], ...] = (
+    ("keys", "Checking the DNS provider's keys", None),
     (
         "account",
         "Registering with Let's Encrypt",
@@ -159,7 +162,7 @@ class Job:
         ids = [step.id for step in self.steps]
         current = next((s.id for s in self.steps if s.state == "running"), None)
         for step_id, _, pattern in STEPS:
-            if step_id in ids and pattern.search(text):
+            if pattern is not None and step_id in ids and pattern.search(text):
                 if current is None or ids.index(step_id) > ids.index(current):
                     self.start(step_id)
                 break
@@ -198,7 +201,7 @@ class JobBoard:
 
     async def stop(self) -> None:
         """Cancel whatever is running (when the app stops)."""
-        for task in list(self._tasks):
+        for task in self._tasks:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
 
@@ -226,11 +229,11 @@ class AcmePaths:
 
     @property
     def fullchain(self) -> Path:
-        return self.certs / "fullchain.pem"
+        return self.certs / FULLCHAIN
 
     @property
     def key(self) -> Path:
-        return self.certs / "privkey.pem"
+        return self.certs / PRIVATE_KEY
 
     @property
     def record(self) -> Path:
@@ -351,9 +354,9 @@ class Run:
             "--home",
             str(self.home),
             "--fullchain-file",
-            str(incoming / "fullchain.pem"),
+            str(incoming / FULLCHAIN),
             "--key-file",
-            str(incoming / "privkey.pem"),
+            str(incoming / PRIVATE_KEY),
         ]
 
     async def execute(self, argv: list[str]) -> int | None:
@@ -397,14 +400,14 @@ class Run:
             certificate = await asyncio.to_thread(
                 check_certificate,
                 self.job.host,
-                incoming / "fullchain.pem",
-                incoming / "privkey.pem",
+                incoming / FULLCHAIN,
+                incoming / PRIVATE_KEY,
             )
         except (ValueError, OSError, x509.ExtensionNotFound) as problem:
             return f"The certificate was not installed. {problem}"
         # The key goes first, so a watcher that sees the certificate always finds its key.
-        os.replace(incoming / "privkey.pem", self.paths.key)
-        os.replace(incoming / "fullchain.pem", self.paths.fullchain)
+        os.replace(incoming / PRIVATE_KEY, self.paths.key)
+        os.replace(incoming / FULLCHAIN, self.paths.fullchain)
         self.paths.record.write_text(
             json.dumps(
                 {
@@ -499,7 +502,7 @@ def installed(settings: Settings) -> Installed | None:
         return None
 
 
-async def renew_if_due(board: JobBoard, settings: Settings) -> Job | None:
+def renew_if_due(board: JobBoard, settings: Settings) -> Job | None:
     """Renew the installed certificate when it has 30 days or less left. Returns the job, or None
     when nothing was due (or it could not be started)."""
     current = installed(settings)
@@ -526,6 +529,6 @@ async def renewal_loop(
     while True:
         await asyncio.sleep(every_seconds)
         try:
-            await renew_if_due(board, settings)
+            renew_if_due(board, settings)
         except Exception:  # the loop must outlive one bad check
             log.exception("renewal_check_failed")

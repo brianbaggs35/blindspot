@@ -612,16 +612,16 @@ def test_what_is_installed_comes_from_the_record_and_a_bad_record_is_nothing(
 
 async def test_a_certificate_with_30_days_or_less_is_renewed(acme_env: Path) -> None:
     settings, board = get_settings(), JobBoard()
-    assert await renew_if_due(board, settings) is None  # nothing installed
+    assert renew_if_due(board, settings) is None  # nothing installed
     write_record(settings, days_left=45)
-    assert await renew_if_due(board, settings) is None  # not due
+    assert renew_if_due(board, settings) is None  # not due
     write_record(settings, days_left=29, provider="gone")
-    assert await renew_if_due(board, settings) is None  # a provider that is no longer offered
+    assert renew_if_due(board, settings) is None  # a provider that is no longer offered
     write_record(settings, days_left=29)
-    job = await renew_if_due(board, settings)
+    job = renew_if_due(board, settings)
     assert job is not None
     assert (job.kind, job.host, job.scope) == ("renew", HOST, "admin")
-    assert await renew_if_due(board, settings) is None  # one is running already
+    assert renew_if_due(board, settings) is None  # one is running already
     await board.stop()
 
 
@@ -630,7 +630,7 @@ async def test_the_renewal_loop_checks_again_and_survives_a_failure(
 ) -> None:
     calls: list[int] = []
 
-    async def check(_board: JobBoard, _settings: Settings) -> None:
+    def check(_board: JobBoard, _settings: Settings) -> None:
         calls.append(1)
         if len(calls) == 1:
             raise RuntimeError("one bad check")
