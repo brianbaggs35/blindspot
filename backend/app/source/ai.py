@@ -18,7 +18,7 @@ from app.tools.parsers.schema import ToolResult
 
 MAX_PLACES = 8
 CONTEXT_LINES = 1
-SECRET_TAG = "secret"  # noqa: S105  # the name of a tag, not a secret
+WITHHELD_TAG = "secret"  # the tag of a finding whose code is never shown to the AI
 _MAX_CODE_CHARS = 240
 
 
@@ -45,7 +45,7 @@ async def code_notes(session: AsyncSession, pentest_id: uuid.UUID, result: ToolR
     places = [
         (issue.title, issue.location)
         for issue in result.issues
-        if issue.location is not None and SECRET_TAG not in issue.tags
+        if issue.location is not None and WITHHELD_TAG not in issue.tags
     ][:MAX_PLACES]
     lines = await asyncio.gather(
         *(
