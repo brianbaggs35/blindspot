@@ -83,7 +83,7 @@ test.describe("the chat panel", () => {
     await page.getByLabel("Your question").fill("hello");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert").filter({ hasText: "did not answer" })).toBeVisible();
-    await page.getByRole("button", { name: "Start a new conversation" }).click();
+    await page.getByRole("button", { name: "New conversation" }).click();
     await expect(page.getByText("Ask which pentests exist")).toBeVisible();
   });
 

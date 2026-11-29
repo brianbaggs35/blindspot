@@ -44,7 +44,9 @@ watch(
   () => chat.messages.map((one) => one.text.length).join(","),
   async () => {
     await nextTick();
-    if (log.value !== null) log.value.scrollTop = log.value.scrollHeight;
+    // The log is always drawn (a closed drawer only hides it) and this watcher goes with the panel.
+    const element = log.value as HTMLElement;
+    element.scrollTop = element.scrollHeight;
   },
 );
 
@@ -84,7 +86,7 @@ function who(message: ChatMessage): string {
           :icon="mdiChatPlusOutline"
           size="small"
           variant="text"
-          aria-label="Start a new conversation"
+          aria-label="New conversation"
           :disabled="chat.messages.length === 0"
           @click="chat.clear()"
         />
@@ -158,7 +160,9 @@ function who(message: ChatMessage): string {
           >
             <p class="text-body-2 font-weight-medium">{{ message.action.label }}</p>
             <p class="text-body-2 text-medium-emphasis">{{ message.action.reason }}</p>
-            <p v-if="message.note" class="text-body-2 mt-1" role="status">{{ message.note }}</p>
+            <output v-if="message.note" aria-label="Result" class="text-body-2 mt-1 d-block">{{
+              message.note
+            }}</output>
             <div
               v-if="message.actionState === 'offered' || message.actionState === 'running'"
               class="mt-2 d-flex ga-2"

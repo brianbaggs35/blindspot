@@ -43,6 +43,24 @@ describe("the chat panel", () => {
     expect(panelText()).toContain("can be wrong");
   });
 
+  it("copes with a message arriving while it is closed", async () => {
+    await mountWithApp(Panel, "/");
+    const chat = useChatStore();
+    chat.messages.push({
+      id: 1,
+      role: "user",
+      text: "hi",
+      state: "done",
+      citations: [],
+      action: null,
+      actionState: "offered",
+      note: "",
+      truncated: false,
+    });
+    await flushPromises();
+    expect(chat.open).toBe(false);
+  });
+
   it("is about the open pentest, and starts over for another", async () => {
     const { router } = await mountWithApp(Panel, "/pentests/p1/findings");
     const chat = useChatStore();
@@ -179,7 +197,7 @@ describe("the chat panel", () => {
     await flushPromises();
     expect(panelText()).toContain("Stopped.");
     document.body
-      .querySelector<HTMLButtonElement>("button[aria-label='Start a new conversation']")
+      .querySelector<HTMLButtonElement>("button[aria-label='New conversation']")
       ?.click();
     await flushPromises();
     expect(chat.messages).toEqual([]);
