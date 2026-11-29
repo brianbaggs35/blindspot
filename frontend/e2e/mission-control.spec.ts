@@ -65,7 +65,9 @@ test.describe("mission control", () => {
   test("approves a step the agents are waiting on", async ({ page }) => {
     const seen = await fake(page);
     await page.goto(PAGE);
-    await page.getByRole("button", { name: "Approve step 2" }).click();
+    const approve = page.getByRole("button", { name: "Approve step 2" });
+    await expect(approve).toBeEnabled();
+    await approve.click();
     await expect
       .poll(() => seen.posts)
       .toEqual(["steps/00000000-0000-7000-8000-0000000000f2/approve"]);

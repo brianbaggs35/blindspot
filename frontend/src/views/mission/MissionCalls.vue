@@ -20,10 +20,10 @@ const hidden = computed(() => Math.max(0, props.steps.length - SHOWN));
     <p v-if="steps.length === 0" class="text-body-2" data-test="no-calls">
       No agent has asked for a tool yet.
     </p>
-    <div v-else class="bs-scroll" role="region" tabindex="0" aria-label="Tool calls, newest first">
+    <div v-else class="bs-scroll">
       <table class="bs-table">
         <caption class="sr-only">
-          Tool calls
+          Tool calls, newest first
         </caption>
         <thead>
           <tr>
@@ -36,20 +36,22 @@ const hidden = computed(() => Math.max(0, props.steps.length - SHOWN));
         </thead>
         <tbody>
           <tr v-for="step in latest" :key="step.id">
-            <td>{{ step.seq }}</td>
-            <td>{{ nameOf(step.task_id) }}</td>
-            <td>
+            <td data-label="Step">{{ step.seq }}</td>
+            <td data-label="Test">{{ nameOf(step.task_id) }}</td>
+            <td data-label="Tool and arguments">
               <strong>{{ step.tool }}</strong>
               <span class="d-block text-caption text-medium-emphasis">{{
                 words(step.request)
               }}</span>
             </td>
-            <td>
+            <td data-label="Status">
               <v-chip size="x-small" :color="STATUS_COLORS[step.status]" variant="tonal">
                 {{ statusWord(step.status) }}
               </v-chip>
             </td>
-            <td>{{ step.note || String(step.verdict?.["reason"] ?? "") || "—" }}</td>
+            <td data-label="Checks">
+              {{ step.note || String(step.verdict?.["reason"] ?? "") || "—" }}
+            </td>
           </tr>
         </tbody>
       </table>

@@ -413,9 +413,6 @@ pre,
 }
 
 .bs-scroll {
-  overflow-x: auto;
-  max-height: 24rem;
-  overflow-y: auto;
   border: 1px solid rgb(var(--v-theme-on-surface), 0.12);
   border-radius: 8px;
 }
@@ -433,6 +430,40 @@ pre,
   padding: 8px 12px;
   border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
   overflow-wrap: anywhere;
+}
+
+/* On a phone each row of a table is a block with its column names beside the values, so nothing
+   scrolls sideways. */
+@media (width <= 600px) {
+  .bs-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .bs-table,
+  .bs-table tbody,
+  .bs-table tr,
+  .bs-table td {
+    display: block;
+  }
+
+  .bs-table tr {
+    padding: 4px 0;
+    border-bottom: 1px solid rgb(var(--v-theme-on-surface), 0.12);
+  }
+
+  .bs-table td {
+    border-bottom: 0;
+    padding: 2px 12px;
+  }
+
+  .bs-table td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
 }
 
 @media (width <= 600px) {

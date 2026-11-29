@@ -144,7 +144,7 @@ class Sandbox:
         """How many runs are going now."""
         return len(self._groups)
 
-    async def kill_all(self) -> int:
+    def kill_all(self) -> int:
         """Kill every run that is going now, with everything each started. Each one ends as a run
         that was killed (its signal is 9), so whoever asked for it gets an answer. Returns how many
         were stopped."""
