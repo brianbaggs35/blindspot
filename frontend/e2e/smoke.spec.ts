@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { empty } from "./data/dashboard";
 import { THEME_KEY } from "./pages";
 
 test.describe("smoke", () => {
@@ -9,6 +10,9 @@ test.describe("smoke", () => {
     });
     page.on("pageerror", (error) => problems.push(error.message));
 
+    // The welcome is for an installation with no pentest; the other specs make pentests in the
+    // same database, so the overview is shown as it would be on a new one.
+    await page.route("**/api/dashboard", (route) => route.fulfill({ json: empty }));
     await page.goto("/");
     await expect(page).toHaveTitle("Blindspot");
     await expect(page.getByText("Find what you cannot see")).toBeVisible();

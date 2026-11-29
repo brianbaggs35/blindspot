@@ -50,6 +50,7 @@ MAX_COVERAGE_PENTESTS = 25
 MAX_LISTED = 8
 MAX_PROBLEMS = 12
 BUDGET_WARNING = Decimal("0.8")
+PROVIDERS_HREF = "/ai-providers"
 
 
 def _money(value: object) -> Decimal:
@@ -316,7 +317,7 @@ def _provider_problems(spent: Spend, providers: list[AiProvider]) -> list[Proble
                     kind="provider",
                     title=f"{provider.name} is over its monthly budget",
                     detail=f"${used:.2f} of ${provider.monthly_budget_usd:.2f} spent{stop}.",
-                    href="/ai-providers",
+                    href=PROVIDERS_HREF,
                 )
             )
         elif used >= provider.monthly_budget_usd * BUDGET_WARNING:
@@ -325,7 +326,7 @@ def _provider_problems(spent: Spend, providers: list[AiProvider]) -> list[Proble
                     kind="provider",
                     title=f"{provider.name} is close to its monthly budget",
                     detail=f"${used:.2f} of ${provider.monthly_budget_usd:.2f} spent.",
-                    href="/ai-providers",
+                    href=PROVIDERS_HREF,
                 )
             )
     return found
@@ -352,7 +353,7 @@ async def problems(
                 kind="provider",
                 title="No AI model is switched on",
                 detail="Agents need a provider with at least one enabled model.",
-                href="/ai-providers",
+                href=PROVIDERS_HREF,
             )
         )
     default = await run_mode(session)

@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REFRESH_MS, percent, ratio, useDashboard } from "../src/dashboard";
 import HomeView from "../src/views/HomeView.vue";
-import { busy, empty } from "./dashboard-fixtures";
+import { busy, empty } from "../e2e/data/dashboard";
 import { admin, mockApi, mountWithApp, viewer } from "./helpers";
 
 beforeEach(() => {

@@ -1,7 +1,7 @@
 import { violationsOf, useTheme } from "./axe";
 import { expect, test } from "./fixtures";
 import { themes } from "./pages";
-import { busy } from "../tests/dashboard-fixtures";
+import { busy } from "./data/dashboard";
 
 // The overview with the API faked to a busy day: every card has something in it, so the layout and
 // the colours are checked with real content, in both themes and from a phone to a desktop.

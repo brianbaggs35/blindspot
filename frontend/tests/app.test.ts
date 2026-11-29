@@ -6,7 +6,7 @@ import App from "../src/App.vue";
 import { useThemeStore } from "../src/stores/theme";
 import { useUiStore } from "../src/stores/ui";
 import HomeView from "../src/views/HomeView.vue";
-import { empty } from "./dashboard-fixtures";
+import { empty } from "../e2e/data/dashboard";
 import { mockApi, mountWithApp, setWidth } from "./helpers";
 
 const dashboard = { "GET /api/dashboard": { json: empty } };
