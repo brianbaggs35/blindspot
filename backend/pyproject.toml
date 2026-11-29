@@ -59,7 +59,8 @@ max-args = 7
 max-positional-args = 5
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG"]
+# Tests look at their own temporary files from async tests, where blocking for a moment is fine.
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "ARG", "ASYNC240"]
 # SQLAlchemy calls these with the dialect, which they do not need.
 "app/vault/types.py" = ["ARG002"]
 

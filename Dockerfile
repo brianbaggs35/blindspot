@@ -71,14 +71,17 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk add --no-cache acme.sh bind-tools ca-certificates-bundle curl nginx-mainline-mime-types nmap \
         openssl postgresql-18-client s6 setpriv sqlmap tini whois \
     # One user per service. nginx reaches the API's socket through the blindspot group; the
-    # API and the database share the pgsock group, which owns the database socket.
+    # API and the database share the pgsock group, which owns the database socket. The tools run
+    # as blindspot-tools, which owns nothing and belongs to no other group.
     && addgroup -S -g 10001 blindspot \
     && addgroup -S -g 10002 postgres \
     && addgroup -S -g 10003 nginx \
     && addgroup -S -g 10010 pgsock \
+    && addgroup -S -g 10020 blindspot-tools \
     && adduser -S -D -H -u 10001 -G blindspot -h /nonexistent -s /sbin/nologin blindspot \
     && adduser -S -D -H -u 10002 -G postgres -h /data/postgres -s /sbin/nologin postgres \
     && adduser -S -D -H -u 10003 -G nginx -h /nonexistent -s /sbin/nologin nginx \
+    && adduser -S -D -H -u 10020 -G blindspot-tools -h /nonexistent -s /sbin/nologin blindspot-tools \
     && adduser blindspot pgsock \
     && adduser postgres pgsock \
     && adduser nginx blindspot
@@ -101,6 +104,7 @@ ENV BLINDSPOT_RELEASE=${RELEASE} \
     BLINDSPOT_ENVIRONMENT=production \
     PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin \
     PYTHONPATH=/opt/blindspot \
+    BLINDSPOT_TOOLS_SOCKET=/run/blindspot-tools/launcher.sock \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stands in for setpriv in tests: reports the options it was given on stderr, then runs what
+# follows "--" as the current user.
+for argument in "$@"; do
+  if [ "$argument" = "--" ]; then
+    shift
+    break
+  fi
+  printf 'setpriv %s\n' "$argument" >&2
+  shift
+done
+exec "$@"
