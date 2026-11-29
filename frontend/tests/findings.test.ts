@@ -115,6 +115,13 @@ describe("describeEvent", () => {
     expect(say("evidence_removed", { title: "Shot" })).toBe("Removed evidence: Shot.");
     expect(say("merged_into", { number: 4 })).toBe("Merged into F-4.");
     expect(say("merged_from", { number: 5 })).toBe("F-5 was merged into this one.");
+    expect(say("cves", { added: ["CVE-2021-44228"], removed: [] })).toBe(
+      "Changed the CVEs, added CVE-2021-44228.",
+    );
+    expect(say("cves", { added: ["CVE-1-2", "CVE-3-4"], removed: ["CVE-5-6"] })).toBe(
+      "Changed the CVEs, added CVE-1-2 CVE-3-4, removed CVE-5-6.",
+    );
+    expect(say("cves")).toBe("Changed the CVEs.");
     expect(say("seen_again")).toBe("An agent found it again.");
     expect(say("deleted")).toBe("Moved to the trash.");
     expect(say("restored")).toBe("Restored from the trash.");

@@ -158,6 +158,11 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 const STATUS_NAMES = new Map<string, string>(STATUS_CHOICES.map((one) => [one.value, one.title]));
 export const statusName = (value: unknown): string => STATUS_NAMES.get(text(value)) ?? text(value);
 
+/** ", added CVE-…" for a list of ids in an event; nothing when it is empty. */
+function listed(word: string, ids: unknown): string {
+  return Array.isArray(ids) && ids.length > 0 ? `, ${word} ${ids.map(String).join(" ")}` : "";
+}
+
 /** One line of the timeline, in words. */
 export function describeEvent(event: FindingEvent): string {
   const data = event.data;
@@ -186,6 +191,8 @@ export function describeEvent(event: FindingEvent): string {
       return `F-${String(data["number"])} was merged into this one.`;
     case "seen_again":
       return "An agent found it again.";
+    case "cves":
+      return `Changed the CVEs${listed("added", data["added"])}${listed("removed", data["removed"])}.`;
     case "deleted":
       return "Moved to the trash.";
     case "restored":

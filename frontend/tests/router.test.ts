@@ -45,6 +45,7 @@ describe("router", () => {
       "/methodologies",
       "/ai-providers",
       "/usage",
+      "/cve",
       "/tools",
       "/users",
       "/audit",

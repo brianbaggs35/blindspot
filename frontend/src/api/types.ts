@@ -813,3 +813,74 @@ export interface ToolTestResult {
   version: string | null;
   timed_out: boolean;
 }
+
+// ---- CVEs --------------------------------------------------------------------------------
+
+export interface CveCvss {
+  score: number;
+  vector: string;
+  version: string;
+  severity: string | null;
+}
+
+export interface CveKev {
+  vendor: string;
+  product: string;
+  name: string;
+  added: string | null;
+  due: string | null;
+  ransomware: boolean;
+  action: string;
+}
+
+export interface CveEpss {
+  score: number;
+  percentile: number;
+  date: string | null;
+}
+
+/** One CVE and what is known about it. `known` is false when no service has described it yet. */
+export interface Cve {
+  id: string;
+  known: boolean;
+  stale: boolean;
+  notes: string[];
+  source: string | null;
+  description: string;
+  cvss: CveCvss | null;
+  published: string | null;
+  modified: string | null;
+  cpes: string[];
+  fetched_at: string | null;
+  kev: CveKev | null;
+  epss: CveEpss | null;
+}
+
+export interface CveFeed {
+  name: string;
+  label: string;
+  refreshed_at: string | null;
+  checked_at: string | null;
+  rows: number;
+  error: string;
+  stale: boolean;
+}
+
+export interface CveSource {
+  name: string;
+  paused: boolean;
+}
+
+export interface CveStatus {
+  feeds: CveFeed[];
+  sources: CveSource[];
+  nvd_key: boolean;
+  nvd_key_last4: string | null;
+}
+
+export interface CveMatch {
+  product: string;
+  version: string;
+  vendor?: string;
+  ecosystem?: string;
+}
