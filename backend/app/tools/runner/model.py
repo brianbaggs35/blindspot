@@ -22,7 +22,7 @@ MAX_OUTPUT_BYTES = 64 * 1024 * 1024
 MAX_MEMORY_BYTES = 8 * 1024**3
 MAX_FILE_BYTES = 4 * 1024**3
 
-_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_ENV_NAME = re.compile(r"[A-Za-z_]\w{0,63}", re.ASCII)
 # What a request may not set: where programs are looked up, what code they load first, and the
 # application's own settings. Everything else starts empty.
 _REFUSED_ENV = frozenset(

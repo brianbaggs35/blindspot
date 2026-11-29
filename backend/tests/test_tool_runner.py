@@ -177,32 +177,42 @@ async def test_the_runner_starts_the_program_without_a_shell(
 
 @pytest.mark.parametrize("program", ["sh", "bash", "/bin/sh", "zsh", "dash"])
 async def test_a_shell_cannot_be_run(program: str) -> None:
+    job = request(program, "-c", "id")
+    target = Sandbox()
     with pytest.raises(BadRequestError, match="shell"):
-        await Sandbox().run(request(program, "-c", "id"))
+        await target.run(job)
 
 
 async def test_a_shell_under_another_name_cannot_be_run(tmp_path: Path) -> None:
     disguised = tmp_path / "harmless"
     disguised.symlink_to(shutil.which("sh") or "/bin/sh")
+    job = request(str(disguised), "-c", "id")
+    target = Sandbox()
     with pytest.raises(BadRequestError, match="shell"):
-        await Sandbox().run(request(str(disguised), "-c", "id"))
+        await target.run(job)
 
 
 async def test_a_program_that_is_not_there_is_an_error(tmp_path: Path) -> None:
+    job = request("no-such-program-here")
+    target = Sandbox()
     with pytest.raises(RunnerError, match="not installed"):
-        await Sandbox().run(request("no-such-program-here"))
+        await target.run(job)
     plain = tmp_path / "plain"
     plain.write_text("not executable")
+    job = request(str(plain))
+    target = Sandbox()
     with pytest.raises(RunnerError, match="not installed"):
-        await Sandbox().run(request(str(plain)))
+        await target.run(job)
 
 
 async def test_a_program_that_cannot_start_is_an_error(tmp_path: Path) -> None:
     broken = tmp_path / "broken"
     broken.write_bytes(b"\x00\x01 not a program")
     broken.chmod(0o755)
+    job = request(str(broken))
+    target = Sandbox()
     with pytest.raises(RunnerError, match="could not be started"):
-        await Sandbox().run(request(str(broken)))
+        await target.run(job)
 
 
 async def test_output_stderr_and_the_exit_code_are_kept_apart() -> None:
@@ -568,7 +578,8 @@ async def test_the_api_runs_a_tool_through_the_launcher(socket_path: str) -> Non
     assert runner.name == "local"
     stat = Path(socket_path).stat()
     assert stat.st_mode & 0o777 == 0o660
-    assert Path(socket_path).parent.stat().st_mode & 0o7777 == 0o2750
+    assert Path(socket_path).parent.stat().st_mode & 0o7777 == 0o750
+    assert stat.st_gid == os.getgid()
 
 
 async def test_a_stale_socket_is_replaced(tmp_path: Path) -> None:
@@ -589,10 +600,12 @@ async def test_a_stale_socket_is_replaced(tmp_path: Path) -> None:
 
 async def test_the_launcher_refuses_what_a_request_may_not_ask(socket_path: str) -> None:
     runner = LocalRunner.at(socket_path)
+    job = request("bash", "-c", "id")
     with pytest.raises(RunnerError, match="shell"):
-        await runner.run(request("bash", "-c", "id"))
+        await runner.run(job)
+    job = request("no-such-program-here")
     with pytest.raises(RunnerError, match="not installed"):
-        await runner.run(request("no-such-program-here"))
+        await runner.run(job)
 
 
 async def test_the_launcher_checks_what_arrives_on_its_socket(socket_path: str) -> None:
@@ -651,15 +664,19 @@ async def test_only_the_allowed_account_is_answered(tmp_path: Path) -> None:
         if Path(path).exists():
             break
         await asyncio.sleep(0.02)
+    job = request("true")
+    target = LocalRunner.at(path)
     with pytest.raises(RunnerError, match="did not answer"):
-        await LocalRunner.at(path).run(request("true"))
+        await target.run(job)
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
 
 
 async def test_a_missing_launcher_is_an_error_not_a_crash(tmp_path: Path) -> None:
+    job = request("true")
+    target = LocalRunner.at(str(tmp_path / "nothing.sock"))
     with pytest.raises(RunnerError, match="did not answer"):
-        await LocalRunner.at(str(tmp_path / "nothing.sock")).run(request("true"))
+        await target.run(job)
 
 
 async def test_a_launcher_that_answers_nonsense_is_an_error(tmp_path: Path) -> None:
@@ -670,8 +687,10 @@ async def test_a_launcher_that_answers_nonsense_is_an_error(tmp_path: Path) -> N
 
     path = str(tmp_path / "nonsense.sock")
     server = await asyncio.start_unix_server(nonsense, path=path)
+    job = request("true")
+    target = LocalRunner.at(path)
     with pytest.raises(RunnerError, match="refused the run"):
-        await LocalRunner.at(path).run(request("true"))
+        await target.run(job)
     server.close()
     await server.wait_closed()
 
@@ -682,8 +701,10 @@ async def test_a_launcher_that_answers_nonsense_is_an_error(tmp_path: Path) -> N
 
     path = str(tmp_path / "huge.sock")
     server = await asyncio.start_unix_server(huge, path=path)
+    job = request("true")
+    target = LocalRunner.at(path)
     with pytest.raises(RunnerError, match="too large"):
-        await LocalRunner.at(path).run(request("true"))
+        await target.run(job)
     server.close()
     await server.wait_closed()
 

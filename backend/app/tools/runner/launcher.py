@@ -87,20 +87,24 @@ def _prepare(path: str, group: int | None) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     if group is not None:
         os.chown(directory, -1, group)
-    directory.chmod(0o2750)
+    directory.chmod(0o750)
     with contextlib.suppress(FileNotFoundError):
         Path(path).unlink()
 
 
 async def serve(path: str, launcher: Launcher, *, group: int | None = None) -> None:
     """Listen on `path` until cancelled. The directory is private to the launcher and `group`; the
-    socket is made inside it, so no one else can swap it for something else."""
+    socket is made inside it, so no one else can swap it for something else, and is given to
+    `group` too (a directory's setgid bit cannot be relied on: without CAP_FSETID the kernel drops
+    it)."""
     await asyncio.to_thread(_prepare, path, group)
     previous = os.umask(0o117)
     try:
         server = await asyncio.start_unix_server(launcher.handle, path=path)
     finally:
         os.umask(previous)
+    if group is not None:
+        await asyncio.to_thread(os.chown, path, -1, group)
     async with server:
         await server.serve_forever()
 
