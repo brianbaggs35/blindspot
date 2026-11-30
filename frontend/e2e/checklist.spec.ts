@@ -1,33 +1,13 @@
 import { type Page } from "@playwright/test";
 import { themes } from "./pages";
 import { useTheme, violationsOf } from "./axe";
-import { ADMIN_STATE, SIGNED_OUT } from "./accounts";
+import { SIGNED_OUT } from "./accounts";
 import { expect, test } from "./fixtures";
+import { makeThroughApi } from "./make-pentest";
 import { pickOption } from "./vuetify";
 import { alertOn, newPerson, signInThroughThePage, uniqueName } from "./people";
 
-const SCOPE = "https://shop.example.com";
 const FIRST_TEST = /WSTG-INFO-01/;
-
-type Playwright = Parameters<Parameters<typeof test>[2]>[0]["playwright"];
-
-/** Makes a pentest straight through the API and returns its id. */
-async function makeThroughApi(playwright: Playwright, baseURL: string | undefined, name: string) {
-  const origin = new URL(baseURL ?? "").origin;
-  const admin = await playwright.request.newContext({
-    baseURL: origin,
-    storageState: ADMIN_STATE,
-    ignoreHTTPSErrors: true,
-  });
-  const made = await admin.post("/api/pentests", {
-    headers: { Origin: origin },
-    data: { name, methodology_id: "wstg", scope: { in_scope: [SCOPE] } },
-  });
-  expect(made.status()).toBe(201);
-  const { id } = (await made.json()) as { id: string };
-  await admin.dispose();
-  return id;
-}
 
 /** How many tests the page says are finished (tests that do not apply count as finished). */
 async function finishedCount(page: Page): Promise<number> {

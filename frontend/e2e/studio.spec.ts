@@ -1,33 +1,12 @@
 import { type Page } from "@playwright/test";
-import { ADMIN_STATE } from "./accounts";
 import { useTheme } from "./axe";
 import { expect, test } from "./fixtures";
+import { makeThroughApi as pentest } from "./make-pentest";
 import { uniqueName } from "./people";
 import { themes } from "./pages";
 import { pickOption } from "./vuetify";
 
-const SCOPE = "https://shop.example.com";
 const HEADERS_TEST = "WSTG-CONF-07";
-
-type Playwright = Parameters<Parameters<typeof test>[2]>[0]["playwright"];
-
-/** A pentest made straight through the API, so a setting for it touches nothing else. */
-async function pentest(playwright: Playwright, baseURL: string | undefined, name: string) {
-  const origin = new URL(baseURL ?? "").origin;
-  const admin = await playwright.request.newContext({
-    baseURL: origin,
-    storageState: ADMIN_STATE,
-    ignoreHTTPSErrors: true,
-  });
-  const made = await admin.post("/api/pentests", {
-    headers: { Origin: origin },
-    data: { name, methodology_id: "wstg", scope: { in_scope: [SCOPE] } },
-  });
-  expect(made.status()).toBe(201);
-  const { id } = (await made.json()) as { id: string };
-  await admin.dispose();
-  return id;
-}
 
 async function openStudio(page: Page, id: string) {
   await page.goto(`/agents/studio?kind=test&ref=${HEADERS_TEST}&methodology=wstg&pentest=${id}`);
