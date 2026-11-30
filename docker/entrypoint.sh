@@ -19,10 +19,10 @@ esac
 
 # --- Directories --------------------------------------------------------------------------
 umask 077
-mkdir -p "$PGDATA" "$CERTS" "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters"
+mkdir -p "$PGDATA" "$CERTS" "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters" "$DATA/source"
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
-chown blindspot:blindspot "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters"
+chown blindspot:blindspot "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters" "$DATA/source"
 # The API writes the certificate it gets from Let's Encrypt here; certsync (root) reads it.
 mkdir -p "$CERTS/acme"
 chown blindspot:blindspot "$CERTS/acme"
