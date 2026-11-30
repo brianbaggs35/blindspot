@@ -20,6 +20,9 @@ FRAME = 8  # the header of one chunk of a container's output
 DEFAULT_TIMEOUT = httpx2.Timeout(30.0, connect=5.0)
 QUICK = httpx2.Timeout(5.0)
 
+JsonObject = dict[str, Any]
+UNREACHABLE = "Docker could not be reached."
+
 
 class DockerError(Exception):
     """Docker refused, failed, or could not be reached. `status` is the HTTP status (0 when there
@@ -36,7 +39,7 @@ def message_of(body: bytes) -> str:
         document = json.loads(body)
     except ValueError:
         return body[:200].decode("utf-8", "replace")
-    found = cast("dict[str, Any]", document).get("message") if isinstance(document, dict) else None
+    found = cast("JsonObject", document).get("message") if isinstance(document, dict) else None
     return found if isinstance(found, str) else "Docker gave no reason."
 
 
@@ -74,7 +77,7 @@ class DockerEngine:
             method,
             f"/{API_VERSION}{path}",
             params=dict(query),
-            json=cast("dict[str, Any]", body) if isinstance(body, dict) else None,
+            json=cast("JsonObject", body) if isinstance(body, dict) else None,
             content=body if isinstance(body, bytes) else None,
             timeout=timeout,
         )
@@ -92,7 +95,7 @@ class DockerEngine:
         try:
             answer = await self._client.send(request)
         except httpx2.HTTPError:
-            raise DockerError(0, "Docker could not be reached.") from None
+            raise DockerError(0, UNREACHABLE) from None
         if answer.status_code >= 400:
             raise DockerError(answer.status_code, message_of(answer.content))
         return answer
@@ -106,7 +109,7 @@ class DockerEngine:
 
     async def version(self) -> dict[str, Any]:
         """The engine's version document."""
-        return cast("dict[str, Any]", (await self.send("GET", "/version", limit=QUICK)).json())
+        return cast("JsonObject", (await self.send("GET", "/version", limit=QUICK)).json())
 
     async def _inspect(self, reference: str) -> dict[str, Any] | None:
         try:
@@ -115,7 +118,7 @@ class DockerEngine:
             if error.status == 404:
                 return None
             raise
-        return cast("dict[str, Any]", answer.json())
+        return cast("JsonObject", answer.json())
 
     async def has_image(self, reference: str) -> bool:
         """Whether Docker already has the image."""
@@ -134,7 +137,7 @@ class DockerEngine:
         try:
             answer = await self._client.send(request, stream=True)
         except httpx2.HTTPError:
-            raise DockerError(0, "Docker could not be reached.") from None
+            raise DockerError(0, UNREACHABLE) from None
         try:
             if answer.status_code >= 400:
                 raise DockerError(answer.status_code, message_of(await answer.aread()))
@@ -149,7 +152,7 @@ class DockerEngine:
                     ) from None
                 if not isinstance(event, dict):
                     continue
-                found = cast("dict[str, Any]", event)
+                found = cast("JsonObject", event)
                 if isinstance(found.get("error"), str):
                     raise DockerError(answer.status_code, cast("str", found["error"]))
                 yield found
@@ -165,7 +168,7 @@ class DockerEngine:
     async def create(self, spec: Mapping[str, Any], name: str) -> str:
         """Create a container from a checked spec; its id."""
         answer = await self.send("POST", "/containers/create", query={"name": name}, body=spec)
-        container = cast("dict[str, Any]", answer.json()).get("Id")
+        container = cast("JsonObject", answer.json()).get("Id")
         if not isinstance(container, str):
             raise DockerError(answer.status_code, "Docker did not say which container it made.")
         return container
@@ -181,7 +184,7 @@ class DockerEngine:
             query={"condition": "not-running"},
             limit=None,
         )
-        code = cast("dict[str, Any]", answer.json()).get("StatusCode")
+        code = cast("JsonObject", answer.json()).get("StatusCode")
         if isinstance(code, bool) or not isinstance(code, int):
             raise DockerError(answer.status_code, "Docker did not say how the container ended.")
         return code
@@ -217,7 +220,7 @@ class DockerEngine:
         try:
             answer = await self._client.send(request, stream=True)
         except httpx2.HTTPError:
-            raise DockerError(0, "Docker could not be reached.") from None
+            raise DockerError(0, UNREACHABLE) from None
         try:
             if answer.status_code >= 400:
                 raise DockerError(answer.status_code, message_of(await answer.aread()))

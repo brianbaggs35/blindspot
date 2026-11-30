@@ -13,11 +13,11 @@ from typing import Any, Final, cast
 
 from app.tools.docker.lock import ImagesLock
 
-PLATFORM = re.compile(r"(?:linux/[a-z0-9]+(?:/v[0-9]+)?)?", re.ASCII)
+PLATFORM = re.compile(r"(?:linux/[a-z0-9]+(?:/v\d+)?)?", re.ASCII)
 NAME = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}"
 CONTAINER_ID = rf"(?P<id>{NAME})"
 # `/v1.54/containers/x/start` and `/containers/x/start` are the same call.
-_VERSION = re.compile(r"/v[0-9]+\.[0-9]+(?=/)", re.ASCII)
+_VERSION = re.compile(r"/v\d+\.\d+(?=/)", re.ASCII)
 
 # (method, path pattern, query names that may be present)
 _ALLOWED: Final[tuple[tuple[str, re.Pattern[str], frozenset[str]], ...]] = tuple(
@@ -81,7 +81,7 @@ def check_call(method: str, path: str, query: Mapping[str, str] | None = None) -
         if method == allowed_method and pattern.fullmatch(route):
             extra = set(query or {}) - names
             if extra:
-                raise Refused(f"the Docker call {route} may not carry {sorted(extra)[0]}")
+                raise Refused(f"the Docker call {route} may not carry {min(extra)}")
             return
     raise Refused(f"the Docker call {method} {route} is not allowed")
 

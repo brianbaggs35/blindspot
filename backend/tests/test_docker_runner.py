@@ -118,29 +118,34 @@ async def test_a_missing_image_is_pulled_first_with_progress() -> None:
 
 async def test_a_missing_image_is_not_pulled_when_pulling_is_off() -> None:
     docker = FakeDocker()
+    runner = DockerRunner(docker.engine(), pull_missing=False)
     with pytest.raises(RunnerError, match="pulling is off"):
-        await DockerRunner(docker.engine(), pull_missing=False).run(request())
+        await runner.run(request())
     assert docker.created == []
 
 
 async def test_a_failed_pull_says_what_to_do() -> None:
     docker = FakeDocker()
     docker.pull_script = [ndjson({"error": "unauthorized: denied"})]
+    runner = DockerRunner(docker.engine())
     with pytest.raises(RunnerError, match="credentials"):
-        await DockerRunner(docker.engine()).run(request())
+        await runner.run(request())
 
 
 async def test_a_call_that_cannot_run_in_docker_is_refused_before_anything_starts() -> None:
     docker = FakeDocker()
     runner = await ready(docker)
+    without_image = request(image=None)
+    with_input = request(stdin=b"x")
     with pytest.raises(RunnerError, match="no image"):
-        await runner.run(request(image=None))
+        await runner.run(without_image)
     with pytest.raises(RunnerError, match="not given input"):
-        await runner.run(request(stdin=b"x"))
+        await runner.run(with_input)
     other = "ghcr.io/blindspot/else@sha256:" + "d" * 64
     docker.images[other] = [other]
+    unlisted = request(image=other)
     with pytest.raises(RunnerError, match="lock file"):
-        await runner.run(request(image=other))
+        await runner.run(unlisted)
     assert docker.created == []
 
 
@@ -148,8 +153,9 @@ async def test_a_docker_failure_is_a_runner_error_and_the_container_is_still_rem
     docker = FakeDocker()
     runner = await ready(docker)
     docker.fail["/start"] = (500, "cannot start")
+    ordinary = request()
     with pytest.raises(RunnerError, match="cannot start"):
-        await runner.run(request())
+        await runner.run(ordinary)
     assert docker.removed == ["c0ffee"]
 
 

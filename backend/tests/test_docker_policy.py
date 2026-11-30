@@ -151,8 +151,9 @@ DELETE = object()
     ],
 )
 def test_a_container_that_breaks_a_rule_is_refused(path: str, value: object, why: str) -> None:
+    spec = change(good_spec(), path, value)
     with pytest.raises(Refused, match=why):
-        check_container(change(good_spec(), path, value), LOCK)
+        check_container(spec, LOCK)
 
 
 def test_a_spec_without_a_host_config_is_refused() -> None:

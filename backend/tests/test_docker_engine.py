@@ -57,8 +57,9 @@ async def test_images_are_looked_up_by_reference() -> None:
 async def test_another_error_while_looking_up_an_image_is_raised() -> None:
     docker = FakeDocker()
     docker.fail["/json"] = (500, "boom")
+    engine = docker.engine()
     with pytest.raises(DockerError, match="boom"):
-        await docker.engine().has_image(REF)
+        await engine.has_image(REF)
 
 
 def privileged() -> dict[str, Any]:
@@ -71,8 +72,9 @@ async def test_a_call_that_is_not_allowed_is_never_sent() -> None:
     engine = docker.engine()
     with pytest.raises(Refused):
         await engine.send("POST", "/containers/abc/exec")
+    spec = privileged()
     with pytest.raises(Refused):
-        await engine.create(privileged(), "n")
+        await engine.create(spec, "n")
     with pytest.raises(Refused):
         async for _ in engine.pull_events("ghcr.io/blindspot/else:latest"):
             pass
@@ -196,8 +198,9 @@ async def test_the_output_is_split_into_standard_output_and_error() -> None:
     await docker.engine().follow_logs("c1", take)
     assert seen == [(b"one", b""), (b"", b"two"), (b"other", b"")]
     docker.fail["/logs"] = (404, "no such container")
+    engine = docker.engine()
     with pytest.raises(DockerError, match="no such container"):
-        await docker.engine().follow_logs("c1", take)
+        await engine.follow_logs("c1", take)
 
 
 def test_a_frame_that_arrives_in_pieces_is_put_together() -> None:
