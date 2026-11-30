@@ -43,7 +43,7 @@ COLLECT_SCRIPT: Final = (SCRIPTS / "collect.js").read_text(encoding="utf-8")
 
 @dataclass(frozen=True)
 class Sink:
-    sink: str
+    kind: str
     value: str
 
 
@@ -177,7 +177,8 @@ def fill(seen: Observation, collected: Mapping[str, Any]) -> None:
 # ---- judging
 
 
-def _issue(  # noqa: PLR0917 - one call per finding, in the order a sentence reads
+# One call per finding, with its fields in the order a sentence reads.
+def _issue(  # noqa: PLR0917
     title: str, severity: Severity, detail: str, target: str, rule: str, evidence: str | None = None
 ) -> Issue:
     return Issue(
@@ -203,17 +204,17 @@ def sink_issues(seen: Observation) -> list[Issue]:
     found: list[Issue] = []
     kinds: dict[str, int] = {}
     for hit in seen.sinks:
-        kinds[hit.sink] = kinds.get(hit.sink, 0) + 1
+        kinds[hit.kind] = kinds.get(hit.kind, 0) + 1
         if _from_location(seen, hit.value):
             found.append(
                 _issue(
-                    f"Text from the address reaches {hit.sink}",
+                    f"Text from the address reaches {hit.kind}",
                     Severity.MEDIUM,
                     "A value the address carries ends up where script turns text into code or "
                     "markup. This is a likely DOM-based XSS: try a payload in the address.",
                     seen.url,
                     "dom-sink-from-url",
-                    f"{hit.sink} <- {hit.value}",
+                    f"{hit.kind} <- {hit.value}",
                 )
             )
     if kinds:
