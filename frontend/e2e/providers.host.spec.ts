@@ -27,7 +27,7 @@ test.beforeAll(async () => {
     request.on("end", () => {
       response.setHeader("Content-Type", "application/json");
       if (request.url === "/api/tags") {
-        response.end(JSON.stringify({ models: MODELS.map((name) => ({ name })) }));
+        response.end(JSON.stringify({ models: MODELS.map((name) => ({ name, model: name })) }));
         return;
       }
       const asked = JSON.parse(Buffer.concat(chunks).toString() || "{}") as { model?: string };
