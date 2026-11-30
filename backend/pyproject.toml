@@ -25,6 +25,7 @@ dependencies = [
   "sslyze==7.0.0",
   "dnspython==2.9.2",
   "playwright==1.65.2",
+  "fpdf2==2.9.0",
 ]
 
 [dependency-groups]
