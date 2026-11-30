@@ -106,4 +106,4 @@ def test_the_request_names_the_pentest_and_its_scope(admin: TestClient) -> None:
         f"{ROOT}/dry-run", json={"pentest_id": pentest["id"], "test_id": "WSTG-CONF-06"}
     ).json()["first_request"]
     assert "Shop, autumn (grey-box)" in request
-    assert "shop.example.com" in request.lower()
+    assert re.search(r"shop\.example\.com", request, re.IGNORECASE) is not None
