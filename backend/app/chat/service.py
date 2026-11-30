@@ -22,7 +22,7 @@ from pydantic_ai.models import Model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.llm import Chosen, chosen_for
-from app.ai.engine import build_model, cache_settings, usage_of
+from app.ai.engine import build_model, cache_settings, close_model, usage_of
 from app.ai.kinds import ProviderKind
 from app.ai.ledger import check_budget, record_usage
 from app.ai.netguard import Resolver
@@ -212,9 +212,11 @@ async def stream(  # the collaborators the tests swap
     started = perf_counter()
     sent = 0
     truncated = False
+    model: Model | None = None
     try:
+        model = models(chosen.provider, chosen.model.model_id, client)
         agent = Agent(
-            models(chosen.provider, chosen.model.model_id, client),
+            model,
             output_type=[str, ProposedAction] if prepared.may_act else str,
             instructions=INSTRUCTIONS,
             model_settings=cache_settings(ProviderKind(chosen.provider.kind), str(prepared.run_id))
@@ -238,6 +240,8 @@ async def stream(  # the collaborators the tests swap
         )
         return
     finally:
+        if model is not None:
+            await close_model(model)
         await client.aclose()
     action: ActionOut | None = None
     text = ""

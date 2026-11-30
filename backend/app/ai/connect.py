@@ -5,10 +5,16 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from time import perf_counter
 
+import httpx
 from fastapi import APIRouter, Request
 from sqlalchemy import select
 
-from app.ai.adapters.factory import HttpClientFactory, HttpClientFactoryDep, adapter_for
+from app.ai.adapters.factory import (
+    HttpClientFactory,
+    HttpClientFactoryDep,
+    OllamaTransportDep,
+    adapter_for,
+)
 from app.ai.adapters.types import Adapter, DiscoveredModel, UpstreamError
 from app.ai.kinds import ProviderKind
 from app.ai.netguard import Resolver
@@ -26,15 +32,20 @@ router = APIRouter(prefix="/api", tags=["ai"])
 
 @asynccontextmanager
 async def connected(
-    provider: AiProvider, resolver: Resolver, factory: HttpClientFactory
+    provider: AiProvider,
+    resolver: Resolver,
+    factory: HttpClientFactory,
+    ollama_transport: httpx.AsyncBaseTransport | None = None,
 ) -> AsyncGenerator[Adapter]:
     """An adapter for the provider. The address is checked again first, because a host name can
     start resolving somewhere else after it was saved."""
     await checked_url(provider.base_url, ProviderKind(provider.kind), resolver)
     client = factory()
+    adapter = adapter_for(provider, client, ollama_transport)
     try:
-        yield adapter_for(provider, client)
+        yield adapter
     finally:
+        await adapter.aclose()
         await client.aclose()
 
 
@@ -52,12 +63,13 @@ async def test_provider(
     session: SessionDep,
     resolver: ResolverDep,
     factory: HttpClientFactoryDep,
+    ollama_transport: OllamaTransportDep,
 ) -> ConnectionOut:
     """Check the address, the key and the network by asking the provider for its models."""
     provider = await provider_by_id(session, provider_id)
     started = perf_counter()
     try:
-        async with connected(provider, resolver, factory) as adapter:
+        async with connected(provider, resolver, factory, ollama_transport) as adapter:
             count = len(await adapter.list_models())
         report = ConnectionOut(
             ok=True,
@@ -116,13 +128,14 @@ async def fetch_models(
     session: SessionDep,
     resolver: ResolverDep,
     factory: HttpClientFactoryDep,
+    ollama_transport: OllamaTransportDep,
 ) -> list[DiscoveredOut]:
     """Ask the provider which models the account can use. Nothing is added: the page offers the
     list and adds the ones that are picked."""
     provider = await provider_by_id(session, provider_id)
     kind = ProviderKind(provider.kind)
     try:
-        async with connected(provider, resolver, factory) as adapter:
+        async with connected(provider, resolver, factory, ollama_transport) as adapter:
             found = await adapter.list_models()
     except UpstreamError as error:
         raise AppError(502, f"provider_{error.failure.value}", error.detail) from None
