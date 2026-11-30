@@ -88,6 +88,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Finding" },
   },
   {
+    path: "/pentests/:id/reports",
+    name: "pentest-reports",
+    component: () => import("../views/PentestReportsView.vue"),
+    meta: { title: "Reports" },
+  },
+  {
+    path: "/pentests/:id/reports/:rid",
+    name: "pentest-report",
+    component: () => import("../views/PentestReportView.vue"),
+    meta: { title: "Report" },
+  },
+  {
     path: "/pentests/:id/agents",
     name: "pentest-agents",
     component: () => import("../views/PentestAgentsView.vue"),

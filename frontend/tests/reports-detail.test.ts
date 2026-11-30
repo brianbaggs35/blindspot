@@ -1,0 +1,211 @@
+import { flushPromises, type VueWrapper } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import PentestReportView from "../src/views/PentestReportView.vue";
+import ReportFormDialog from "../src/views/reports/ReportFormDialog.vue";
+import { dialogButton, fillDialog, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
+import { pentest } from "./pentest-fixtures";
+import { contentOf, reportOf } from "./reports-fixtures";
+
+type Handlers = Parameters<typeof mockApi>[0];
+
+const BASE = "/api/reports/r-1";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function press(root: Pick<VueWrapper, "findAll">, label: string) {
+  const found = root.findAll("button").find((one) => one.text() === label);
+  if (found === undefined) throw new Error(`no ${label} button`);
+  return found.trigger("click");
+}
+
+const read = (root: { text: () => string }) => root.text().replace(/\s+/g, " ");
+
+async function detail(handlers: Handlers = {}, user = undefined as typeof viewer | undefined) {
+  const api = mockApi({
+    [`GET ${BASE}`]: { json: reportOf() },
+    "GET /api/pentests/p-1": { json: pentest() },
+    [`GET ${BASE}/versions/1`]: { json: contentOf() },
+    ...handlers,
+  });
+  const mounted = await mountWithApp(
+    PentestReportView,
+    "/pentests/p-1/reports/r-1",
+    {},
+    user ? { user } : {},
+  );
+  await flushPromises();
+  return { ...api, ...mounted };
+}
+
+describe("PentestReportView", () => {
+  it("shows the report, its latest version and its export links", async () => {
+    const { wrapper } = await detail();
+    const text = read(wrapper);
+    expect(wrapper.get("h1").text()).toContain("Autumn pentest report");
+    expect(text).toContain("Standard");
+    expect(text).toContain("The storefront held up well, with one configuration gap.");
+    expect(text).toContain("In scope");
+    expect(text).toContain("https://shop.example.com");
+    expect(text).toContain("Passed: 1");
+    expect(text).toContain("Missing HSTS header");
+    expect(text).toContain("High");
+    expect(text).toContain("Credential scan");
+    expect(text).toContain("1 credential found (kept sealed).");
+    expect(wrapper.find("a[href='/api/reports/r-1/versions/1/export?format=json']").exists()).toBe(
+      true,
+    );
+    expect(wrapper.find("a[href='/api/reports/r-1/versions/1/export?format=pdf']").exists()).toBe(
+      true,
+    );
+  });
+
+  it("hides scope, method and the appendix for an executive template", async () => {
+    const { wrapper } = await detail({
+      [`GET ${BASE}`]: { json: reportOf({ template: "executive" }) },
+    });
+    const text = read(wrapper);
+    expect(text).not.toContain("In scope");
+    expect(text).not.toContain("Appendix");
+    expect(text).toContain("Missing HSTS header");
+  });
+
+  it("says a report with no version yet has none to preview", async () => {
+    const { wrapper } = await detail({
+      [`GET ${BASE}`]: { json: reportOf({ versions: [] }) },
+    });
+    expect(read(wrapper)).toContain("No version has been generated yet.");
+    expect(read(wrapper)).toContain("Generate a version to preview and export this report.");
+  });
+
+  it("says what failed and tries again", async () => {
+    let fail = true;
+    const { wrapper } = await detail({
+      [`GET ${BASE}`]: () =>
+        fail ? { status: 404, json: { code: "x", title: "No such report" } } : { json: reportOf() },
+    });
+    expect(read(wrapper)).toContain("Could not load the report");
+    fail = false;
+    await press(wrapper, "Try again");
+    await flushPromises();
+    expect(read(wrapper)).toContain("Autumn pentest report");
+  });
+
+  it("gives a viewer nothing to change", async () => {
+    const { wrapper } = await detail({}, viewer);
+    const buttons = wrapper.findAll("button").map((one) => one.text());
+    expect(buttons).not.toContain("Change");
+    expect(buttons).not.toContain("Delete");
+    expect(buttons).not.toContain("Generate a new version");
+  });
+
+  it("generates a new version and previews it", async () => {
+    const { wrapper, calls } = await detail({
+      [`POST ${BASE}/versions`]: {
+        status: 201,
+        json: reportOf({
+          versions: [
+            { number: 2, generated_at: "2026-11-26T10:00:00Z", generated_by: "Ada Admin" },
+            { number: 1, generated_at: "2026-11-25T10:00:00Z", generated_by: "Ada Admin" },
+          ],
+        }),
+      },
+      [`GET ${BASE}/versions/2`]: { json: contentOf({ meta: { ...contentOf().meta, number: 2 } }) },
+    });
+    await press(wrapper, "Generate a new version");
+    await flushPromises();
+    expect(calls.some((one) => one.key === `POST ${BASE}/versions`)).toBe(true);
+    expect(calls.some((one) => one.key === `GET ${BASE}/versions/2`)).toBe(true);
+    expect(document.body.textContent).toContain("Version generated.");
+    expect(wrapper.find("a[href='/api/reports/r-1/versions/2/export?format=json']").exists()).toBe(
+      true,
+    );
+  });
+
+  it("says why generating a version failed", async () => {
+    const { wrapper } = await detail({
+      [`POST ${BASE}/versions`]: { status: 409, json: { code: "x", title: "Too many versions" } },
+    });
+    await press(wrapper, "Generate a new version");
+    await flushPromises();
+    expect(document.body.textContent).toContain("Too many versions");
+  });
+
+  it("switches the preview between versions", async () => {
+    const { wrapper } = await detail({
+      [`GET ${BASE}`]: {
+        json: reportOf({
+          versions: [
+            { number: 2, generated_at: "2026-11-26T10:00:00Z", generated_by: "Ada Admin" },
+            { number: 1, generated_at: "2026-11-25T10:00:00Z", generated_by: null },
+          ],
+        }),
+      },
+      [`GET ${BASE}/versions/2`]: {
+        json: contentOf({ meta: { ...contentOf().meta, number: 2, summary: "Second summary" } }),
+      },
+    });
+    expect(read(wrapper)).toContain("Second summary");
+    await wrapper.get(".v-chip-group").findAll(".v-chip").at(1)?.trigger("click");
+    await flushPromises();
+    expect(read(wrapper)).toContain("The storefront held up well, with one configuration gap.");
+  });
+
+  it("says why a version could not be previewed", async () => {
+    const { wrapper } = await detail({
+      [`GET ${BASE}/versions/1`]: { status: 500, json: { code: "x", title: "Broke" } },
+    });
+    expect(read(wrapper)).toContain("Broke");
+    expect(read(wrapper)).toContain("Autumn pentest report");
+  });
+
+  it("opens the form to change it and shows what was saved", async () => {
+    const { wrapper } = await detail();
+    await press(wrapper, "Change");
+    await flushPromises();
+    expect(document.body.textContent).toContain("Change the report");
+    dialogButton("Cancel")?.click();
+    await flushPromises();
+    expect(wrapper.getComponent(ReportFormDialog).props("modelValue")).toBe(false);
+  });
+
+  it("saves a changed template through the form", async () => {
+    const { wrapper, calls } = await detail({
+      [`PATCH ${BASE}`]: { json: reportOf({ title: "Renamed" }) },
+    });
+    await press(wrapper, "Change");
+    await flushPromises();
+    await fillDialog({ "input[type=text]": "Renamed" });
+    await submitDialog();
+    expect(calls.find((one) => one.key === `PATCH ${BASE}`)?.body).toMatchObject({
+      title: "Renamed",
+    });
+    expect(read(wrapper)).toContain("Renamed");
+    expect(document.body.textContent).toContain("Saved.");
+  });
+
+  it("deletes the report after asking, and goes back to the list", async () => {
+    const { wrapper, calls, router } = await detail({
+      [`DELETE ${BASE}`]: { status: 204 },
+    });
+    await press(wrapper, "Delete");
+    await flushPromises();
+    dialogButton("Delete")?.click();
+    await flushPromises();
+    expect(calls.some((one) => one.key === `DELETE ${BASE}`)).toBe(true);
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.name).toBe("pentest-reports");
+    });
+  });
+
+  it("reloads when the report in the route changes", async () => {
+    const { router, calls } = await detail({
+      "GET /api/reports/r-2": { json: reportOf({ id: "r-2" }) },
+      "GET /api/reports/r-2/versions/1": { json: contentOf() },
+    });
+    await router.push("/pentests/p-1/reports/r-2");
+    await flushPromises();
+    expect(calls.some((one) => one.key === "GET /api/reports/r-2")).toBe(true);
+  });
+});
