@@ -22,7 +22,7 @@ FROM ${WOLFI_IMAGE} AS builder
 ARG APK_REFRESH=dev
 ARG PYTHON_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" uv git
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" git uv
 ENV VIRTUAL_ENV=/opt/pack-venv UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system \
     UV_LINK_MODE=copy
 

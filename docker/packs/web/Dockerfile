@@ -86,7 +86,7 @@ ARG PYTHON_PACKAGE
 ARG NODE_PACKAGE
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH" > /dev/null && \
-    apk add --no-cache "$PYTHON_PACKAGE" uv "$NODE_PACKAGE" npm bash openssl ca-certificates procps
+    apk add --no-cache "$NODE_PACKAGE" "$PYTHON_PACKAGE" bash ca-certificates npm openssl procps uv
 ENV VIRTUAL_ENV=/opt/pack-venv UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system \
     UV_LINK_MODE=copy
 
