@@ -110,6 +110,11 @@ Twenty-four tools ship with the app as YAML manifests in `backend/app/tools/bund
 | `b.wellknown`  | robots, sitemap, security.txt | passive   | built in           | built in     |
 | `b.spider`     | Forms and parameters          | active    | built in           | built in     |
 | `b.entropy`    | Session token strength        | active    | built in           | built in     |
+| `b.http`       | One request, raw capture      | passive   | built in           | built in     |
+| `b.dns`        | DNS and takeover checks       | active    | built in           | built in     |
+| `b.tls`        | TLS audit                     | active    | built in           | built in     |
+| `b.params`     | Hidden parameters and paths   | active    | built in           | built in     |
+| `b.browser`    | Instrumented browser          | active    | built in           | built in     |
 
 Only the small tools are in the image: nmap (27 MB), sqlmap (11 MB), `dig` and `whois`. The rest are installed by the Docker runner (BLI-24) or the administrator, because Nuclei alone is 151 MB; a tool that is not installed shows as missing on the Tools page (BLI-25) instead of failing a run. Nothing here is destructive: sqlmap runs at risk level 1 with no stacked queries, Nuclei always leaves out its denial-of-service, fuzzing and brute-force templates, and Nikto is told to skip its denial-of-service group.
 
@@ -157,6 +162,16 @@ A built-in tool is Python inside the app (`app/tools/analyzers`). It never opens
 - **`b.wellknown`** reads `robots.txt` (paths, sensitive-looking paths, sitemaps), the sitemap (same site only, at most three) and `security.txt` (a contact, an expiry that has not passed).
 - **`b.spider`** reads up to 20 pages of one site and lists forms and parameters. It flags a password sent without HTTPS, a form on an HTTPS page that posts to HTTP, forms that change data without an anti-forgery token and file uploads. It never submits a form and never runs script.
 - **`b.entropy`** asks for a page several times with no cookie and checks the session ids it hands out: repeats, counters, a shared start and an estimate of the guessing work (at least 64 bits, 112 comfortable). It reports lengths and bit counts, never the ids.
+
+- **`b.http`** asks for one page and reports its status, size, title and server, with the request and the answer as raw text (the values of `Authorization`, `Cookie` and `Set-Cookie` are replaced with `[hidden]`).
+- **`b.dns`** reads a domain's records and reports a missing or loose SPF, DMARC that only monitors, a missing CAA, and dangling CNAMEs and name servers (the target no longer exists, on a service where anyone can claim the name, which is a subdomain takeover). With `zone_transfer` on it also asks each name server for the whole zone; what comes back is not kept.
+- **`b.tls`** scans a server with `sslyze` (a host and port, 443 if left out): old protocol versions, weak cipher suites, the certificate (expiry, trust, name, key size, signature), Heartbleed, CCS injection, ROBOT, compression, renegotiation, fallback SCSV and HSTS. The scan opens a few hundred connections, so the whole host must be in scope.
+- **`b.params`** finds parameters a page reads without showing them, by asking with batches of names and halving the batches that change the answer (the page's own noise is measured first), or finds common files and folders the site does not link, comparing with what a made-up path returns so a site that answers everything does not look full. It stops at `max_requests` and says so.
+- **`b.browser`** opens the page in Chromium (through Playwright) and records where script turns text into code or markup (`innerHTML`, `document.write`, `eval`, `new Function`, a string given to a timer), whether text from the address reaches one (likely DOM XSS), credentials kept in web storage, WebSocket and EventSource connections, `message` listeners, service workers, mixed content and every other site the page loads from. Every request the browser makes is asked of the scope guard first, so the page cannot reach what the pentest does not allow. `BLINDSPOT_BROWSER_PATH` names the Chromium to run (empty: Playwright's own); with none installed the tool says so instead of failing.
+
+### The scoped client
+
+`ScopedFetcher` (`app/tools/analyzers/scoped.py`) is the `Fetcher` a pentest gives its built-in tools. It asks the scope guard about every request and every redirect (followed here, one at a time, up to five), reads a body only up to a limit, speaks HTTP/1.1 and HTTP/2 (through `httpx2`), and keeps each exchange as raw text for evidence. The guard looks a name up and the library looks it up again to connect, so a name that changes its answer in between is a gap the scope lists and the guard's refusal of loopback, link-local and metadata addresses close.
 
 The runner calls `HANDLERS[manifest.handler](values, fetcher)`.
 

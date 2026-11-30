@@ -1,0 +1,10 @@
+id: b.browser
+name: Instrumented browser
+tier: builtin
+execution: builtin
+handler: browser
+risk: active
+params:
+  url: { type: target, required: true, description: "The page to open" }
+explain: "Opens the page in a real browser, runs its script and records what it did: places where script turns text into code or markup (and whether text from the address gets there), web storage, service workers, live connections, message listeners and every request it made."
+could_go_wrong: "Runs the page's own script in a browser on this machine and sends every request the page makes, which can be many. Anything outside the scope is stopped before it is sent."

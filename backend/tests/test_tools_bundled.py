@@ -39,6 +39,11 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "b.wellknown": {"url": "https://app.example.com/"},
     "b.spider": {"url": "https://app.example.com/", "max_pages": 10},
     "b.entropy": {"url": "https://app.example.com/", "cookie": "PHPSESSID", "samples": 5},
+    "b.http": {"url": "https://app.example.com/"},
+    "b.dns": {"domain": "app.example.com", "zone_transfer": True},
+    "b.tls": {"target": "app.example.com:443"},
+    "b.params": {"url": "https://app.example.com/", "mode": "paths", "max_requests": 50},
+    "b.browser": {"url": "https://app.example.com/"},
 }
 
 
@@ -91,7 +96,7 @@ def test_risk_classes_are_honest() -> None:
     assert TOOLS["c.sqlmap"].risk is ToolRisk.INTRUSIVE
     assert not [m.id for m in TOOLS.values() if m.risk is ToolRisk.DESTRUCTIVE]
     passive = {tool for tool, m in TOOLS.items() if m.risk is ToolRisk.PASSIVE}
-    assert passive == {"b.headers", "b.jwt", "b.wellknown", "p.pd"} | set(STATIC_TOOLS)
+    assert passive == {"b.headers", "b.http", "b.jwt", "b.wellknown", "p.pd"} | set(STATIC_TOOLS)
 
 
 def test_every_tool_says_what_it_does_and_what_could_go_wrong() -> None:

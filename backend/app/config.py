@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     # missing is pulled the first time a tool needs it.
     docker_lock_file: Path = Path(__file__).parent / "tools" / "images.lock.json"
     docker_pull_missing: bool = True
+    # The browser the built-in browser tool runs (the image's Chromium). Empty: Playwright's own.
+    browser_path: str = ""
     passkey_challenge_minutes: int = Field(default=5, ge=1, le=60)
     passkey_failures: int = Field(default=10, ge=3, le=1000)
 

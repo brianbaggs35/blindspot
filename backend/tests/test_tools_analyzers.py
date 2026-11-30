@@ -660,5 +660,16 @@ async def test_too_many_parameter_sets_are_cut(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_every_handler_is_a_coroutine_function() -> None:
-    assert set(HANDLERS) == {"headers", "jwt", "wellknown", "spider", "entropy"}
+    assert set(HANDLERS) == {
+        "headers",
+        "jwt",
+        "wellknown",
+        "spider",
+        "entropy",
+        "dnscheck",
+        "discovery",
+        "tlsaudit",
+        "rawhttp",
+        "browser",
+    }
     assert all(inspect.iscoroutinefunction(h) for h in HANDLERS.values())

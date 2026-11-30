@@ -1,0 +1,15 @@
+id: b.tls
+name: TLS audit
+tier: builtin
+execution: builtin
+handler: tlsaudit
+risk: active
+params:
+  target:
+    {
+      type: target,
+      required: true,
+      description: "The server, as host or host:port (443 if left out)",
+    }
+explain: "Connects to a TLS server and checks which versions and cipher suites it accepts, its certificate (expiry, trust, name, key and signature), known flaws (Heartbleed, ROBOT, CCS injection, compression, renegotiation) and its HSTS header."
+could_go_wrong: "Opens a few hundred short connections to the server in a few seconds, which an intrusion detection system may notice."

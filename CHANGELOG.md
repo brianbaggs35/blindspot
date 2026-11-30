@@ -13,6 +13,7 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 ### Added
 
 - Docker tool runner: with `BLINDSPOT_DOCKER_HOST` set to the Docker socket or a socket proxy, a tool can run in a container. Images come from a lock file by digest and are checked after each pull; every call to Docker and every container (not privileged, all capabilities dropped, non-root, read-only root file system, no host mounts or host network, memory, process and CPU limits) goes through an allow-list first; a run is killed on its time limit or output cap and its container is always removed. Pulls show their progress and a failure is said in words with what to do. See [Docker](docs/how-to/docker.md).
+- Built-in analyzers, part 1: `b.http` (one page with the exchange kept as raw text), `b.dns` (records, SPF, DMARC, CAA, dangling CNAMEs and name servers, an optional zone transfer attempt), `b.tls` (versions, ciphers, certificate, Heartbleed, ROBOT and other flaws, HSTS, through `sslyze`), `b.params` (hidden parameters and paths, found by comparing answers) and `b.browser` (a real Chromium through Playwright that records DOM sinks, storage, live connections and requests). A scoped HTTP client checks the scope guard on every request and redirect and speaks HTTP/1.1 and HTTP/2. See [Tools](docs/how-to/tools.md#built-in-tools).
 
 ## [0.0.3] - 2026-11-30
 
