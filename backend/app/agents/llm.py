@@ -38,7 +38,7 @@ from app.agents.ports import (
 from app.agents.prompts import TEST_AGENT, VERIFIER
 from app.agents.settings import mission_prompt
 from app.ai.adapters.factory import new_http_client
-from app.ai.engine import build_model, cache_settings, usage_of
+from app.ai.engine import build_model, cache_settings, close_model, usage_of
 from app.ai.kinds import ProviderKind
 from app.ai.ledger import check_budget, record_usage
 from app.ai.netguard import Resolver, system_resolver
@@ -282,6 +282,7 @@ class PydanticBrain:
         )
         client = self.http()
         started = perf_counter()
+        model: Model | None = None
         try:
             model = self.models(chosen.provider, chosen.model.model_id, client)
             settings = cache_settings(ProviderKind(chosen.provider.kind), cache_key)
@@ -289,6 +290,8 @@ class PydanticBrain:
                 settings["temperature"] = temperature
             result = await make(model, settings, instructions).run(prompt)
         finally:
+            if model is not None:
+                await close_model(model)
             await client.aclose()
         usage = usage_of(result.usage)
         async with self.sessions.begin() as session:

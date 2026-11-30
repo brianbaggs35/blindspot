@@ -5,14 +5,14 @@ import json
 from typing import Any
 
 import httpx2
-import pytest
 from pydantic_ai import Agent
 from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.usage import RunUsage
 
 from app.ai.engine import build_model, cache_settings, usage_of
 from app.ai.kinds import KINDS, ProviderKind
+from app.ai.ollama_model import OllamaChatModel
 from app.ai.pricing import Usage
 from app.db.models import AiProvider
 
@@ -67,16 +67,6 @@ OPENAI_ANSWER: dict[str, Any] = {
         "total_tokens": 320,
     },
 }
-OLLAMA_ANSWER: dict[str, Any] = {
-    "id": "chat_1",
-    "object": "chat.completion",
-    "created": 1,
-    "model": "llama3.3",
-    "choices": [
-        {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "done"}}
-    ],
-    "usage": {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16},
-}
 
 
 async def run(
@@ -126,31 +116,12 @@ async def test_openai_uses_the_responses_api_and_groups_a_runs_calls_for_the_cac
     )
 
 
-@pytest.mark.parametrize(
-    ("kind", "key", "sent"),
-    [
-        (ProviderKind.OLLAMA_LOCAL, None, "Bearer ollama"),
-        (ProviderKind.OLLAMA_CLOUD, "cloud-key", "Bearer cloud-key"),
-    ],
-)
-async def test_ollama_uses_its_openai_compatible_chat_api(
-    kind: ProviderKind, key: str | None, sent: str
-) -> None:
-    request, body, usage = await run(kind, OLLAMA_ANSWER, key)
-    assert str(request.url) == f"{KINDS[kind].default_base_url}/v1/chat/completions"
-    assert request.headers["authorization"] == sent
-    assert "prompt_cache_key" not in body
-    assert usage_of(usage) == Usage(input_tokens=12, output_tokens=4)
-
-
 def test_the_model_classes_match_the_kind() -> None:
     http = httpx2.AsyncClient()
     assert isinstance(build_model(provider(ProviderKind.ANTHROPIC), "m", http), AnthropicModel)
     assert isinstance(build_model(provider(ProviderKind.OPENAI), "m", http), OpenAIResponsesModel)
-    assert isinstance(
-        build_model(provider(ProviderKind.OLLAMA_LOCAL, None), "m", http), OpenAIChatModel
-    )
-    assert isinstance(build_model(provider(ProviderKind.OLLAMA_CLOUD), "m", http), OpenAIChatModel)
+    for kind in (ProviderKind.OLLAMA_LOCAL, ProviderKind.OLLAMA_CLOUD):
+        assert isinstance(build_model(provider(kind, None), "m", http), OllamaChatModel)
 
 
 def test_cache_settings_per_kind() -> None:

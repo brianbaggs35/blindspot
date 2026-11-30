@@ -32,6 +32,9 @@ class OpenAIAdapter:
     def __init__(self, client: openai.AsyncOpenAI) -> None:
         self._client = client
 
+    async def aclose(self) -> None:
+        """Nothing to close: the SDK client uses the shared HTTP client."""
+
     async def list_models(self) -> list[DiscoveredModel]:
         """The text models, sorted by id."""
         try:

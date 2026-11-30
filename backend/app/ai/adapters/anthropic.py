@@ -54,6 +54,9 @@ class AnthropicAdapter:
     def __init__(self, client: anthropic.AsyncAnthropic) -> None:
         self._client = client
 
+    async def aclose(self) -> None:
+        """Nothing to close: the SDK client uses the shared HTTP client."""
+
     async def list_models(self) -> list[DiscoveredModel]:
         """Every model, following the pages."""
         try:
