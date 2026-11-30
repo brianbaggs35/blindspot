@@ -1047,3 +1047,114 @@ export interface StudioDryRun {
   steps_left: number;
   note: string;
 }
+
+export type ReportTemplate = "standard" | "executive";
+export type ExportFormat = "json" | "markdown" | "html" | "pdf";
+
+export interface ReportSummary {
+  id: string;
+  pentest_id: string;
+  title: string;
+  template: ReportTemplate;
+  updated_at: string;
+  latest_version: number | null;
+}
+
+export interface VersionSummary {
+  number: number;
+  generated_at: string;
+  generated_by: string | null;
+}
+
+export interface ReportOut extends ReportSummary {
+  summary: string;
+  created_at: string;
+  versions: VersionSummary[];
+}
+
+export interface ReportDraft {
+  title: string;
+  template: ReportTemplate;
+  summary: string;
+}
+
+export interface ScopeSection {
+  in_scope: string[];
+  out_of_scope: string[];
+  excluded_paths: string[];
+  methods: string[];
+}
+
+export interface RulesSection {
+  max_risk: string;
+  allow_destructive: boolean;
+  requests_per_second: number;
+  stop_on_first_critical: boolean;
+  notes: string;
+}
+
+export interface MethodSection {
+  methodology_name: string;
+  methodology_version: number;
+  total: number;
+  counts: Record<string, number>;
+  categories: CheckCategory[];
+}
+
+export interface EvidenceSection {
+  kind: string;
+  title: string;
+  body: string | null;
+  sealed: boolean;
+}
+
+export interface FindingSection {
+  number: number;
+  title: string;
+  severity: Severity;
+  confidence: string;
+  status: string;
+  target: string;
+  category: string;
+  cvss31_score: string | null;
+  cvss4_score: string | null;
+  cwe: string[];
+  owasp: string | null;
+  description: string;
+  remediation: string;
+  references: string[];
+  cve_ids: string[];
+  evidence: EvidenceSection[];
+}
+
+export interface ResultSection {
+  title: string;
+  tool_id: string | null;
+  status: string;
+  top_severity: Severity | null;
+  issue_count: number;
+  ran_at: string;
+  summary: string[];
+}
+
+export interface ReportMeta {
+  title: string;
+  template: ReportTemplate;
+  summary: string;
+  pentest_name: string;
+  client: string | null;
+  box: Box;
+  status: string;
+  number: number;
+  generated_at: string;
+  generated_by: string | null;
+}
+
+export interface ReportContent {
+  meta: ReportMeta;
+  scope: ScopeSection;
+  rules: RulesSection;
+  method: MethodSection;
+  findings: FindingSection[];
+  results: ResultSection[];
+}
