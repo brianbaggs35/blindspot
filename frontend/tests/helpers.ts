@@ -85,8 +85,8 @@ export function mockApi(handlers: Record<string, Handler>) {
     if (handler === undefined) return Promise.reject(new Error(`no mock for ${key}`));
     const reply = typeof handler === "function" ? handler(body, { method, path }) : handler;
     const status = reply.status ?? (reply.json === undefined ? 204 : 200);
-    const payload =
-      status === 204 ? null : JSON.stringify(reply.json === undefined ? {} : reply.json);
+    const content = reply.json === undefined ? {} : reply.json;
+    const payload = status === 204 ? null : JSON.stringify(content);
     return Promise.resolve(
       new Response(payload, {
         status,
