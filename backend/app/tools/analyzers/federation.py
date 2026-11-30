@@ -26,6 +26,8 @@ SAML: Final = "{urn:oasis:names:tc:SAML:2.0:assertion}"
 WEAK_SIGNATURES: Final = ("rsa-sha1", "dsa-sha1", "rsa-md5", "hmac-md5")
 WEAK_DIGESTS: Final = ("xmldsig#sha1", "md5")
 _COMMENT = re.compile(rb"<!--")
+TOOL_OIDC: Final = "b.oidc"
+TOOL_WEBAUTHN: Final = "b.webauthn"
 
 
 # ---- SAML
@@ -203,8 +205,10 @@ def _past(stamp: str, now: datetime) -> bool:
     return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)) < now
 
 
-async def saml(values: Mapping[str, object], _fetcher: Fetcher) -> ToolResult:
-    """The handler: `response` holds a SAML response, as XML or base64."""
+def saml(values: Mapping[str, object]) -> ToolResult:
+    """The handler: `response` holds a SAML response, as XML or base64. It reads nothing from
+    the target, so, like `jwt`, it has no use for a fetcher (`app/tools/analyzers/__init__.py`
+    wraps it to run off the event loop)."""
     try:
         issues = saml_issues(saml_document(str(values["response"])), datetime.now(UTC))
     except ParseError as error:
@@ -215,27 +219,27 @@ async def saml(values: Mapping[str, object], _fetcher: Fetcher) -> ToolResult:
 # ---- OIDC
 
 
-def oidc_issues(url: str, document: Mapping[str, object]) -> list[Issue]:
-    """What the discovery document of an OpenID provider gives away."""
-    found: list[Issue] = []
+def _append(issues: list[Issue], issue: Issue | None) -> None:
+    if issue is not None:
+        issues.append(issue)
 
-    def values(name: str) -> list[str]:
-        return [str(v) for v in as_list(document.get(name)) or []]
 
-    issuer = str(document.get("issuer", ""))
+def _issuer_issue(issuer: str, url: str) -> Issue | None:
     if issuer and not issuer.startswith("https://"):
-        found.append(
-            finding(
-                "oidc",
-                "issuer-not-https",
-                "The issuer is not an HTTPS address",
-                Severity.HIGH,
-                "Tokens and keys are fetched over a connection anyone can change.",
-                target=url,
-                evidence=issuer,
-            )
+        return finding(
+            "oidc",
+            "issuer-not-https",
+            "The issuer is not an HTTPS address",
+            Severity.HIGH,
+            "Tokens and keys are fetched over a connection anyone can change.",
+            target=url,
+            evidence=issuer,
         )
-    host = urlsplit(issuer).netloc
+    return None
+
+
+def _endpoint_issues(document: Mapping[str, object], host: str, url: str) -> list[Issue]:
+    found: list[Issue] = []
     for name in ("authorization_endpoint", "token_endpoint", "jwks_uri", "userinfo_endpoint"):
         endpoint = str(document.get(name, ""))
         if endpoint.startswith("http://"):
@@ -262,45 +266,49 @@ def oidc_issues(url: str, document: Mapping[str, object]) -> list[Issue]:
                     evidence=endpoint,
                 )
             )
-    response_types = values("response_types_supported")
+    return found
+
+
+def _implicit_flow_issue(response_types: list[str], url: str) -> Issue | None:
     implicit = [t for t in response_types if "token" in t.split()]
-    if implicit:
-        found.append(
-            finding(
-                "oidc",
-                "implicit-flow",
-                "The implicit flow is offered",
-                Severity.MEDIUM,
-                "Tokens in the address fragment leak through history and referrers. Use the "
-                "authorization code flow with PKCE.",
-                target=url,
-                evidence=", ".join(implicit),
-            )
-        )
-    methods = values("code_challenge_methods_supported")
+    if not implicit:
+        return None
+    return finding(
+        "oidc",
+        "implicit-flow",
+        "The implicit flow is offered",
+        Severity.MEDIUM,
+        "Tokens in the address fragment leak through history and referrers. Use the "
+        "authorization code flow with PKCE.",
+        target=url,
+        evidence=", ".join(implicit),
+    )
+
+
+def _pkce_issue(methods: list[str], url: str) -> Issue | None:
     if not methods:
-        found.append(
-            finding(
-                "oidc",
-                "no-pkce",
-                "PKCE is not advertised",
-                Severity.MEDIUM,
-                "Without PKCE an intercepted authorization code can be redeemed by an attacker.",
-                target=url,
-            )
+        return finding(
+            "oidc",
+            "no-pkce",
+            "PKCE is not advertised",
+            Severity.MEDIUM,
+            "Without PKCE an intercepted authorization code can be redeemed by an attacker.",
+            target=url,
         )
-    elif "S256" not in methods:
-        found.append(
-            finding(
-                "oidc",
-                "pkce-plain",
-                "PKCE offers only `plain`",
-                Severity.LOW,
-                "`plain` gives no protection if the request is seen.",
-                target=url,
-            )
+    if "S256" not in methods:
+        return finding(
+            "oidc",
+            "pkce-plain",
+            "PKCE offers only `plain`",
+            Severity.LOW,
+            "`plain` gives no protection if the request is seen.",
+            target=url,
         )
-    algorithms = values("id_token_signing_alg_values_supported")
+    return None
+
+
+def _algorithm_issues(algorithms: list[str], url: str) -> list[Issue]:
+    found: list[Issue] = []
     if "none" in algorithms:
         found.append(
             finding(
@@ -327,30 +335,50 @@ def oidc_issues(url: str, document: Mapping[str, object]) -> list[Issue]:
                 evidence=", ".join(weak),
             )
         )
-    if "none" in values("token_endpoint_auth_methods_supported"):
-        found.append(
-            finding(
-                "oidc",
-                "public-clients",
-                "The token endpoint takes clients with no secret",
-                Severity.INFO,
-                "Fine for apps in a browser or phone; check that "
-                "confidential clients cannot use it.",
-                target=url,
-            )
-        )
-    if document.get("request_uri_parameter_supported") is True:
-        found.append(
-            finding(
-                "oidc",
-                "request-uri",
-                "request_uri is supported",
-                Severity.LOW,
-                "A request object fetched from an address the client names is a server-side "
-                "request forgery channel. Test it.",
-                target=url,
-            )
-        )
+    return found
+
+
+def _public_clients_issue(methods: list[str], url: str) -> Issue | None:
+    if "none" not in methods:
+        return None
+    return finding(
+        "oidc",
+        "public-clients",
+        "The token endpoint takes clients with no secret",
+        Severity.INFO,
+        "Fine for apps in a browser or phone; check that confidential clients cannot use it.",
+        target=url,
+    )
+
+
+def _request_uri_issue(document: Mapping[str, object], url: str) -> Issue | None:
+    if document.get("request_uri_parameter_supported") is not True:
+        return None
+    return finding(
+        "oidc",
+        "request-uri",
+        "request_uri is supported",
+        Severity.LOW,
+        "A request object fetched from an address the client names is a server-side "
+        "request forgery channel. Test it.",
+        target=url,
+    )
+
+
+def oidc_issues(url: str, document: Mapping[str, object]) -> list[Issue]:
+    """What the discovery document of an OpenID provider gives away."""
+
+    def values(name: str) -> list[str]:
+        return [str(v) for v in as_list(document.get(name)) or []]
+
+    issuer = str(document.get("issuer", ""))
+    found: list[Issue] = [*_endpoint_issues(document, urlsplit(issuer).netloc, url)]
+    _append(found, _issuer_issue(issuer, url))
+    _append(found, _implicit_flow_issue(values("response_types_supported"), url))
+    _append(found, _pkce_issue(values("code_challenge_methods_supported"), url))
+    found += _algorithm_issues(values("id_token_signing_alg_values_supported"), url)
+    _append(found, _public_clients_issue(values("token_endpoint_auth_methods_supported"), url))
+    _append(found, _request_uri_issue(document, url))
     return found
 
 
@@ -366,16 +394,16 @@ async def oidc(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
         page = await fetcher.get(address)
         document = as_object(json.loads(page.text()))
     except FetchError as error:
-        return result("b.oidc", [], warnings=[str(error)])
+        return result(TOOL_OIDC, [], warnings=[str(error)])
     except ValueError, RecursionError:
-        return result("b.oidc", [], warnings=["The address did not return a discovery document."])
+        return result(TOOL_OIDC, [], warnings=["The address did not return a discovery document."])
     if page.status != 200 or document is None:
         return result(
-            "b.oidc",
+            TOOL_OIDC,
             [],
             warnings=[f"The provider answered {page.status} with no discovery document."],
         )
-    return result("b.oidc", oidc_issues(address, document))
+    return result(TOOL_OIDC, oidc_issues(address, document))
 
 
 # ---- WebAuthn
@@ -492,15 +520,17 @@ def webauthn_issues(options: Mapping[str, object]) -> list[Issue]:
     return found
 
 
-async def webauthn(values: Mapping[str, object], _fetcher: Fetcher) -> ToolResult:
-    """The handler: `options` holds the JSON the server sends for a passkey ceremony."""
+def webauthn(values: Mapping[str, object]) -> ToolResult:
+    """The handler: `options` holds the JSON the server sends for a passkey ceremony. It reads
+    nothing from the target, so, like `jwt`, it has no use for a fetcher
+    (`app/tools/analyzers/__init__.py` wraps it to run off the event loop)."""
     try:
         text = str(values["options"])
         if len(text) > MAX_DOCUMENT:
             raise ParseError("The options are too large to read")
         options = as_object(json.loads(text))
-    except (ValueError, RecursionError, ParseError) as error:
-        return result("b.webauthn", [], warnings=[f"The options are not readable JSON: {error}"])
+    except (ValueError, RecursionError) as error:
+        return result(TOOL_WEBAUTHN, [], warnings=[f"The options are not readable JSON: {error}"])
     if options is None:
-        return result("b.webauthn", [], warnings=["The options are not a JSON object."])
-    return result("b.webauthn", webauthn_issues(options))
+        return result(TOOL_WEBAUTHN, [], warnings=["The options are not a JSON object."])
+    return result(TOOL_WEBAUTHN, webauthn_issues(options))

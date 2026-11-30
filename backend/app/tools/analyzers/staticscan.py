@@ -13,6 +13,7 @@ from app.tools.analyzers.fetch import Fetcher, FetchError
 from app.tools.parsers.schema import Confidence, Issue, Severity, ToolResult
 
 MAX_SOURCE: Final = 2 * 1024 * 1024
+TOOL_WASM: Final = "b.wasm"
 
 # ---- javascript
 
@@ -23,7 +24,7 @@ SECRET_PATTERNS: Final = {
     "slack-token": re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
     "private-key": re.compile(r"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----"),
     "generic-secret": re.compile(
-        r"""(?:api[_-]?key|secret|token|password)["']?\s*[:=]\s*["'][A-Za-z0-9_\-/+=]{16,}["']""",
+        r"""(?:api[_-]?key|secret|token|password)["']?\s*[:=]\s*["'][A-Z0-9_\-/+=]{16,}["']""",
         re.IGNORECASE,
     ),
 }
@@ -35,7 +36,7 @@ DANGEROUS_CALLS: Final = {
 }
 POSTMESSAGE_LISTEN: Final = re.compile(r"addEventListener\s*\(\s*['\"]message['\"]")
 ORIGIN_CHECK: Final = re.compile(r"\.origin\b")
-POSTMESSAGE_SEND: Final = re.compile(r"\.postMessage\s*\(\s*[^,]+,\s*['\"]\*['\"]")
+POSTMESSAGE_SEND: Final = re.compile(r"\.postMessage\s*\([^,]+,\s*['\"]\*['\"]")
 SOURCE_MAP: Final = re.compile(r"//[#@]\s*sourceMappingURL=(\S+)")
 CLEARTEXT_URL: Final = re.compile(r"""["'](http://[^"'\s]{4,}?)["']""")
 LOCALHOST = re.compile(r"localhost|127\.0\.0\.1|0\.0\.0\.0", re.IGNORECASE)
@@ -347,9 +348,9 @@ async def wasm(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
     try:
         page = await fetcher.get(url)
     except FetchError as error:
-        return result("b.wasm", [], warnings=[str(error)])
+        return result(TOOL_WASM, [], warnings=[str(error)])
     try:
         issues = wasm_issues(url, page.body)
     except ValueError as error:
-        return result("b.wasm", [], warnings=[str(error)])
-    return result("b.wasm", issues)
+        return result(TOOL_WASM, [], warnings=[str(error)])
+    return result(TOOL_WASM, issues)

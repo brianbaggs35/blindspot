@@ -178,7 +178,7 @@ def _samesite(cookies: list[Cookie]) -> str | None:
     values = [c.flags.get("samesite", "").lower() for c in cookies if SESSIONISH.search(c.name)]
     if not values:
         return "n/a"
-    return None if "" in values else sorted(values)[0]
+    return None if "" in values else min(values)
 
 
 def csrf_issues(forms: list[Form], cookies: list[Cookie]) -> list[Issue]:
@@ -259,6 +259,51 @@ def looks_cached(response: Fetched) -> bool:
     )
 
 
+async def _poison_issue(fetcher: Fetcher, buster: str, header: str) -> Issue | None:
+    """Whether `header` is reflected into the page, and whether a second, unbusted request shows
+    it was also stored."""
+    poisoned = await fetcher.get(buster, {header: POISON_HOST})
+    if POISON_HOST not in poisoned.text() and POISON_HOST not in str(poisoned.headers):
+        return None
+    again = await fetcher.get(buster)
+    stored = POISON_HOST in again.text() or POISON_HOST in str(again.headers)
+    return finding(
+        "cache",
+        "poisoning" if stored else "unkeyed-header",
+        f"{header} is reflected{' and stored' if stored else ''}",
+        Severity.HIGH if stored else Severity.MEDIUM,
+        "A header the cache ignores when it matches requests, but the page uses, "
+        "lets one visitor change what everyone else is served."
+        if stored
+        else "The page uses this header. Where a cache sits in front of the page, "
+        "that is cache poisoning.",
+        target=buster,
+        evidence=f"{header}: {POISON_HOST}",
+        confidence=Confidence.CERTAIN if stored else Confidence.TENTATIVE,
+    )
+
+
+def _deception_issue(trick: Fetched, base: Fetched) -> Issue | None:
+    """Whether a made-up static-looking path returns the same page and a cache may keep it."""
+    if not (
+        trick.status == 200
+        and base.status == 200
+        and trick.body == base.body
+        and looks_cached(trick)
+    ):
+        return None
+    return finding(
+        "cache",
+        "deception",
+        "A made-up static path returns the page and may be cached",
+        Severity.MEDIUM,
+        "If a logged-in page answers at an address that ends in .css, a cache can "
+        "keep it, and anyone who asks for that address then sees the visitor's page "
+        "(web cache deception).",
+        target=trick.url,
+    )
+
+
 async def cache(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
     """The handler: `url` is a page. Every probe has a cache-busting query of its own, so no real
     visitor can be served what the test caused."""
@@ -268,49 +313,14 @@ async def cache(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
     try:
         for header in POISON_HEADERS:
             buster = f"{url}{separator}cb={secrets.token_hex(6)}"
-            poisoned = await fetcher.get(buster, {header: POISON_HOST})
-            if POISON_HOST not in poisoned.text() and POISON_HOST not in str(poisoned.headers):
-                continue
-            again = await fetcher.get(buster)
-            stored = POISON_HOST in again.text() or POISON_HOST in str(again.headers)
-            issues.append(
-                finding(
-                    "cache",
-                    "poisoning" if stored else "unkeyed-header",
-                    f"{header} is reflected{' and stored' if stored else ''}",
-                    Severity.HIGH if stored else Severity.MEDIUM,
-                    "A header the cache ignores when it matches requests, but the page uses, "
-                    "lets one visitor change what everyone else is served."
-                    if stored
-                    else "The page uses this header. Where a cache sits in front of the page, "
-                    "that is cache poisoning.",
-                    target=buster,
-                    evidence=f"{header}: {POISON_HOST}",
-                    confidence=Confidence.CERTAIN if stored else Confidence.TENTATIVE,
-                )
-            )
+            if (issue := await _poison_issue(fetcher, buster, header)) is not None:
+                issues.append(issue)
         base = await fetcher.get(url)
         trick = await fetcher.get(f"{url.rstrip('/')}/blindspot-{secrets.token_hex(4)}.css")
     except FetchError as error:
         return result("b.cache", issues, warnings=[str(error)])
-    if (
-        trick.status == 200
-        and base.status == 200
-        and trick.body == base.body
-        and looks_cached(trick)
-    ):
-        issues.append(
-            finding(
-                "cache",
-                "deception",
-                "A made-up static path returns the page and may be cached",
-                Severity.MEDIUM,
-                "If a logged-in page answers at an address that ends in .css, a cache can "
-                "keep it, and anyone who asks for that address then sees the visitor's page "
-                "(web cache deception).",
-                target=trick.url,
-            )
-        )
+    if (issue := _deception_issue(trick, base)) is not None:
+        issues.append(issue)
     return result("b.cache", issues)
 
 

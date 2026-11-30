@@ -146,15 +146,27 @@ def test_leb128_decodes_multi_byte_numbers() -> None:
         read_leb128(b"\x80", 0)
 
 
-def test_sections_are_split_and_bad_modules_are_refused() -> None:
+def test_sections_are_split() -> None:
     data = module(section(1, b"\x00"), memory_section(1, None))
     assert [sid for sid, _ in sections(data)] == [1, 5]
+
+
+def test_a_module_without_the_wasm_magic_is_refused() -> None:
     with pytest.raises(ValueError, match="magic"):
         sections(b"not wasm")
+
+
+def test_a_module_with_the_wrong_version_is_refused() -> None:
     with pytest.raises(ValueError, match="version"):
         sections(b"\x00asm" + struct.pack("<I", 2))
+
+
+def test_a_section_id_with_no_length_byte_is_refused() -> None:
     with pytest.raises(ValueError, match="runs past"):
         sections(b"\x00asm" + struct.pack("<I", 1) + bytes([2, 0xFF]))
+
+
+def test_a_section_shorter_than_its_declared_length_is_refused() -> None:
     with pytest.raises(ValueError, match="section runs past"):
         sections(b"\x00asm" + struct.pack("<I", 1) + bytes([2, 5]))
 
