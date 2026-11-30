@@ -36,13 +36,19 @@ WORKDIR /src
 # (Central's own metadata tops out at 1.2.2; this looks like a typo that has sat unnoticed in
 # the one tagged release since 2021). 1.2.2 is the newest real release and the one the pom's
 # other, Java-EE-6-era dependencies (weld-core, jboss-interceptor) were actually built against,
-# so the patch below repoints just that one dependency at it before building. The pom also tells
-# the compiler plugin to target Java 6; the second patch raises it to 8, a target every modern
-# JDK still accepts without needing the build to track which JDK removed support for which
-# older one.
+# so the first patch below repoints just that one dependency at it before building. The pom also
+# tells the compiler plugin to target Java 6; the second patch raises it to 8, a target every
+# modern JDK still accepts without needing the build to track which JDK removed support for
+# which older one. The third patch rewrites the assembly plugin's config from the singular
+# <descriptor> element to the plural <descriptors>: the plugin version Maven resolves here is
+# unpinned (the pom never pins one) and modern maven-assembly-plugin releases (3.0.0+) reject
+# <descriptor> outright ("parameter 'descriptor' has been removed from the plugin"), while
+# <descriptors> has always been accepted, so this keeps the build working on whichever plugin
+# version Maven picks without pinning an old, unmaintained one.
 RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
     sed -i '/<artifactId>javax.interceptor-api<\/artifactId>/,+1 s/<version>3.1<\/version>/<version>1.2.2<\/version>/' pom.xml && \
     sed -i '/<artifactId>maven-compiler-plugin<\/artifactId>/,/<\/plugin>/ { s/<source>1.6<\/source>/<source>8<\/source>/; s/<target>1.6<\/target>/<target>8<\/target>/ }' pom.xml && \
+    sed -i 's#<descriptor>assembly.xml</descriptor>#<descriptors><descriptor>assembly.xml</descriptor></descriptors>#' pom.xml && \
     javac_path="$(find /usr/lib/jvm -maxdepth 3 -name javac -type f -print -quit)" && \
     test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
