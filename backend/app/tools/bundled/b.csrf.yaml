@@ -1,0 +1,10 @@
+id: b.csrf
+name: Cross-site request forgery check
+tier: builtin
+execution: builtin
+handler: csrf
+risk: passive
+params:
+  url: { type: target, required: true, description: "A page with forms" }
+explain: "Reads a page's forms and says which ones change data without an anti-forgery token while the session cookies are still sent from other sites (no SameSite), which are the forms another site could submit for a visitor."
+could_go_wrong: "Sends one ordinary GET request. It does not submit a form; testing a forged request is left to you."

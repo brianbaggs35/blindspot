@@ -48,3 +48,38 @@ class Fetcher(Protocol):
     refused (out of scope, a redirect out of scope) or fails."""
 
     async def get(self, url: str, headers: Mapping[str, str] | None = None) -> Fetched: ...
+
+
+class Requester(Protocol):
+    """A fetcher that can also send other methods and a body. Only tools that must send data
+    (a form, a JSON query, an upload) ask for one; the scope's allowed methods still apply."""
+
+    async def get(self, url: str, headers: Mapping[str, str] | None = None) -> Fetched: ...
+
+    async def request(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str] | None = None,
+        body: bytes | None = None,
+    ) -> Fetched: ...
+
+
+@dataclass(frozen=True)
+class Exchange:
+    """What came back from raw bytes sent on a connection: what was read, how long it took, and
+    whether the wait ended because nothing more came (a timeout) rather than the server closing."""
+
+    data: bytes
+    elapsed: float
+    timed_out: bool
+
+
+class Wire(Protocol):
+    """A fetcher that can send raw bytes on a connection to a web address and read what comes back,
+    for the tests that need to write a request a client library would not (smuggling, WebSocket).
+    The scope guard has judged the address before anything is sent."""
+
+    async def exchange(
+        self, url: str, payload: bytes, *, wait: float = 5.0, limit: int = 65536
+    ) -> Exchange: ...

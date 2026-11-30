@@ -1,0 +1,17 @@
+id: b.upload
+name: File upload checker
+tier: builtin
+execution: builtin
+handler: upload
+risk: intrusive
+params:
+  url: { type: target, required: true, description: "The address that takes the uploaded file" }
+  field:
+    {
+      type: string,
+      pattern: "[A-Za-z0-9_.-]{1,60}",
+      default: file,
+      description: "The name of the form field that holds the file",
+    }
+explain: "Uploads the EICAR antivirus test string, which is harmless, under names and types a careful server refuses (.php, .jsp, .aspx, a double extension, .html, .svg, a path in the name) and reports the ones it takes."
+could_go_wrong: "Stores up to eight small files on the target and does not delete them, so they must be removed by hand. A server that runs or serves them could be affected; the content is only the EICAR test string."

@@ -28,6 +28,8 @@ class Form:
     method: str
     inputs: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
     autocomplete_off: bool = False
+    # What the page puts in each named field (a hidden token, a default).
+    defaults: dict[str, str] = field(default_factory=dict[str, str])
 
     def has(self, kind: str) -> bool:
         return any(k == kind for _, k in self.inputs)
@@ -62,7 +64,10 @@ class _Reader(HTMLParser):
             self.forms.append(self._open)
         elif tag in ("input", "textarea", "select") and self._open is not None:
             kind = values.get("type", "text").lower() if tag == "input" else tag
-            self._open.inputs.append((values.get("name", "")[:100], kind))
+            name = values.get("name", "")[:100]
+            self._open.inputs.append((name, kind))
+            if name and "value" in values:
+                self._open.defaults[name] = values["value"][:500]
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "form":

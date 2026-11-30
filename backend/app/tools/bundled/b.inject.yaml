@@ -1,0 +1,16 @@
+id: b.inject
+name: Injection probe set
+tier: builtin
+execution: builtin
+handler: inject
+risk: active
+params:
+  url: { type: target, required: true, description: "A page, with the parameter to try in its query if you name one" }
+  parameter:
+    {
+      type: string,
+      pattern: "[A-Za-z0-9_.\\[\\]-]{1,60}",
+      description: "The query parameter to try the values in (only the Host header is tried without it)",
+    }
+explain: "Tries a few harmless markers: a different X-Forwarded-Host (reset links built from it), a line break in a parameter (header injection), template syntax such as {{1337*7}} (template injection), and quote characters (XPath and LDAP errors), and reports only what the server visibly acted on."
+could_go_wrong: "Sends about a dozen GET requests with made-up values. Nothing is changed, but a page that logs or acts on its parameters will see them."

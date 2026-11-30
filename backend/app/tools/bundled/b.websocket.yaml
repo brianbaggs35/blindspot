@@ -1,0 +1,17 @@
+id: b.websocket
+name: WebSocket and event stream origin check
+tier: builtin
+execution: builtin
+handler: websocket
+risk: active
+params:
+  url: { type: target, required: true, description: "The WebSocket or event-stream address (http or https)" }
+  kind:
+    {
+      type: enum,
+      values: [websocket, stream],
+      default: websocket,
+      description: "A WebSocket, or a server-sent event stream",
+    }
+explain: "Tries to open a WebSocket from the site's own origin, from another origin and with none, and reports one that opens for another origin (cross-site WebSocket hijacking) or is not encrypted. For an event stream it checks which origins the CORS policy lets read it."
+could_go_wrong: "Opens up to three connections to the server and closes each at once. No message is sent."

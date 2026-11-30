@@ -6,15 +6,19 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 
 from app.tools.analyzers import (
+    apis,
     browser,
     discovery,
     dnscheck,
     entropy,
+    federation,
     headers,
+    injection,
     jwt,
     rawhttp,
     spider,
     tlsaudit,
+    webflows,
     wellknown,
 )
 from app.tools.analyzers.fetch import Fetched, Fetcher, FetchError
@@ -43,6 +47,19 @@ HANDLERS: dict[str, Handler] = {
     "tlsaudit": tlsaudit.run,
     "rawhttp": rawhttp.run,
     "browser": browser.run,
+    "saml": federation.saml,
+    "oidc": federation.oidc,
+    "webauthn": federation.webauthn,
+    "session": webflows.session,
+    "csrf": webflows.csrf,
+    "cache": webflows.cache,
+    "race": webflows.race,
+    "inject": injection.inject,
+    "upload": injection.upload,
+    "graphql": apis.graphql,
+    "grpc": apis.grpc,
+    "websocket": apis.websocket,
+    "smuggle": apis.smuggle,
 }
 
 __all__ = ["HANDLERS", "FetchError", "Fetched", "Fetcher", "Handler"]

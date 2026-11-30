@@ -1,0 +1,10 @@
+id: b.smuggle
+name: Request smuggling timing probe
+tier: builtin
+execution: builtin
+handler: smuggle
+risk: intrusive
+params:
+  url: { type: target, required: true, description: "A page behind the proxy or load balancer" }
+explain: "Sends requests with conflicting Content-Length and Transfer-Encoding headers and watches for the hang that shows a front-end server and a back-end server disagree where a request ends (CL.TE and TE.CL smuggling). It only measures time and says when the result is a suspicion."
+could_go_wrong: "Opens up to five raw connections and sends malformed requests, each waiting up to five seconds. A vulnerable server may keep a half-read request on a shared back-end connection, which could affect the next visitor's request. Run it off peak."

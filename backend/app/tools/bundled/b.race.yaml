@@ -1,0 +1,35 @@
+id: b.race
+name: Race condition probe
+tier: builtin
+execution: builtin
+handler: race
+risk: intrusive
+params:
+  url: { type: target, required: true, description: "The address of the action to repeat" }
+  method:
+    {
+      type: enum,
+      values: [POST, PUT, PATCH, DELETE, GET],
+      default: POST,
+      description: "The HTTP method",
+    }
+  body: { type: string, max_length: 2000, description: "What to send with each request" }
+  content_type:
+    {
+      type: string,
+      pattern: "[A-Za-z0-9.+/-]{3,100}",
+      default: "application/x-www-form-urlencoded",
+      description: "The Content-Type of the body",
+    }
+  count:
+    { type: integer, minimum: 2, maximum: 30, default: 10, description: "How many requests to send at once" }
+  expected:
+    {
+      type: integer,
+      minimum: 1,
+      maximum: 29,
+      default: 1,
+      description: "How many of them should succeed (a coupon works once)",
+    }
+explain: "Sends the same request many times at once and counts how many the server accepts. More than the action allows means it checks and then acts without a lock (a coupon used twice, a transfer repeated)."
+could_go_wrong: "Really performs the action up to 30 times, such as spending a coupon or moving money, and some of them may succeed. The requests go on separate connections, so the narrowest races (which need a single packet) are not found."
