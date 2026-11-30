@@ -33,16 +33,29 @@ ARG SSTIMAP_VERSION=v1.4
 ARG GRAPHW00F_VERSION=1.2.1
 
 # ---- Go binaries ----------------------------------------------------------------------------
+# Built from their pinned tags rather than `go install @tag`, with their vulnerable transitive
+# modules raised past their fixed version: neither project has refreshed its own go.mod recently
+# enough to clear what Trivy flags in the tagged release's go.sum.
 FROM ${WOLFI_IMAGE} AS go-builder
 ARG APK_REFRESH=dev
 ARG GO_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE"
-ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=0 GOTOOLCHAIN=local
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE" git
+ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=0 GOTOOLCHAIN=auto
+
 ARG FFUF_VERSION
+WORKDIR /src/ffuf
+RUN git clone --branch "$FFUF_VERSION" --depth 1 https://github.com/ffuf/ffuf.git . && \
+    go get golang.org/x/net@v0.63.0 && \
+    go mod tidy && \
+    go build -o /root/go/bin/ffuf .
+
 ARG DALFOX_VERSION
-RUN go install "github.com/ffuf/ffuf/v2@${FFUF_VERSION}" && \
-    go install "github.com/hahwul/dalfox/v2@${DALFOX_VERSION}"
+WORKDIR /src/dalfox
+RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git . && \
+    go get github.com/labstack/echo/v4@v4.16.6 golang.org/x/crypto@v0.59.0 golang.org/x/mod@v0.43.0 golang.org/x/net@v0.63.0 golang.org/x/text@v0.44.0 && \
+    go mod tidy && \
+    go build -o /root/go/bin/dalfox .
 
 # ---- Tools fetched from a pinned tag, with nothing left over to build them --------------------
 FROM ${WOLFI_IMAGE} AS source-builder
@@ -83,7 +96,12 @@ COPY --from=source-builder /opt/testssl /opt/testssl
 COPY --from=source-builder /opt/commix /opt/commix
 COPY --from=source-builder /opt/sstimap /opt/sstimap
 COPY --from=source-builder /opt/graphw00f /opt/graphw00f
+# SSTImap's own requirements.txt pins an old, exact requests/urllib3/setuptools; the upgrade
+# after it is a plain bump of libraries SSTImap, commix and graphw00f use through their ordinary,
+# stable HTTP APIs, not something any of them needs pinned tightly.
 RUN /opt/pack-venv/bin/pip install --no-cache-dir -r /opt/sstimap/requirements.txt && \
+    /opt/pack-venv/bin/pip install --no-cache-dir --upgrade \
+    "requests>=2.34.2" "urllib3>=2.8.0" "setuptools>=78.1.1" && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/commix/commix.py "$@"\n' > /usr/local/bin/commix && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/sstimap/sstimap.py "$@"\n' > /usr/local/bin/sstimap && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/graphw00f/main.py "$@"\n' > /usr/local/bin/graphw00f && \

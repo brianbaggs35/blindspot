@@ -2,20 +2,38 @@
 #
 # The Checkov pack: static analysis of Terraform, CloudFormation, Kubernetes manifests and other
 # infrastructure-as-code, for the WSTG configuration tests that cover a target's deployment
-# definitions rather than its running endpoints. Wolfi packages Checkov itself, so unlike the
-# other packs there is no upstream build here; the daily-refreshed, digest-pinned base
-# (BLI-6's own convention) is what keeps the build repeatable, since Wolfi keeps only the
-# current version of each package.
+# definitions rather than its running endpoints. Installed from PyPI into a venv, pinned to a
+# known version, rather than from Wolfi's own `checkov` package: that package's last build
+# vendors an old GitPython, aiohttp and urllib3 with several known CVEs already fixed upstream,
+# and Wolfi had not cut a new build as of this writing. pip resolves checkov's own dependencies
+# fresh at build time, the same freshness the digest-pinned, daily-refreshed base gives every
+# other package here.
 #
 # Build:  docker build -f docker/packs/checkov/Dockerfile -t blindspot-pack-checkov .
 # Run:    docker run --rm blindspot-pack-checkov checkov --version
 
 ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
+ARG PYTHON_PACKAGE=python-3.14
+ARG CHECKOV_VERSION=3.4.11
 
+# ---- Install Checkov into a venv ---------------------------------------------------------------
+FROM ${WOLFI_IMAGE} AS builder
+ARG APK_REFRESH=dev
+ARG PYTHON_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" py3-pip
+
+ARG CHECKOV_VERSION
+RUN python3 -m venv /opt/pack-venv && \
+    /opt/pack-venv/bin/pip install --no-cache-dir "checkov==${CHECKOV_VERSION}"
+
+# ---- Runtime: the venv and nothing that built it ------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
 ARG APK_REFRESH=dev
+ARG PYTHON_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache checkov ca-certificates
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" ca-certificates
 
-ENV HOME=/tmp
+COPY --from=builder /opt/pack-venv /opt/pack-venv
+ENV PATH=/opt/pack-venv/bin:$PATH HOME=/tmp
 USER 65532:65532
