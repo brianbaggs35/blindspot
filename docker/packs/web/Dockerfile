@@ -79,15 +79,18 @@ ARG PYTHON_PACKAGE
 ARG NODE_PACKAGE
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH" > /dev/null && \
-    apk add --no-cache "$PYTHON_PACKAGE" py3-pip "$NODE_PACKAGE" npm bash openssl ca-certificates procps
+    apk add --no-cache "$PYTHON_PACKAGE" uv "$NODE_PACKAGE" npm bash openssl ca-certificates procps
+ENV VIRTUAL_ENV=/opt/pack-venv UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system \
+    UV_LINK_MODE=copy
 
 ARG WAFW00F_VERSION
 ARG SCHEMATHESIS_VERSION
 ARG RETIRE_VERSION
-# A venv rather than --break-system-packages: Wolfi's python-3.14 marks the system install
-# externally managed, same as the app image's own Python (Dockerfile, python stage).
-RUN python3 -m venv /opt/pack-venv && \
-    /opt/pack-venv/bin/pip install --no-cache-dir \
+# uv rather than Wolfi's py3-pip: py3-pip pulls in a second, unwanted Python (3.13) as a
+# dependency, and the Trivy scan picks up the vulnerable setuptools wheel its ensurepip bundles
+# (CVE-2025-47273). uv's venvs carry no pip or setuptools at all, so there is nothing to patch.
+RUN uv venv --python python3 "$VIRTUAL_ENV" && \
+    uv pip install --no-cache \
     "wafw00f==${WAFW00F_VERSION}" "schemathesis==${SCHEMATHESIS_VERSION}" && \
     npm install --global "retire@${RETIRE_VERSION}" && npm cache clean --force
 
@@ -96,12 +99,12 @@ COPY --from=source-builder /opt/testssl /opt/testssl
 COPY --from=source-builder /opt/commix /opt/commix
 COPY --from=source-builder /opt/sstimap /opt/sstimap
 COPY --from=source-builder /opt/graphw00f /opt/graphw00f
-# SSTImap's own requirements.txt pins an old, exact requests/urllib3/setuptools; the upgrade
-# after it is a plain bump of libraries SSTImap, commix and graphw00f use through their ordinary,
-# stable HTTP APIs, not something any of them needs pinned tightly.
-RUN /opt/pack-venv/bin/pip install --no-cache-dir -r /opt/sstimap/requirements.txt && \
-    /opt/pack-venv/bin/pip install --no-cache-dir --upgrade \
-    "requests>=2.34.2" "urllib3>=2.8.0" "setuptools>=78.1.1" && \
+# SSTImap's own requirements.txt pins an old, exact requests/urllib3; the upgrade after it is a
+# plain bump of libraries SSTImap, commix and graphw00f use through their ordinary, stable HTTP
+# APIs, not something any of them needs pinned tightly.
+RUN uv pip install --no-cache -r /opt/sstimap/requirements.txt && \
+    uv pip install --no-cache --upgrade \
+    "requests>=2.34.2" "urllib3>=2.8.0" && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/commix/commix.py "$@"\n' > /usr/local/bin/commix && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/sstimap/sstimap.py "$@"\n' > /usr/local/bin/sstimap && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/graphw00f/main.py "$@"\n' > /usr/local/bin/graphw00f && \
