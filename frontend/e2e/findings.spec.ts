@@ -1,9 +1,9 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { axeResults, useTheme } from "./axe";
+import { axeResults } from "./axe";
+import { axeSweep } from "./axe-sweep";
 import { makeThroughApi } from "./make-pentest";
 import { uniqueName } from "./people";
-import { themes } from "./pages";
 import { pickOption } from "./vuetify";
 
 const VECTOR = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N";
@@ -121,32 +121,19 @@ test.describe("Pentest findings (administrator)", () => {
     await expect(page.getByRole("heading", { name: `Findings: ${name}`, level: 1 })).toBeVisible();
   });
 
-  for (const theme of themes) {
-    for (const width of [390, 1280]) {
-      test(`the list and the finding have nothing new for axe (${theme}, ${String(width)}px)`, async ({
-        page,
-        playwright,
-        baseURL,
-      }) => {
-        const name = uniqueName("axe");
-        const id = await makeThroughApi(playwright, baseURL, name);
-        await useTheme(page, theme);
-        await page.setViewportSize({ width, height: 800 });
-        await open(page, id, name);
-        await write(page, "Axe finding");
-        const list = await axeResults(page);
-        expect(list.violations.map((one) => one.id)).toEqual([]);
-        await page.getByRole("link", { name: "Axe finding" }).click();
-        await expect(
-          page.getByRole("heading", { name: /F-1 Axe finding/, level: 1 }),
-        ).toBeVisible();
-        const detail = await axeResults(page);
-        expect(detail.violations.map((one) => one.id)).toEqual([]);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        );
-        expect(overflow).toBe(false);
-      });
-    }
-  }
+  axeSweep(
+    "the list and the finding have nothing new for axe",
+    async ({ page, playwright, baseURL }) => {
+      const name = uniqueName("axe");
+      const id = await makeThroughApi(playwright, baseURL, name);
+      await open(page, id, name);
+      await write(page, "Axe finding");
+      const list = await axeResults(page);
+      expect(list.violations.map((one) => one.id)).toEqual([]);
+      await page.getByRole("link", { name: "Axe finding" }).click();
+      await expect(page.getByRole("heading", { name: /F-1 Axe finding/, level: 1 })).toBeVisible();
+      const detail = await axeResults(page);
+      expect(detail.violations.map((one) => one.id)).toEqual([]);
+    },
+  );
 });
