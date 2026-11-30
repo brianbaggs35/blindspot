@@ -33,9 +33,14 @@ ARG SSTIMAP_VERSION=v1.4
 ARG GRAPHW00F_VERSION=1.2.1
 
 # ---- Go binaries ----------------------------------------------------------------------------
-# Built from their pinned tags rather than `go install @tag`, with their vulnerable transitive
-# modules raised past their fixed version: neither project has refreshed its own go.mod recently
-# enough to clear what Trivy flags in the tagged release's go.sum.
+# Built from their pinned tags, with their vulnerable transitive modules raised past their fixed
+# version: neither project has refreshed its own go.mod recently enough to clear what Trivy flags
+# in the tagged release's go.sum. Rather than run `go get`/`go mod tidy` live at build time (a
+# version Sonar can't call "locked", since nothing fixes what they will resolve to ahead of the
+# build), this repo commits each one's already-resolved go.mod/go.sum under gomod/<tool>,
+# generated once by running that same `go get`+`go mod tidy` outside the build and copying its
+# result here. `go mod download`+`go mod verify` then check every module against those files'
+# recorded hashes before anything compiles.
 FROM ${WOLFI_IMAGE} AS go-builder
 ARG APK_REFRESH=dev
 ARG GO_PACKAGE
@@ -45,17 +50,17 @@ ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=0 GOTOOLCHAIN=auto
 
 ARG FFUF_VERSION
 WORKDIR /src/ffuf
-RUN git clone --branch "$FFUF_VERSION" --depth 1 https://github.com/ffuf/ffuf.git . && \
-    go get golang.org/x/net@v0.63.0 && \
-    go mod tidy && \
+RUN git clone --branch "$FFUF_VERSION" --depth 1 https://github.com/ffuf/ffuf.git .
+COPY docker/packs/web/gomod/ffuf/go.mod docker/packs/web/gomod/ffuf/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/ffuf .
 
 ARG DALFOX_VERSION
 WORKDIR /src/dalfox
-RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git . && \
-    go get github.com/labstack/echo/v4@v4.16.6 golang.org/x/crypto@v0.59.0 golang.org/x/mod@v0.43.0 golang.org/x/net@v0.63.0 golang.org/x/text@v0.44.0 && \
-    go mod tidy && \
+RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git .
+COPY docker/packs/web/gomod/dalfox/go.mod docker/packs/web/gomod/dalfox/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/dalfox .
 
