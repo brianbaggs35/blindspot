@@ -27,7 +27,15 @@ ARG YSOSERIAL_VERSION
 WORKDIR /src
 # Wolfi's openjdk-21 does not put javac on PATH, so JAVA_HOME is found by searching the JVM's
 # own install directory rather than `command -v javac`, which finds nothing.
+#
+# ysoserial's pom.xml pins javax.interceptor:javax.interceptor-api to "3.1", a version that was
+# never published under that groupId on Maven Central or in the jenkins repo it also declares
+# (Central's own metadata tops out at 1.2.2; this looks like a typo that has sat unnoticed in
+# the one tagged release since 2021). 1.2.2 is the newest real release and the one the pom's
+# other, Java-EE-6-era dependencies (weld-core, jboss-interceptor) were actually built against,
+# so the patch below repoints just that one dependency at it before building.
 RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
+    sed -i '/<artifactId>javax.interceptor-api<\/artifactId>/,+1 s/<version>3.1<\/version>/<version>1.2.2<\/version>/' pom.xml && \
     javac_path="$(find /usr/lib/jvm -maxdepth 3 -name javac -type f -print -quit)" && \
     test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
