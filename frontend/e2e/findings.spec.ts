@@ -1,33 +1,12 @@
 import { type Page } from "@playwright/test";
-import { ADMIN_STATE } from "./accounts";
 import { expect, test } from "./fixtures";
 import { axeResults, useTheme } from "./axe";
+import { makeThroughApi } from "./make-pentest";
 import { uniqueName } from "./people";
 import { themes } from "./pages";
 import { pickOption } from "./vuetify";
 
-const SCOPE = "https://shop.example.com";
 const VECTOR = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N";
-
-type Playwright = Parameters<Parameters<typeof test>[2]>[0]["playwright"];
-
-/** Makes a pentest straight through the API and returns its id. */
-async function makeThroughApi(playwright: Playwright, baseURL: string | undefined, name: string) {
-  const origin = new URL(baseURL ?? "").origin;
-  const admin = await playwright.request.newContext({
-    baseURL: origin,
-    storageState: ADMIN_STATE,
-    ignoreHTTPSErrors: true,
-  });
-  const made = await admin.post("/api/pentests", {
-    headers: { Origin: origin },
-    data: { name, methodology_id: "wstg", scope: { in_scope: [SCOPE] } },
-  });
-  expect(made.status()).toBe(201);
-  const { id } = (await made.json()) as { id: string };
-  await admin.dispose();
-  return id;
-}
 
 async function open(page: Page, id: string, name: string) {
   await page.goto(`/pentests/${id}/findings`);
