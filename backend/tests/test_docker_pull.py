@@ -150,6 +150,7 @@ async def test_a_refusal_from_docker_itself_is_a_failure_in_words() -> None:
     docker.pull_status = 500
     result = await pull_image(docker.engine(), REF, attempts=1)
     assert result.failure is PullFailure.REGISTRY_UNREACHABLE
+    events = docker.engine().pull_events(REF)
     with pytest.raises(DockerError):
-        async for _ in docker.engine().pull_events(REF):
+        async for _ in events:
             pass

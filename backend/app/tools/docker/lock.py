@@ -15,7 +15,7 @@ from typing import Any, cast
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 # A registry host (with an optional port) and a lower-case repository path: the shapes Docker
 # accepts, and nothing that could smuggle a query string, a space or a second reference.
-REGISTRY = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*(?::[0-9]{1,5})?", re.ASCII)
+REGISTRY = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?", re.ASCII)
 REPOSITORY = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*", re.ASCII)
 REFERENCE = re.compile(
     rf"(?P<registry>{REGISTRY.pattern})/(?P<repository>{REPOSITORY.pattern})@(?P<digest>{DIGEST.pattern})",

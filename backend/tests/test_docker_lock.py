@@ -105,8 +105,9 @@ def test_a_lock_that_is_not_right_is_refused(text: str, why: str) -> None:
 )
 def test_a_bad_optional_field_is_refused(extra: dict[str, Any], why: str) -> None:
     image = {"id": "x", "registry": "ghcr.io", "repository": "a", "digest": DIGEST} | extra
+    text = document(images=[image])
     with pytest.raises(LockError, match=why):
-        parse(document(images=[image]))
+        parse(text)
 
 
 def test_optional_fields_are_kept() -> None:
@@ -128,10 +129,12 @@ def test_optional_fields_are_kept() -> None:
 
 def test_two_images_cannot_share_an_id_or_a_reference() -> None:
     one = {"id": "x", "registry": "ghcr.io", "repository": "a", "digest": DIGEST}
+    same_id = document(images=[one, one | {"repository": "b"}])
+    same_reference = document(images=[one, one | {"id": "y"}])
     with pytest.raises(LockError, match="share a id"):
-        parse(document(images=[one, one | {"repository": "b"}]))
+        parse(same_id)
     with pytest.raises(LockError, match="share a reference"):
-        parse(document(images=[one, one | {"id": "y"}]))
+        parse(same_reference)
 
 
 def test_what_may_run_is_in_the_lock_or_on_the_allow_list() -> None:
