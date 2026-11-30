@@ -12,7 +12,10 @@
 # Run:    docker run --rm blindspot-pack-ysoserial ysoserial --help
 
 ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
-ARG JDK_PACKAGE=openjdk-21
+# The build needs an older JDK than the one it runs on: ysoserial's JenkinsListener class uses
+# java.rmi.activation, which JEP 407 removed from the JDK entirely in 17. 11 is the newest JDK
+# that still has it; the runtime JRE below stays current, since a JVM runs older bytecode fine.
+ARG JDK_PACKAGE=openjdk-11
 ARG JRE_PACKAGE=openjdk-21-jre
 ARG YSOSERIAL_VERSION=v0.0.6
 
@@ -25,17 +28,21 @@ RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" maven-3
 
 ARG YSOSERIAL_VERSION
 WORKDIR /src
-# Wolfi's openjdk-21 does not put javac on PATH, so JAVA_HOME is found by searching the JVM's
-# own install directory rather than `command -v javac`, which finds nothing.
+# Wolfi's openjdk packages do not put javac on PATH, so JAVA_HOME is found by searching the
+# JVM's own install directory rather than `command -v javac`, which finds nothing.
 #
 # ysoserial's pom.xml pins javax.interceptor:javax.interceptor-api to "3.1", a version that was
 # never published under that groupId on Maven Central or in the jenkins repo it also declares
 # (Central's own metadata tops out at 1.2.2; this looks like a typo that has sat unnoticed in
 # the one tagged release since 2021). 1.2.2 is the newest real release and the one the pom's
 # other, Java-EE-6-era dependencies (weld-core, jboss-interceptor) were actually built against,
-# so the patch below repoints just that one dependency at it before building.
+# so the patch below repoints just that one dependency at it before building. The pom also tells
+# the compiler plugin to target Java 6; the second patch raises it to 8, a target every modern
+# JDK still accepts without needing the build to track which JDK removed support for which
+# older one.
 RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
     sed -i '/<artifactId>javax.interceptor-api<\/artifactId>/,+1 s/<version>3.1<\/version>/<version>1.2.2<\/version>/' pom.xml && \
+    sed -i '/<artifactId>maven-compiler-plugin<\/artifactId>/,/<\/plugin>/ { s/<source>1.6<\/source>/<source>8<\/source>/; s/<target>1.6<\/target>/<target>8<\/target>/ }' pom.xml && \
     javac_path="$(find /usr/lib/jvm -maxdepth 3 -name javac -type f -print -quit)" && \
     test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
