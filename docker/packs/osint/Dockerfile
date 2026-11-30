@@ -31,13 +31,18 @@ ARG THEHARVESTER_VERSION
 # dependency, and the Trivy scan picks up the vulnerable setuptools wheel its ensurepip bundles
 # (CVE-2025-47273). uv's venvs carry no pip or setuptools at all, so there is nothing to patch.
 # theHarvester 4.11.1 pins exact, already-fixed versions of aiohttp, dnspython and certifi;
-# the upgrade afterwards is a plain patch/minor bump of libraries theHarvester uses through
-# their ordinary, stable APIs, not a dependency theHarvester itself needs pinned tightly.
+# the upgrade afterwards pins the same libraries to their current, already-patched exact
+# release instead, which theHarvester uses through its ordinary, stable APIs.
+#
+# theHarvester itself has no published wheel (PyPI's "theHarvester" name is an unrelated 0.0.1
+# placeholder), so it is installed from its own git tag; that install can't use uv's --no-build,
+# since one of its own transitive dependencies (shodan) also has no wheel on PyPI and needs its
+# own sdist build regardless.
 RUN uv venv --python python3 "$VIRTUAL_ENV" && \
     uv pip install --no-cache \
     "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}" && \
-    uv pip install --no-cache --upgrade \
-    "aiohttp>=3.14.5" "dnspython>=2.9.2" "certifi>=2026.11.20"
+    uv pip install --no-cache --no-build --upgrade \
+    "aiohttp==3.14.5" "dnspython==2.9.2" "certifi==2026.11.20"
 
 # ---- Runtime: the venv and nothing that built it --------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime

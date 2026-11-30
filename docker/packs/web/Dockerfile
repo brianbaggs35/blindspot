@@ -48,6 +48,7 @@ WORKDIR /src/ffuf
 RUN git clone --branch "$FFUF_VERSION" --depth 1 https://github.com/ffuf/ffuf.git . && \
     go get golang.org/x/net@v0.63.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/ffuf .
 
 ARG DALFOX_VERSION
@@ -55,6 +56,7 @@ WORKDIR /src/dalfox
 RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git . && \
     go get github.com/labstack/echo/v4@v4.16.6 golang.org/x/crypto@v0.59.0 golang.org/x/mod@v0.43.0 golang.org/x/net@v0.63.0 golang.org/x/text@v0.44.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/dalfox .
 
 # ---- Tools fetched from a pinned tag, with nothing left over to build them --------------------
@@ -90,21 +92,23 @@ ARG RETIRE_VERSION
 # dependency, and the Trivy scan picks up the vulnerable setuptools wheel its ensurepip bundles
 # (CVE-2025-47273). uv's venvs carry no pip or setuptools at all, so there is nothing to patch.
 RUN uv venv --python python3 "$VIRTUAL_ENV" && \
-    uv pip install --no-cache \
+    uv pip install --no-cache --no-build \
     "wafw00f==${WAFW00F_VERSION}" "schemathesis==${SCHEMATHESIS_VERSION}" && \
-    npm install --global "retire@${RETIRE_VERSION}" && npm cache clean --force
+    npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cache clean --force
 
 COPY --from=go-builder /root/go/bin/ /usr/local/bin/
 COPY --from=source-builder /opt/testssl /opt/testssl
 COPY --from=source-builder /opt/commix /opt/commix
 COPY --from=source-builder /opt/sstimap /opt/sstimap
 COPY --from=source-builder /opt/graphw00f /opt/graphw00f
-# SSTImap's own requirements.txt pins an old, exact requests/urllib3; the upgrade after it is a
-# plain bump of libraries SSTImap, commix and graphw00f use through their ordinary, stable HTTP
-# APIs, not something any of them needs pinned tightly.
-RUN uv pip install --no-cache -r /opt/sstimap/requirements.txt && \
-    uv pip install --no-cache --upgrade \
-    "requests>=2.34.2" "urllib3>=2.8.0" && \
+# SSTImap's own requirements.txt pins its 5 dependencies with "~=" ranges, which resolve fine but
+# aren't exact, locked versions; its requests/urllib3 floors are also old and already fixed
+# upstream. Installing the same 5 packages directly, each pinned exact, replaces both: argparse,
+# mechanize and html5lib at SSTImap's own tested versions, requests and urllib3 at their current,
+# already-patched release (commix and graphw00f use all five through ordinary, stable HTTP APIs,
+# nothing that needs them pinned any tighter than that).
+RUN uv pip install --no-cache --no-build \
+    "argparse==1.4.0" "mechanize==0.4.11" "html5lib==1.1" "requests==2.34.2" "urllib3==2.8.0" && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/commix/commix.py "$@"\n' > /usr/local/bin/commix && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/sstimap/sstimap.py "$@"\n' > /usr/local/bin/sstimap && \
     printf '#!/bin/sh\nexec /opt/pack-venv/bin/python3 /opt/graphw00f/main.py "$@"\n' > /usr/local/bin/graphw00f && \
