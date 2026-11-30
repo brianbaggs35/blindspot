@@ -4,12 +4,13 @@ import json
 import uuid
 from collections.abc import Callable
 
+import httpx
 import httpx2
 from fastapi.testclient import TestClient
 from tests.conftest import add_account, another_browser, app_of
 from tests.test_ai_api import KEY, add_provider, admin_api, resolve_to
 
-from app.ai.adapters.factory import get_http_client_factory
+from app.ai.adapters.factory import get_http_client_factory, get_ollama_transport
 from app.ai.routes import get_resolver
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -26,6 +27,12 @@ def fake_network(api: TestClient, handler: Handler) -> list[httpx2.AsyncClient]:
 
     app_of(api).dependency_overrides[get_http_client_factory] = lambda: factory
     return made
+
+
+def fake_ollama(api: TestClient, handler: Callable[[httpx.Request], httpx.Response]) -> None:
+    """Send the Ollama SDK's calls to `handler`."""
+    transport = httpx.MockTransport(handler)
+    app_of(api).dependency_overrides[get_ollama_transport] = lambda: transport
 
 
 def claude_list(request: httpx2.Request) -> httpx2.Response:
@@ -91,10 +98,11 @@ def test_a_provider_that_cannot_be_reached(api: TestClient) -> None:
     admin_api(api)
     provider = add_provider(api, kind="ollama-local", name="L", api_key=None)
 
-    def down(request: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ConnectError("refused", request=request)
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
 
-    made = fake_network(api, down)
+    made = fake_network(api, lambda _r: httpx2.Response(500))
+    fake_ollama(api, down)
     report = api.post(f"/api/providers/{provider['id']}/test").json()
     assert (report["ok"], report["failure"]) == (False, "unreachable")
     assert all(client.is_closed for client in made)
@@ -165,10 +173,12 @@ def test_fetching_fills_gaps_from_the_catalog_and_marks_local_models_free(api: T
 
     local = add_provider(api, kind="ollama-local", name="L", api_key=None)
 
-    def ollama(request: httpx2.Request) -> httpx2.Response:
+    def ollama(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/tags":
-            return httpx2.Response(200, json={"models": [{"name": "llama3.3:70b"}]})
-        return httpx2.Response(
+            return httpx.Response(
+                200, json={"models": [{"name": "llama3.3:70b", "model": "llama3.3:70b"}]}
+            )
+        return httpx.Response(
             200,
             json={
                 "capabilities": ["completion", "tools"],
@@ -176,7 +186,7 @@ def test_fetching_fills_gaps_from_the_catalog_and_marks_local_models_free(api: T
             },
         )
 
-    fake_network(api, ollama)
+    fake_ollama(api, ollama)
     found = api.post(f"/api/providers/{local['id']}/models/fetch").json()
     assert found[0]["price_source"] == "free"
     assert (found[0]["context_tokens"], found[0]["capabilities"]) == (131072, ["tools"])

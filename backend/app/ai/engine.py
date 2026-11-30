@@ -1,11 +1,11 @@
 """The Pydantic AI model for a stored provider, with prompt caching switched on, and the usage
 of a run in the app's own terms."""
 
+import httpx
 import httpx2
 from pydantic_ai.models import Model
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import (
-    OpenAIChatModel,
     OpenAIResponsesModel,
     OpenAIResponsesModelSettings,
 )
@@ -16,15 +16,24 @@ from pydantic_ai.usage import RunUsage
 
 from app.ai.adapters.anthropic import client_for as anthropic_client
 from app.ai.adapters.factory import base_url_of
+from app.ai.adapters.ollama import RUN_TIMEOUT
+from app.ai.adapters.ollama import client_for as ollama_client
 from app.ai.adapters.openai import client_for as openai_client
 from app.ai.kinds import ProviderKind
+from app.ai.ollama_model import OllamaChatModel
 from app.ai.pricing import Usage
 from app.db.models import AiProvider
 
 
-def build_model(provider: AiProvider, model_id: str, http_client: httpx2.AsyncClient) -> Model:
-    """The model to hand to an agent. Anthropic and OpenAI use their own APIs (Messages and
-    Responses); Ollama, local or cloud, uses its OpenAI-compatible chat endpoint."""
+def build_model(
+    provider: AiProvider,
+    model_id: str,
+    http_client: httpx2.AsyncClient,
+    ollama_transport: httpx.AsyncBaseTransport | None = None,
+) -> Model:
+    """The model to hand to an agent. Each provider uses its own API through its official SDK:
+    Messages for Anthropic, Responses for OpenAI and `/api/chat` for Ollama, local or cloud.
+    Ollama's SDK has its own HTTP client, so `close_model` must be called when the run is over."""
     kind = ProviderKind(provider.kind)
     base = base_url_of(provider)
     key = provider.api_key or ""
@@ -34,9 +43,15 @@ def build_model(provider: AiProvider, model_id: str, http_client: httpx2.AsyncCl
     if kind is ProviderKind.OPENAI:
         client = openai_client(base, key, http_client)
         return OpenAIResponsesModel(model_id, provider=OpenAIProvider(openai_client=client))
-    # Ollama needs no key, but the SDK insists on a non-empty one.
-    client = openai_client(f"{base}/v1", key or "ollama", http_client)
-    return OpenAIChatModel(model_id, provider=OpenAIProvider(openai_client=client))
+    client = ollama_client(base, key, transport=ollama_transport, timeout=RUN_TIMEOUT)
+    return OllamaChatModel(model_id, client, base_url=base)
+
+
+async def close_model(model: Model) -> None:
+    """Close what a model opened for itself: Ollama's SDK client. The others use the shared HTTP
+    client, which its owner closes."""
+    if isinstance(model, OllamaChatModel):
+        await model.client.close()
 
 
 def cache_settings(kind: ProviderKind, cache_key: str | None = None) -> ModelSettings:

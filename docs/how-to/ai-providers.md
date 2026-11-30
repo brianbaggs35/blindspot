@@ -76,16 +76,18 @@ are recorded in the audit trail without the key.
 
 What each kind lists:
 
-| Kind           | How                                                   | Notes                                                             |
-| -------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `anthropic`    | Models API through the official SDK, following pages  | Reports thinking and image support per model                      |
-| `openai`       | Models API through the official SDK                   | Audio, image and embedding models are left out                    |
-| `ollama-local` | `GET /api/tags`, then `POST /api/show` for each model | Capabilities and context size; embedding-only models are left out |
-| `ollama-cloud` | The same, with the key as a bearer token              | Cloud does not enforce JSON-schema output                         |
+| Kind           | How                                                           | Notes                                                             |
+| -------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `anthropic`    | Models API through the official SDK, following pages          | Reports thinking and image support per model                      |
+| `openai`       | Models API through the official SDK                           | Audio, image and embedding models are left out                    |
+| `ollama-local` | The official `ollama` SDK: `list`, then `show` for each model | Capabilities and context size; embedding-only models are left out |
+| `ollama-cloud` | The same, with the key as a bearer token                      | Cloud does not enforce JSON-schema output                         |
 
 The address is checked again on every call, because a host name can start resolving to a
-private address after it was saved. The HTTP client never follows redirects and has a 30 second
-timeout (10 to connect). The SDKs retry rate limits and server errors twice.
+private address after it was saved. The HTTP clients never follow redirects and have a 30 second
+timeout (10 to connect). The Anthropic and OpenAI SDKs retry rate limits and server errors twice.
+The Ollama SDK brings its own HTTP client, which is built the same way. It sends `Authorization`
+only with the key saved for the provider, never one it finds in the server's environment.
 
 ## The AI providers page
 
@@ -121,12 +123,15 @@ the Docker host:
 ## Running prompts
 
 `app/ai/engine.py` turns a stored provider into a Pydantic AI model: Anthropic's Messages API,
-OpenAI's Responses API, and Ollama's OpenAI-compatible chat endpoint. `cache_settings` switches
+OpenAI's Responses API, and Ollama's `/api/chat` through the official `ollama` SDK
+(`app/ai/ollama_model.py`, which gives agents tool calls, thinking, streaming and token counts).
+`cache_settings` switches
 prompt caching on: Anthropic caches the instructions, the tool definitions and the conversation
 so far; OpenAI groups a run's calls under one `prompt_cache_key`. `usage_of` turns a run's usage
 into the same terms the price catalog uses (uncached input, output, cache reads, short and long
 cache writes), taking cached tokens out of the input figure for providers that count them in it.
-Ollama reports no cached tokens through this path, so its cache reads show as zero. OpenAI's
+Ollama reports no cached tokens, so its cache reads show as zero. Ollama's SDK client has to be
+closed when a run is over (`close_model`). OpenAI's
 12-hour cache writes are not reported by Pydantic AI, and Blindspot only asks for the default
 30-minute lifetime, so they never arise.
 

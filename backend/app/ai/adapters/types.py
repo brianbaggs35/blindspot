@@ -44,3 +44,7 @@ class Adapter(Protocol):
         """The models the account can use. Also the connection test: it needs the address, the
         key and the network to be right."""
         ...
+
+    async def aclose(self) -> None:
+        """Close what the adapter itself opened (the shared HTTP client is closed by its owner)."""
+        ...

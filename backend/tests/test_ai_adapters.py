@@ -1,6 +1,5 @@
 """The provider adapters, with the network replaced by a fake transport."""
 
-import json
 from collections.abc import Callable
 
 import anthropic
@@ -11,7 +10,6 @@ import pytest
 from app.ai.adapters import anthropic as anthropic_module
 from app.ai.adapters import openai as openai_module
 from app.ai.adapters.anthropic import AnthropicAdapter
-from app.ai.adapters.ollama import OllamaAdapter, Shown, context_length
 from app.ai.adapters.openai import OpenAIAdapter, is_chat_model
 from app.ai.adapters.types import DiscoveredModel, Failure, UpstreamError
 
@@ -43,10 +41,6 @@ def openai_adapter(handler: Handler) -> OpenAIAdapter:
     return OpenAIAdapter(
         openai_module.client_for("https://api.openai.com/v1", SECRET, client(handler))
     )
-
-
-def ollama_adapter(handler: Handler, key: str | None = None) -> OllamaAdapter:
-    return OllamaAdapter("http://ollama.test:11434", key, client(handler))
 
 
 def capability(supported: bool) -> dict[str, bool]:
@@ -243,101 +237,6 @@ async def test_openai_that_cannot_be_reached() -> None:
     assert raised.value.failure is Failure.UNREACHABLE
 
 
-def ollama_server(
-    shown: dict[str, object], tags: list[str], seen: list[httpx2.Request] | None = None
-) -> Handler:
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        if seen is not None:
-            seen.append(request)
-        if request.url.path == "/api/tags":
-            return httpx2.Response(200, json={"models": [{"name": name} for name in tags]})
-        name = json.loads(request.content)["model"]
-        answer = shown[name]
-        if isinstance(answer, int):
-            return httpx2.Response(answer)
-        return httpx2.Response(200, json=answer)
-
-    return handler
-
-
-async def test_ollama_lists_models_with_what_show_says_and_skips_embedding_models() -> None:
-    seen: list[httpx2.Request] = []
-    shown: dict[str, object] = {
-        "qwen3:32b": {
-            "capabilities": ["completion", "tools", "thinking", "insert"],
-            "model_info": {"general.architecture": "qwen3", "qwen3.context_length": 40960},
-        },
-        "llava:13b": {"capabilities": ["completion", "vision"], "model_info": {}},
-        "nomic-embed-text": {"capabilities": ["embedding"], "model_info": {}},
-        "broken": 500,
-        "old": {"model_info": {"llama.context_length": 8192}},
-        "garbled": {"capabilities": "oops"},
-    }
-    handler = ollama_server(
-        shown, ["qwen3:32b", "llava:13b", "nomic-embed-text", "broken", "old", "garbled"], seen
-    )
-    found = await ollama_adapter(handler, "k").list_models()
-    assert found == [
-        DiscoveredModel("broken", "broken"),
-        DiscoveredModel("garbled", "garbled"),
-        DiscoveredModel("llava:13b", "llava:13b", None, None, ("vision",)),
-        DiscoveredModel("old", "old", 8192, None, ()),
-        DiscoveredModel("qwen3:32b", "qwen3:32b", 40960, None, ("tools", "thinking")),
-    ]
-    assert {request.headers["authorization"] for request in seen} == {"Bearer k"}
-
-
-async def test_local_ollama_sends_no_authorization() -> None:
-    seen: list[httpx2.Request] = []
-    await ollama_adapter(ollama_server({}, [], seen)).list_models()
-    assert "authorization" not in seen[0].headers
-
-
-@pytest.mark.parametrize(
-    ("status", "failure"),
-    [
-        (401, Failure.KEY_REJECTED),
-        (403, Failure.KEY_REJECTED),
-        (404, Failure.NOT_FOUND),
-        (500, Failure.PROVIDER_ERROR),
-    ],
-)
-async def test_ollama_failures_are_named(status: int, failure: Failure) -> None:
-    def handler(_request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(status, text=SECRET)
-
-    adapter = ollama_adapter(handler)
-    with pytest.raises(UpstreamError) as raised:
-        await adapter.list_models()
-    assert raised.value.failure is failure
-    assert SECRET not in raised.value.detail
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        httpx2.Response(200, content=b"not json"),
-        httpx2.Response(200, json={"models": "none"}),
-        httpx2.Response(200, json=["a"]),
-    ],
-)
-async def test_ollama_answering_nonsense_is_a_bad_response(answer: httpx2.Response) -> None:
-    adapter = ollama_adapter(lambda _request: answer)
-    with pytest.raises(UpstreamError) as raised:
-        await adapter.list_models()
-    assert raised.value.failure is Failure.BAD_RESPONSE
-
-
-async def test_ollama_that_cannot_be_reached() -> None:
-    def down(request: httpx2.Request) -> httpx2.Response:
-        raise httpx2.ConnectError("refused", request=request)
-
-    adapter = ollama_adapter(down)
-    with pytest.raises(UpstreamError) as raised:
-        await adapter.list_models()
-    assert raised.value.failure is Failure.UNREACHABLE
-
-
 async def test_the_http_client_never_follows_redirects() -> None:
     from app.ai.adapters.factory import TIMEOUT, new_http_client  # noqa: PLC0415
 
@@ -345,14 +244,6 @@ async def test_the_http_client_never_follows_redirects() -> None:
     assert http.follow_redirects is False
     assert http.timeout == TIMEOUT
     await http.aclose()
-
-
-def test_the_context_window_is_found_under_any_architecture() -> None:
-    assert context_length({"x.context_length": 4096}) == 4096
-    assert context_length({"x.context_length": 0}) is None
-    assert context_length({"x.context_length": "big"}) is None
-    assert context_length({}) is None
-    assert Shown.model_validate({}).capabilities == []
 
 
 async def test_openai_answering_with_something_that_is_not_json() -> None:

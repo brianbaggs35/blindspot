@@ -6,6 +6,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+### Changed
+
+- Ollama, local and cloud, now goes through the official `ollama` SDK, like Anthropic and OpenAI go through theirs: listing models and capabilities, and running agents and the chat (tool calls, thinking, streaming and token counts from `/api/chat`) instead of Ollama's OpenAI-compatible endpoint. The SDK never follows redirects and never sends a key the provider was not saved with.
+
 ## [0.0.3] - 2026-11-30
 
 The third version: the local tool runner, the agent techniques, mission control, the chat, the overview, CVE enrichment, white-box testing, Agent Studio and the setup wizard with Let's Encrypt.
