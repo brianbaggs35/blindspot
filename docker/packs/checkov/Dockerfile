@@ -21,11 +21,16 @@ FROM ${WOLFI_IMAGE} AS builder
 ARG APK_REFRESH=dev
 ARG PYTHON_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" py3-pip
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" uv
+ENV VIRTUAL_ENV=/opt/pack-venv UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system \
+    UV_LINK_MODE=copy
 
+# uv rather than Wolfi's py3-pip: py3-pip pulls in a second, unwanted Python (3.13) as a
+# dependency, and the Trivy scan picks up the vulnerable setuptools wheel its ensurepip bundles
+# (CVE-2025-47273). uv's venvs carry no pip or setuptools at all, so there is nothing to patch.
 ARG CHECKOV_VERSION
-RUN python3 -m venv /opt/pack-venv && \
-    /opt/pack-venv/bin/pip install --no-cache-dir "checkov==${CHECKOV_VERSION}"
+RUN uv venv --python python3 "$VIRTUAL_ENV" && \
+    uv pip install --no-cache "checkov==${CHECKOV_VERSION}"
 
 # ---- Runtime: the venv and nothing that built it ------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime

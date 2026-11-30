@@ -25,10 +25,13 @@ RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" maven-3
 
 ARG YSOSERIAL_VERSION
 WORKDIR /src
+# Wolfi's openjdk-21 does not put javac on PATH, so JAVA_HOME is found by searching the JVM's
+# own install directory rather than `command -v javac`, which finds nothing.
 RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
-    javac_path="$(readlink -f "$(command -v javac)")" && \
+    javac_path="$(find /usr/lib/jvm -maxdepth 3 -name javac -type f -print -quit)" && \
+    test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
-    export JAVA_HOME="$java_home" && \
+    export JAVA_HOME="$java_home" PATH="$java_home/bin:$PATH" && \
     mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true && \
     cp target/ysoserial-*-all.jar /opt/ysoserial.jar
 
