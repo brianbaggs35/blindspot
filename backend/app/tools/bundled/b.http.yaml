@@ -1,0 +1,10 @@
+id: b.http
+name: Web request with raw capture
+tier: builtin
+execution: builtin
+handler: rawhttp
+risk: passive
+params:
+  url: { type: target, required: true, description: "The page to request" }
+explain: "Asks for one page and records the exchange: the status, size, title and server, and the request and the answer as raw text, with the values of passwords and cookies hidden."
+could_go_wrong: "Sends one ordinary GET request (and follows redirects that stay in scope)."

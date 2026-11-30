@@ -5,7 +5,18 @@ same `ToolResult` a parser makes. A manifest names its handler (`execution: buil
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 
-from app.tools.analyzers import entropy, headers, jwt, spider, wellknown
+from app.tools.analyzers import (
+    browser,
+    discovery,
+    dnscheck,
+    entropy,
+    headers,
+    jwt,
+    rawhttp,
+    spider,
+    tlsaudit,
+    wellknown,
+)
 from app.tools.analyzers.fetch import Fetched, Fetcher, FetchError
 from app.tools.parsers.schema import ToolResult
 
@@ -27,6 +38,11 @@ HANDLERS: dict[str, Handler] = {
     "wellknown": wellknown.run,
     "spider": spider.run,
     "entropy": entropy.run,
+    "dnscheck": dnscheck.run,
+    "discovery": discovery.run,
+    "tlsaudit": tlsaudit.run,
+    "rawhttp": rawhttp.run,
+    "browser": browser.run,
 }
 
 __all__ = ["HANDLERS", "FetchError", "Fetched", "Fetcher", "Handler"]

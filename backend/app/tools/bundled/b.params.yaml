@@ -1,0 +1,19 @@
+id: b.params
+name: Hidden parameter and path discovery
+tier: builtin
+execution: builtin
+handler: discovery
+risk: active
+params:
+  url: { type: target, required: true, description: "The page, or the site, to look at" }
+  mode:
+    {
+      type: enum,
+      values: [parameters, paths],
+      default: parameters,
+      description: "Look for parameters the page reads, or for paths the site does not link",
+    }
+  max_requests:
+    { type: integer, minimum: 10, maximum: 300, default: 100, description: "Most requests to send" }
+explain: "Finds parameters a page reads without showing them (debug, admin, id, redirect) by comparing its answers, or common files and folders a site does not link (backups, .env, .git, API docs), and says which ones should not be public."
+could_go_wrong: "Sends up to 300 ordinary GET requests, with made-up values for the parameters. It never changes data, but a page that logs or acts on a GET request will see them."
