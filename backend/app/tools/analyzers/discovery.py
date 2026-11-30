@@ -18,6 +18,7 @@ from app.tools.analyzers.fetch import Fetched, Fetcher, FetchError
 from app.tools.parsers.base import Collector, clip
 from app.tools.parsers.schema import Confidence, HttpResponse, Issue, Severity, ToolResult
 
+TOOL: Final = "b.params"
 MAX_REQUESTS: Final = 300
 BATCH: Final = 20
 # Answers vary a little (a clock, a token): a change is only a change past this.
@@ -428,12 +429,12 @@ async def find_parameters(url: str, fetcher: Fetcher, budget: Budget) -> ToolRes
         again = await fetcher.get(with_query(url, {"bsnoise": "2"}))
     except FetchError as error:
         found.warn(str(error))
-        return ToolResult(tool="b.params", parser="builtin", warnings=found.warnings)
+        return ToolResult(tool=TOOL, parser="builtin", warnings=found.warnings)
     budget.take()
     budget.take()
     if differs(base, again):
         found.warn("The page changes by itself, so changes cannot be told from noise.")
-        return ToolResult(tool="b.params", parser="builtin", warnings=found.warnings)
+        return ToolResult(tool=TOOL, parser="builtin", warnings=found.warnings)
     finder = Finder(url, base, fetcher, budget)
     names = list(dict.fromkeys(PARAMETERS))
     complete = True
@@ -449,7 +450,7 @@ async def find_parameters(url: str, fetcher: Fetcher, budget: Budget) -> ToolRes
     for name, how in finder.found:
         found.add(issues, _issue(url, name, how))
     return ToolResult(
-        tool="b.params",
+        tool=TOOL,
         parser="builtin",
         http=[
             HttpResponse(
@@ -473,7 +474,7 @@ async def find_paths(url: str, fetcher: Fetcher, budget: Budget) -> ToolResult:
         missing = await fetcher.get(root + "bs-no-such-page-7f3a")
     except FetchError as error:
         found.warn(str(error))
-        return ToolResult(tool="b.params", parser="builtin", warnings=found.warnings)
+        return ToolResult(tool=TOOL, parser="builtin", warnings=found.warnings)
     budget.take()
     http: list[HttpResponse] = []
     issues: list[Issue] = []
@@ -516,7 +517,7 @@ async def find_paths(url: str, fetcher: Fetcher, budget: Budget) -> ToolResult:
                 ),
             )
     return ToolResult(
-        tool="b.params",
+        tool=TOOL,
         parser="builtin",
         http=http,
         issues=issues,

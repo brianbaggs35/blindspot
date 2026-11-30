@@ -29,7 +29,10 @@ from app.tools.analyzers.fetch import Fetcher
 from app.tools.parsers.schema import Confidence, Issue, Severity, TlsFinding, ToolResult
 
 DEFAULT_PORT: Final = 443
-OLD_VERSIONS: Final = ("SSL 2.0", "SSL 3.0", "TLS 1.0", "TLS 1.1")
+TLS_1_0: Final = "TLS 1.0"
+TLS_1_2: Final = "TLS 1.2"
+TLS_1_3: Final = "TLS 1.3"
+OLD_VERSIONS: Final = ("SSL 2.0", "SSL 3.0", TLS_1_0, "TLS 1.1")
 EXPIRY_WARNING_DAYS: Final = 30
 MIN_RSA_BITS: Final = 2048
 MIN_EC_BITS: Final = 224
@@ -55,10 +58,10 @@ SCANS: Final = (
 VERSION_OF: Final = {
     "ssl_2_0_cipher_suites": "SSL 2.0",
     "ssl_3_0_cipher_suites": "SSL 3.0",
-    "tls_1_0_cipher_suites": "TLS 1.0",
+    "tls_1_0_cipher_suites": TLS_1_0,
     "tls_1_1_cipher_suites": "TLS 1.1",
     "tls_1_2_cipher_suites": "TLS 1.2",
-    "tls_1_3_cipher_suites": "TLS 1.3",
+    "tls_1_3_cipher_suites": TLS_1_3,
 }
 
 
@@ -250,9 +253,9 @@ def judge_versions(report: TlsReport) -> list[TlsFinding]:
                     port,
                 )
             )
-    if not report.versions.get("TLS 1.3") and "TLS 1.3" not in report.unfinished:
+    if not report.versions.get(TLS_1_3) and TLS_1_3 not in report.unfinished:
         found.append(_finding(Severity.LOW, "no_tls_1_3", "TLS 1.3 is not offered.", host, port))
-    if not report.versions.get("TLS 1.2") and not report.versions.get("TLS 1.3"):
+    if not report.versions.get(TLS_1_2) and not report.versions.get(TLS_1_3):
         found.append(
             _finding(
                 Severity.HIGH,
@@ -432,7 +435,7 @@ def judge_flaws(report: TlsReport) -> list[TlsFinding]:
                 port,
             )
         )
-    if report.fallback_scsv is False and report.versions.get("TLS 1.0"):
+    if report.fallback_scsv is False and report.versions.get(TLS_1_0):
         found.append(
             _finding(
                 Severity.LOW,

@@ -8,12 +8,12 @@
   };
   const wrapSetter = (proto, name, label) => {
     const d = Object.getOwnPropertyDescriptor(proto, name);
-    if (!d || !d.set) return;
+    if (!d?.set) return;
     Object.defineProperty(proto, name, {
       ...d,
       set(v) {
         note(label, v);
-        return d.set.call(this, v);
+        d.set.call(this, v);
       },
     });
   };

@@ -204,13 +204,17 @@ class Text:
 
 
 async def test_the_resolver_answers_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeResolver.answers = {
-        "a.example|A": [Text("1.2.3.4")],
-        "b.example|A": dns.resolver.NXDOMAIN(),
-        "c.example|A": dns.resolver.NoAnswer(),
-        "d.example|A": dns.exception.Timeout(),
-        "e.example|A": OSError("network is down"),
-    }
+    monkeypatch.setattr(
+        FakeResolver,
+        "answers",
+        {
+            "a.example|A": [Text("1.2.3.4")],
+            "b.example|A": dns.resolver.NXDOMAIN(),
+            "c.example|A": dns.resolver.NoAnswer(),
+            "d.example|A": dns.exception.Timeout(),
+            "e.example|A": OSError("network is down"),
+        },
+    )
     monkeypatch.setattr(dns.asyncresolver, "Resolver", FakeResolver)
     got = [await dnscheck.ask(f"{x}.example", "A") for x in "abcde"]
     assert got == [
