@@ -22,18 +22,21 @@ FROM ${WOLFI_IMAGE} AS builder
 ARG APK_REFRESH=dev
 ARG PYTHON_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" py3-pip git
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" uv git
+ENV VIRTUAL_ENV=/opt/pack-venv UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system \
+    UV_LINK_MODE=copy
 
 ARG THEHARVESTER_VERSION
-# A venv rather than --break-system-packages: Wolfi's python-3.14 marks the system install
-# externally managed, same as the app image's own Python (Dockerfile, python stage).
+# uv rather than Wolfi's py3-pip: py3-pip pulls in a second, unwanted Python (3.13) as a
+# dependency, and the Trivy scan picks up the vulnerable setuptools wheel its ensurepip bundles
+# (CVE-2025-47273). uv's venvs carry no pip or setuptools at all, so there is nothing to patch.
 # theHarvester 4.11.1 pins exact, already-fixed versions of aiohttp, dnspython and certifi;
 # the upgrade afterwards is a plain patch/minor bump of libraries theHarvester uses through
 # their ordinary, stable APIs, not a dependency theHarvester itself needs pinned tightly.
-RUN python3 -m venv /opt/pack-venv && \
-    /opt/pack-venv/bin/pip install --no-cache-dir \
+RUN uv venv --python python3 "$VIRTUAL_ENV" && \
+    uv pip install --no-cache \
     "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}" && \
-    /opt/pack-venv/bin/pip install --no-cache-dir --upgrade \
+    uv pip install --no-cache --upgrade \
     "aiohttp>=3.14.5" "dnspython>=2.9.2" "certifi>=2026.11.20"
 
 # ---- Runtime: the venv and nothing that built it --------------------------------------------
