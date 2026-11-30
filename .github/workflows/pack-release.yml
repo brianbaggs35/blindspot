@@ -1,0 +1,315 @@
+# Publishes the Docker tool pack images (BLI-28) and records their digests in
+# backend/app/tools/images.lock.json.
+#
+# Each pack is built, scanned and smoke tested for each CPU (amd64 and arm64, each on a runner of
+# its own, so neither is emulated, the same as release.yml). Only when both pass is each image
+# pushed, and the two are joined into one multi-platform image tagged `latest`, with a signed
+# build provenance and an SBOM for it (GitHub's own Sigstore-based attestation, the same mechanism
+# release.yml uses for the main image; BLI-28 calls this "cosign signatures", and this is that
+# same signing, not a separate cosign-CLI step). The real digest a pack publishes at is then
+# written into images.lock.json: only this workflow may, since only it knows a just-published
+# digest is real; it proposes the change as a pull request rather than pushing to master directly.
+#
+# Runs when a pack's own files change on master, and can be run by hand for a pack that needs
+# rebuilding (an upstream version bump, a Trivy finding fixed) without changing anything else.
+name: Tool pack release
+
+on:
+  push:
+    branches: [master]
+    paths: ["docker/packs/**"]
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: pack-release-${{ github.ref }}
+  cancel-in-progress: false
+
+# Actions are pinned to full commit SHAs so a moved or hijacked tag can't change what runs.
+jobs:
+  build:
+    name: Build and test (${{ matrix.pack }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # push the image to ghcr.io
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: [recon, web, osint, ysoserial, checkov]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/blindspot-pack-${{ matrix.pack }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Today's date, to refresh cached OS packages daily
+        id: date
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/packs/${{ matrix.pack }}/Dockerfile
+          target: runtime
+          platforms: ${{ matrix.platform }}
+          load: true
+          tags: blindspot-pack-${{ matrix.pack }}:release
+          provenance: false
+          sbom: false
+          build-args: |
+            APK_REFRESH=${{ steps.date.outputs.today }}
+
+      - name: Trivy scan of the image
+        id: trivy-image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: image
+          image-ref: blindspot-pack-${{ matrix.pack }}:release
+          trivyignores: .trivyignore.yaml
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy-image.sarif
+          exit-code: "1"
+        continue-on-error: true
+
+      - name: Show the image scan findings
+        if: ${{ steps.trivy-image.outcome == 'failure' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: blindspot-pack-${{ matrix.pack }}:release
+          trivyignores: .trivyignore.yaml
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+
+      # A pack with a known high or critical vulnerability that has a fix isn't published.
+      - name: Enforce the Trivy scan threshold
+        env:
+          IMAGE_SCAN_OUTCOME: ${{ steps.trivy-image.outcome }}
+        run: ./.github/scripts/trivy-report.sh "pack-${{ matrix.pack }}" "$IMAGE_SCAN_OUTCOME" trivy-image.sarif
+
+      - name: List what's in the image (SBOM)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: blindspot-pack-${{ matrix.pack }}:release
+          format: spdx-json
+          output: sbom-${{ matrix.pack }}-${{ matrix.arch }}.spdx.json
+
+      - name: Every tool starts and prints something
+        run: ./.github/scripts/pack-smoke-test.sh blindspot-pack-${{ matrix.pack }}:release ${{ matrix.pack == 'recon' && 'subfinder:-version dnsx:-version httpx:-version katana:-version tlsx:-version naabu:-version' || matrix.pack == 'web' && 'ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version retire:--version commix:--help sstimap:--help graphw00f:--help' || matrix.pack == 'osint' && 'theHarvester:--help' || matrix.pack == 'ysoserial' && 'ysoserial:' || 'checkov:--version' }}
+
+      # The same build again, from the layers just built and tested, so what's pushed is what
+      # was scanned.
+      - name: Push the image by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/packs/${{ matrix.pack }}/Dockerfile
+          target: runtime
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false
+          sbom: false
+          build-args: |
+            APK_REFRESH=${{ steps.date.outputs.today }}
+
+      - name: Check the pushed image is the one that was tested
+        env:
+          TESTED: ${{ steps.build.outputs.imageid }}
+          PUSHED: ${{ steps.push.outputs.imageid }}
+        run: |
+          echo "tested: $TESTED"
+          echo "pushed: $PUSHED"
+          if [[ -z "$TESTED" || "$TESTED" != "$PUSHED" ]]; then
+            echo "::error::The image that was pushed isn't the one that was scanned and tested."
+            exit 1
+          fi
+
+      - name: Keep the image's digest for the next job
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir "digests-${{ matrix.pack }}-${{ matrix.arch }}"
+          echo "$DIGEST" > "digests-${{ matrix.pack }}-${{ matrix.arch }}/digest"
+
+      - name: Upload the image's digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.pack }}-${{ matrix.arch }}
+          path: digests-${{ matrix.pack }}-${{ matrix.arch }}/digest
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.pack }}-${{ matrix.arch }}
+          path: sbom-${{ matrix.pack }}-${{ matrix.arch }}.spdx.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish (${{ matrix.pack }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # tag the image in ghcr.io
+      id-token: write # sign the attestations
+      attestations: write # store the attestations
+    strategy:
+      matrix:
+        pack: [recon, web, osint, ysoserial, checkov]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/blindspot-pack-${{ matrix.pack }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Download the images' digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-${{ matrix.pack }}-*
+          path: digests
+          merge-multiple: false
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Join the images into one multi-platform image
+        id: join
+        run: |
+          amd64="$(cat "digests/digest-${{ matrix.pack }}-amd64/digest")"
+          arm64="$(cat "digests/digest-${{ matrix.pack }}-arm64/digest")"
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$amd64" "$IMAGE@$arm64"
+          docker buildx imagetools inspect "$IMAGE:latest" --raw |
+            jq --exit-status '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort == ["linux/amd64", "linux/arm64"]' >/dev/null
+          echo "index=$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
+
+      - name: Sign the build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.join.outputs.index }}
+          push-to-registry: false
+
+      - name: Keep the published digest for the lock update
+        env:
+          PACK: ${{ matrix.pack }}
+          INDEX: ${{ steps.join.outputs.index }}
+        run: |
+          mkdir "published-$PACK"
+          echo "$INDEX" > "published-$PACK/digest"
+
+      - name: Upload the published digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-${{ matrix.pack }}
+          path: published-${{ matrix.pack }}/digest
+          if-no-files-found: error
+          retention-days: 1
+
+  update-lock:
+    name: Propose the images.lock.json update
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the update branch
+      pull-requests: write # open the pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+
+      - name: Download the published digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: published-*
+          path: published
+          merge-multiple: false
+
+      - name: Update the lock file
+        run: |
+          set -euo pipefail
+          declare -A repos=(
+            [recon]=blindspot-pack-recon
+            [web]=blindspot-pack-web
+            [osint]=blindspot-pack-osint
+            [ysoserial]=blindspot-pack-ysoserial
+            [checkov]=blindspot-pack-checkov
+          )
+          for pack in "${!repos[@]}"; do
+            digest="$(cat "published/published-$pack/digest")"
+            ./.github/scripts/pack-lock-update.sh \
+              backend/app/tools/images.lock.json \
+              "pack-$pack" \
+              ghcr.io \
+              "${{ github.repository_owner }}/${repos[$pack]}" \
+              "$digest"
+          done
+
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: pack-images-lock-update-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- backend/app/tools/images.lock.json; then
+            echo "The lock file already names today's digests; nothing to propose."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add backend/app/tools/images.lock.json
+          git commit -m "BLI-28 Record the published tool pack digests in images.lock.json"
+          git push -u origin "$BRANCH"
+          cat >pr-body.md <<EOF
+          Each tool pack image was rebuilt, scanned, signed and pushed by the [Tool pack release](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) run triggered by ${{ github.sha }}. This updates \`images.lock.json\` with the digests it just published, so the running app can pull them.
+
+          Opened automatically; no Claude session wrote this pull request.
+          EOF
+          gh api "repos/${{ github.repository }}/pulls" -X POST \
+            -f title="BLI-28 Record the published tool pack digests in images.lock.json" \
+            -f head="$BRANCH" \
+            -f base="master" \
+            -f "body=@pr-body.md"

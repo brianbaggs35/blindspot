@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+#
+# The ysoserial pack: payload generator for the WSTG deserialization tests. ysoserial has had
+# one tagged release (v0.0.6) since 2021, so there is nothing newer to pin to; it is built from
+# that tag with Maven rather than trusting a prebuilt jar from anywhere. Built on Chainguard's
+# Wolfi, the same base as the app image (BLI-6).
+#
+# ysoserial only generates a payload; it never deserializes one, so this pack carries no risk of
+# the gadget chains it builds actually running inside Blindspot's own container.
+#
+# Build:  docker build -f docker/packs/ysoserial/Dockerfile -t blindspot-pack-ysoserial .
+# Run:    docker run --rm blindspot-pack-ysoserial ysoserial --help
+
+ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
+ARG JDK_PACKAGE=openjdk-21
+ARG JRE_PACKAGE=openjdk-21-jre
+ARG YSOSERIAL_VERSION=v0.0.6
+
+# ---- Build the jar from source ---------------------------------------------------------------
+FROM ${WOLFI_IMAGE} AS builder
+ARG APK_REFRESH=dev
+ARG JDK_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" maven-3.9 git
+
+ARG YSOSERIAL_VERSION
+WORKDIR /src
+RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
+    mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true && \
+    cp target/ysoserial-*-all.jar /opt/ysoserial.jar
+
+# ---- Runtime: the JRE and the jar, nothing that built it --------------------------------------
+FROM ${WOLFI_IMAGE} AS runtime
+ARG APK_REFRESH=dev
+ARG JRE_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JRE_PACKAGE" ca-certificates
+
+COPY --from=builder /opt/ysoserial.jar /opt/ysoserial.jar
+RUN printf '#!/bin/sh\nexec java -jar /opt/ysoserial.jar "$@"\n' > /usr/local/bin/ysoserial && \
+    chmod +x /usr/local/bin/ysoserial
+
+ENV HOME=/tmp
+USER 65532:65532
