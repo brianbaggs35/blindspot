@@ -58,18 +58,23 @@ watch(wantedKey, () => {
 
 async function loadModels() {
   try {
-    const found: { title: string; value: string }[] = [];
-    for (const provider of await api<Provider[]>("GET", "/api/providers")) {
-      if (!provider.enabled) continue;
-      for (const model of await api<ProviderModel[]>(
-        "GET",
-        `/api/providers/${provider.id}/models`,
-      )) {
-        if (model.enabled) {
-          found.push({ title: `${provider.name} ${model.display_name}`, value: model.id });
-        }
-      }
-    }
+    const providers = (await api<Provider[]>("GET", "/api/providers")).filter(
+      (provider) => provider.enabled,
+    );
+    const lists = await Promise.all(
+      providers.map(async (provider) => ({
+        provider,
+        models: await api<ProviderModel[]>("GET", `/api/providers/${provider.id}/models`),
+      })),
+    );
+    const found = lists.flatMap(({ provider, models: listed }) =>
+      listed
+        .filter((model) => model.enabled)
+        .map((model) => ({
+          title: `${provider.name} ${model.display_name}`,
+          value: model.id,
+        })),
+    );
     models.value = found;
   } catch {
     modelsFailed.value = true;

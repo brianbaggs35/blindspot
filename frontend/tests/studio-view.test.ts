@@ -101,6 +101,14 @@ describe("Agent Studio: what an agent is programmed with", () => {
     expect(text).not.toContain("What it must answer with");
   });
 
+  it("says so when a test has no playbook and no tools of its own", async () => {
+    const found = agent({ playbook: null, tools: [], prompts: [], prompt_parts: [] });
+    const { wrapper } = await studio({ [`GET ${AGENT}`]: { json: found } });
+    const text = read(wrapper);
+    expect(text).toContain("This test has no tools of its own.");
+    expect(text).not.toContain("Safe steps");
+  });
+
   it("shows ordinary code for the commander, with nothing to change", async () => {
     const { wrapper } = await studio(
       {

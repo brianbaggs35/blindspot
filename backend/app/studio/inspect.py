@@ -229,6 +229,16 @@ def tools_of(registry: Registry, test: Test, resolved: Resolved) -> list[ToolOut
     return out
 
 
+def explained(registry: Registry, names: list[str]) -> dict[str, str]:
+    """What each tool that is installed says it does, by its id."""
+    found: dict[str, str] = {}
+    for name in names:
+        tool = registry.get(name)
+        if tool is not None:
+            found[tool.manifest.id] = tool.manifest.explain
+    return found
+
+
 def fields_of(resolved: Resolved) -> list[FieldOut]:
     values: dict[str, Any] = {
         "tools": resolved.tools,
@@ -293,11 +303,7 @@ async def first_request(
         pentest=pentest,
         test=test,
         max_risk=pentest.rules["max_risk"],
-        tools={
-            tool.manifest.id: tool.manifest.explain
-            for name in resolved.tools
-            if (tool := registry.get(name)) is not None
-        },
+        tools=explained(registry, resolved.tools),
         history=[],
         facts=[],
         steps_left=budget.steps_per_test,

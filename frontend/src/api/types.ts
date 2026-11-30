@@ -530,10 +530,12 @@ export interface AgentStats {
   active: boolean;
 }
 
+export type AgentKind = "commander" | "category" | "test";
+
 export interface AgentNode {
   id: string;
   name: string;
-  kind: "commander" | "category" | "test";
+  kind: AgentKind;
   risk_class: RiskClass | null;
   tools: string[];
   stats: AgentStats;
@@ -634,7 +636,7 @@ export interface Mission {
 export interface MissionTask {
   id: string;
   parent_id: string | null;
-  kind: "commander" | "category" | "test";
+  kind: AgentKind;
   ref: string;
   name: string;
   phase: number;
@@ -979,7 +981,7 @@ export interface StudioLayer {
 }
 
 export interface StudioAgent {
-  kind: "commander" | "category" | "test";
+  kind: AgentKind;
   id: string;
   name: string;
   about: string;

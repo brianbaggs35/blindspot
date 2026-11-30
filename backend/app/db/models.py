@@ -661,7 +661,7 @@ class Mission(UUIDPrimaryKey, Timestamps, CreatedBy, Base):
     stop_reason: Mapped[str] = mapped_column(Text, default="", server_default="")
     # The version of each agent prompt this mission started with, so a later change to a prompt
     # never changes a mission that is already running.
-    prompts: Mapped[Any] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    prompts: Mapped[Any] = mapped_column(JSONB, default=dict, server_default=EMPTY_OBJECT)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
@@ -789,9 +789,7 @@ class AgentConfig(UUIDPrimaryKey, CreatedBy, Base):
     level: Mapped[str] = mapped_column(String(12))
     key: Mapped[str] = mapped_column(String(80))
     version: Mapped[int] = mapped_column(Integer)
-    config: Mapped[dict[str, Any]] = mapped_column(
-        JSONB, default=dict, server_default=text("'{}'::jsonb")
-    )
+    config: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default=EMPTY_OBJECT)
     note: Mapped[str] = mapped_column(String(200), default="", server_default="")
     created_by_name: Mapped[str | None] = mapped_column(String(64), default=None)
     rolled_back_from: Mapped[int | None] = mapped_column(Integer, default=None)
