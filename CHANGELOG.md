@@ -6,6 +6,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-11-30
+
+The third version: the local tool runner, the agent techniques, mission control, the chat, the overview, CVE enrichment, white-box testing, Agent Studio and the setup wizard with Let's Encrypt.
+
 ### Changed
 
 - SonarQube setup: two test files no longer contain a literal replacement character (Sonar warned about invalid UTF-8; they now write it as an escape), the test folders are named in `sonar-project.properties`, and the YAML and JSON analysers and two secret-detection rules Sonar offers behind feature flags are switched on.
@@ -66,6 +70,7 @@ The first version: the foundation of the platform. It has the container, sign-in
 - **Pentests**: create, edit, clone, archive, trash, restore, export and import; a scope compiler that refuses ranges and addresses it must never allow; an authorization gate and status lifecycle (permission statement kept with who agreed, when and from where); a per-pentest checklist with status, notes, evidence links and custom tests; authorization warnings in the forms and a launch dialog that lists what will run.
 - **Documentation**: the platform plan, research notes, a guide for each part, the logo, and the Apache License 2.0.
 
-[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.2...HEAD
+[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.3...HEAD
+[0.0.3]: https://github.com/brianbaggs35/blindspot/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/brianbaggs35/blindspot/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/brianbaggs35/blindspot/releases/tag/v0.0.1
