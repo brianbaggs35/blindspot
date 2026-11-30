@@ -115,8 +115,9 @@ def test_a_path_that_leads_outside_the_code_refuses_the_whole_archive(
 
 def test_a_path_that_is_too_long_or_too_deep_is_refused(tmp_path: Path) -> None:
     for name in ("a/" * 41 + "f.py", "f" * 300 + ".py", "d/" + "x" * 600):
+        data = zipped({name: "1"})
         with pytest.raises(ArchiveError, match="leads outside"):
-            unpack(zipped({name: "1"}), tmp_path)
+            unpack(data, tmp_path)
 
 
 def test_links_and_devices_are_skipped_not_followed(tmp_path: Path) -> None:
@@ -160,25 +161,30 @@ def test_what_is_written_is_counted_not_what_the_archive_claims(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(archive, "MAX_FILE_BYTES", 1000)
+    big = zipped({"big.txt": "a" * 5000})
     with pytest.raises(ArchiveError, match="more than the code may hold"):
-        unpack(zipped({"big.txt": "a" * 5000}), tmp_path)
+        unpack(big, tmp_path)
     monkeypatch.setattr(archive, "MAX_FILE_BYTES", 10_000)
     monkeypatch.setattr(archive, "MAX_UNPACKED_BYTES", 1500)
+    two = zipped({"a.txt": "a" * 1000, "b.txt": "b" * 1000})
     with pytest.raises(ArchiveError, match="more than the code may hold"):
-        unpack(zipped({"a.txt": "a" * 1000, "b.txt": "b" * 1000}), tmp_path / "two")
+        unpack(two, tmp_path / "two")
 
 
 def test_too_many_files_are_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(archive, "MAX_FILES", 2)
+    three = zipped({"a": "1", "b": "2", "c": "3"})
+    five = zipped({str(n): "1" for n in range(5)})
     with pytest.raises(ArchiveError, match="too many files"):
-        unpack(zipped({"a": "1", "b": "2", "c": "3"}), tmp_path)
+        unpack(three, tmp_path)
     with pytest.raises(ArchiveError, match="too many files"):
-        unpack(zipped({str(n): "1" for n in range(5)}), tmp_path / "many")
+        unpack(five, tmp_path / "many")
 
 
 def test_an_archive_with_no_files_is_refused(tmp_path: Path) -> None:
+    data = zipped({".git/config": "x"})
     with pytest.raises(ArchiveError, match="no files"):
-        unpack(zipped({".git/config": "x"}), tmp_path)
+        unpack(data, tmp_path)
 
 
 def test_unpacked_files_can_be_read_and_nothing_is_executable(tmp_path: Path) -> None:
@@ -250,8 +256,7 @@ def test_a_path_that_got_past_the_name_check_still_cannot_be_written_outside(
     tmp_path: Path,
 ) -> None:
     member = archive.Member("x", is_dir=False, is_file=True, open=lambda: io.BytesIO(b"x"))
+    root, path, found = tmp_path.resolve(), PurePosixPath("../x"), archive.Unpacked()
     with pytest.raises(ArchiveError, match="leads outside"):
-        archive._place(  # pyright: ignore[reportPrivateUsage]
-            member, tmp_path.resolve(), PurePosixPath("../x"), archive.Unpacked()
-        )
+        archive._place(member, root, path, found)  # pyright: ignore[reportPrivateUsage]
     assert not (tmp_path.parent / "x").exists()
