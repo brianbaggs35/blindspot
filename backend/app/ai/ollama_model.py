@@ -11,13 +11,18 @@ from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 import ollama
 from pydantic_ai import ModelHTTPError, RunContext
 from pydantic_ai._utils import generate_tool_call_id
-from pydantic_ai.exceptions import ModelConnectionError, ModelTimeoutError, UserError
+from pydantic_ai.exceptions import (
+    ModelAPIError,
+    ModelConnectionError,
+    ModelTimeoutError,
+    UserError,
+)
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -40,7 +45,7 @@ from pydantic_ai.models import (
     check_allow_model_requests,
 )
 from pydantic_ai.profiles import ModelProfile, ModelProfileSpec
-from pydantic_ai.settings import ModelSettings
+from pydantic_ai.settings import ModelSettingName, ModelSettings
 from pydantic_ai.usage import RequestUsage
 
 PROVIDER = "ollama"
@@ -98,7 +103,7 @@ def parts_of(message: ollama.Message) -> list[ModelResponsePart]:
     return parts
 
 
-def error_of(model_name: str, error: Exception) -> Exception:
+def error_of(model_name: str, error: Exception) -> ModelAPIError:
     """The SDK's and the transport's errors, as Pydantic AI names them. Only the status and
     Ollama's own text are kept: a request is never echoed back, because it holds the prompt."""
     if isinstance(error, ollama.ResponseError):
@@ -136,7 +141,7 @@ def tool_definition(name: str, description: str | None, parameters: object) -> d
 class OllamaChatModel(Model[ollama.AsyncClient]):
     """A model served by Ollama, called through the SDK's `AsyncClient`."""
 
-    unsupported_settings = frozenset(
+    unsupported_settings: ClassVar[frozenset[ModelSettingName]] = frozenset(
         {
             "timeout",
             "max_retries",
