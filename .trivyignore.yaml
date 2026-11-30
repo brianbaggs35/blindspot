@@ -1,6 +1,109 @@
 # Findings Trivy should not fail on. Each entry needs a reason and an expiry date, so nothing is
 # ignored forever by accident. Empty means everything is fixed or has no fix available.
-vulnerabilities: []
+vulnerabilities:
+  # ysoserial.jar deliberately bundles these exact old, vulnerable library versions (guava,
+  # vaadin-server, commons-beanutils, commons-fileupload, commons-io, commons-collections4,
+  # clojure, plexus-utils, jboss-remoting, xnio-api, jenkins-ci remoting, jsoup, slf4j-ext): its
+  # whole purpose is building deserialization gadget chains out of the specific classes and
+  # methods those old versions contain, and a newer, patched version would not have the gadget.
+  # ysoserial only generates payloads; it never deserializes one, so the vulnerable code in the
+  # jar is never itself executed against attacker-controlled input inside this pack image.
+  - id: CVE-2026-102554
+    paths: ["opt/ysoserial.jar"]
+    statement: "guava 15.0 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2020-36320
+    paths: ["opt/ysoserial.jar"]
+    statement: "vaadin-server 7.7.14 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2014-0114
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-beanutils 1.9.2 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2019-10086
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-beanutils 1.9.2 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2025-48734
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-beanutils 1.9.2 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2016-1000031
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-fileupload 1.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2013-2186
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-fileupload 1.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2014-0050
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-fileupload 1.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2016-3092
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-fileupload 1.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2023-24998
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-fileupload 1.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2025-48976
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-fileupload 1.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2024-47554
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-io 2.6 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2015-7501
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-collections4 4.0 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2015-6420
+    paths: ["opt/ysoserial.jar"]
+    statement: "commons-collections4 4.0 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2017-20189
+    paths: ["opt/ysoserial.jar"]
+    statement: "clojure 1.8.0 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2024-22871
+    paths: ["opt/ysoserial.jar"]
+    statement: "clojure 1.8.0 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2022-4244
+    paths: ["opt/ysoserial.jar"]
+    statement: "plexus-utils 3.0.20 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2025-67030
+    paths: ["opt/ysoserial.jar"]
+    statement: "plexus-utils 3.0.20 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2020-35510
+    paths: ["opt/ysoserial.jar"]
+    statement: "jboss-remoting 4.0.19.Final is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2023-5685
+    paths: ["opt/ysoserial.jar"]
+    statement: "xnio-api 3.3.4.Final is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2024-43044
+    paths: ["opt/ysoserial.jar"]
+    statement: "jenkins-ci remoting 2.55 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2021-37714
+    paths: ["opt/ysoserial.jar"]
+    statement: "jsoup 1.8.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2026-75140
+    paths: ["opt/ysoserial.jar"]
+    statement: "jsoup 1.8.3 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
+  - id: CVE-2018-8088
+    paths: ["opt/ysoserial.jar"]
+    statement: "slf4j-ext 1.7.2 is pinned on purpose to build a gadget chain; see the file header comment."
+    expired_at: 2027-06-01
 misconfigurations:
   # The container's entrypoint and its process supervisor run as root so that each service can be
   # started as its own user (the API and PostgreSQL never run as root, and nginx only as its master). The container runs
