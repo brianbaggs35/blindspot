@@ -261,8 +261,12 @@ async def test_a_server_that_is_down_or_slow_is_a_connection_error(
     with pytest.raises(error):
         await agent.run("hi")
     with pytest.raises(error):
-        async with agent.run_stream("hi") as streamed:
-            await streamed.get_output()
+        await streamed_output(agent)
+
+
+async def streamed_output(agent: Agent[None, str]) -> str:
+    async with agent.run_stream("hi") as streamed:
+        return await streamed.get_output()
 
 
 async def test_an_error_in_the_middle_of_a_stream_is_a_model_error() -> None:
@@ -274,14 +278,14 @@ async def test_an_error_in_the_middle_of_a_stream_is_a_model_error() -> None:
     )
     agent = Agent(served(sent))
     with pytest.raises(ModelHTTPError):
-        async with agent.run_stream("hi") as streamed:
-            await streamed.get_output()
+        await streamed_output(agent)
 
 
 async def test_only_text_is_sent() -> None:
     agent = Agent(served(Sent()))
+    prompt = ["look", BinaryContent(b"png", media_type="image/png")]
     with pytest.raises(UserError, match="text only"):
-        await agent.run(["look", BinaryContent(b"png", media_type="image/png")])
+        await agent.run(prompt)
 
 
 async def test_text_pieces_of_a_prompt_are_joined() -> None:
