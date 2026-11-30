@@ -68,15 +68,7 @@ const tools = computed(() =>
           "
         />
         <v-card-text>
-          <pre
-            v-if="prompt"
-            class="bs-pre"
-            role="textbox"
-            aria-readonly="true"
-            aria-multiline="true"
-            tabindex="0"
-            aria-label="System prompt"
-            >{{ prompt.text }}</pre>
+          <pre v-if="prompt" class="bs-pre">{{ prompt.text }}</pre>
           <template v-if="agent.prompt_parts.length > 0">
             <h3 class="text-subtitle-1 mt-4 mb-1">Instructions added by Agent Studio</h3>
             <ul class="bs-plain">
@@ -186,14 +178,7 @@ const tools = computed(() =>
           subtitle="Each reply is checked against this shape; anything else is refused"
         />
         <v-card-text>
-          <pre
-            class="bs-pre"
-            role="textbox"
-            aria-readonly="true"
-            aria-multiline="true"
-            tabindex="0"
-            aria-label="Output schema"
-            >{{ schema }}</pre>
+          <pre class="bs-pre">{{ schema }}</pre>
         </v-card-text>
       </v-card>
     </template>
@@ -207,8 +192,6 @@ const tools = computed(() =>
   grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
 }
 .bs-pre {
-  max-height: 22rem;
-  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.8125rem;

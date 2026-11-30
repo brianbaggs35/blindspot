@@ -90,23 +90,9 @@ async function run() {
             <h3 class="text-subtitle-1">
               System prompt (version {{ result.system_prompt_version }})
             </h3>
-            <pre
-              class="bs-pre mb-4"
-              role="textbox"
-              aria-readonly="true"
-              aria-multiline="true"
-              tabindex="0"
-              aria-label="System prompt"
-              >{{ result.system_prompt }}</pre>
+            <pre class="bs-pre mb-4">{{ result.system_prompt }}</pre>
             <h3 class="text-subtitle-1">First request</h3>
-            <pre
-              class="bs-pre"
-              role="textbox"
-              aria-readonly="true"
-              aria-multiline="true"
-              tabindex="0"
-              aria-label="First request"
-              >{{ result.first_request }}</pre>
+            <pre class="bs-pre">{{ result.first_request }}</pre>
           </div>
         </template>
       </v-card-text>
@@ -119,8 +105,6 @@ async function run() {
   max-width: 28rem;
 }
 .bs-pre {
-  max-height: 24rem;
-  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
