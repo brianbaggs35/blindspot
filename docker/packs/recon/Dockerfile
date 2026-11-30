@@ -31,13 +31,16 @@ ARG GO_PACKAGE
 RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE" git libpcap-dev build-base
 ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=1 GOTOOLCHAIN=auto
 
-# tlsx has nothing Trivy flags, so its own go.sum needs no module bumped past it; it is still
-# built from a clone with an explicit `go mod verify` rather than a bare `go install @tag`, so
-# every binary here is built the same, auditable way: the modules it links are checked against
-# go.sum's recorded hashes before anything compiles. The other five are built from their pinned
-# tag with their vulnerable transitive modules raised past their fixed version: none of their
+# tlsx has nothing Trivy flags, so its own go.sum needs no module bumped past it. The other five
+# need their vulnerable transitive modules raised past their fixed version, since none of their
 # upstreams has refreshed its own go.mod recently enough to clear what Trivy flags in the tagged
-# release's go.sum.
+# release's go.sum; rather than run `go get`/`go mod tidy` live at build time (a version Sonar
+# can't call "locked", since nothing fixes what they will resolve to ahead of the build), this
+# repo commits each one's already-resolved go.mod/go.sum under gomod/<tool>, generated once by
+# running that same `go get`+`go mod tidy` outside the build and copying its result here. Every
+# binary is then built the same, auditable way: clone the pinned tag, drop in the lock files, and
+# let `go mod download`+`go mod verify` check every module against those files' recorded hashes
+# before anything compiles.
 ARG TLSX_VERSION
 WORKDIR /src/tlsx
 RUN git clone --branch "$TLSX_VERSION" --depth 1 https://github.com/projectdiscovery/tlsx.git . && \
@@ -47,42 +50,41 @@ RUN git clone --branch "$TLSX_VERSION" --depth 1 https://github.com/projectdisco
 
 ARG SUBFINDER_VERSION
 WORKDIR /src/subfinder
-RUN git clone --branch "$SUBFINDER_VERSION" --depth 1 https://github.com/projectdiscovery/subfinder.git . && \
-    go get github.com/klauspost/compress@v1.20.5 golang.org/x/net@v0.63.0 && \
-    go mod tidy && \
+RUN git clone --branch "$SUBFINDER_VERSION" --depth 1 https://github.com/projectdiscovery/subfinder.git .
+COPY docker/packs/recon/gomod/subfinder/go.mod docker/packs/recon/gomod/subfinder/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/subfinder ./cmd/subfinder
 
 ARG DNSX_VERSION
 WORKDIR /src/dnsx
-RUN git clone --branch "$DNSX_VERSION" --depth 1 https://github.com/projectdiscovery/dnsx.git . && \
-    go get github.com/klauspost/compress@v1.20.5 golang.org/x/crypto@v0.59.0 golang.org/x/net@v0.63.0 \
-    golang.org/x/text@v0.44.0 && \
-    go mod tidy && \
+RUN git clone --branch "$DNSX_VERSION" --depth 1 https://github.com/projectdiscovery/dnsx.git .
+COPY docker/packs/recon/gomod/dnsx/go.mod docker/packs/recon/gomod/dnsx/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/dnsx ./cmd/dnsx
 
 ARG HTTPX_VERSION
 WORKDIR /src/httpx
-RUN git clone --branch "$HTTPX_VERSION" --depth 1 https://github.com/projectdiscovery/httpx.git . && \
-    go get github.com/klauspost/compress@v1.20.5 golang.org/x/net@v0.63.0 && \
-    go mod tidy && \
+RUN git clone --branch "$HTTPX_VERSION" --depth 1 https://github.com/projectdiscovery/httpx.git .
+COPY docker/packs/recon/gomod/httpx/go.mod docker/packs/recon/gomod/httpx/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/httpx ./cmd/httpx
 
 ARG KATANA_VERSION
 WORKDIR /src/katana
-RUN git clone --branch "$KATANA_VERSION" --depth 1 https://github.com/projectdiscovery/katana.git . && \
-    go get github.com/jackc/pgx/v5@v5.13.0 github.com/klauspost/compress@v1.20.5 golang.org/x/net@v0.63.0 && \
-    go mod tidy && \
+RUN git clone --branch "$KATANA_VERSION" --depth 1 https://github.com/projectdiscovery/katana.git .
+COPY docker/packs/recon/gomod/katana/go.mod docker/packs/recon/gomod/katana/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/katana ./cmd/katana
 
 ARG NAABU_VERSION
 WORKDIR /src/naabu
-RUN git clone --branch "$NAABU_VERSION" --depth 1 https://github.com/projectdiscovery/naabu.git . && \
-    go get golang.org/x/net@v0.63.0 && \
-    go mod tidy && \
+RUN git clone --branch "$NAABU_VERSION" --depth 1 https://github.com/projectdiscovery/naabu.git .
+COPY docker/packs/recon/gomod/naabu/go.mod docker/packs/recon/gomod/naabu/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/naabu ./cmd/naabu
 
