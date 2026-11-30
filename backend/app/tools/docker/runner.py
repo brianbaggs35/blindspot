@@ -22,6 +22,8 @@ from app.tools.docker.pull import Report, pull_image
 from app.tools.runner.model import RunnerError, RunRequest, RunResult
 
 WORK_DIR = "/work"
+# Memory-backed folders inside the container, writable by the tool and gone with it.
+SCRATCH_DIRS = (WORK_DIR, "/tmp")  # noqa: S108  # NOSONAR  # nosec B108
 SCRATCH_BYTES = 256 * 1024 * 1024
 KILLED = 137  # 128 + SIGKILL, what Docker says about a container that was killed
 SIGKILL = 9
@@ -87,7 +89,7 @@ def spec_for(request: RunRequest, image: str) -> dict[str, Any]:
                     "Target": target,
                     "TmpfsOptions": {"SizeBytes": SCRATCH_BYTES, "Mode": 0o1777},
                 }
-                for target in (WORK_DIR, "/tmp")  # noqa: S108  # nosec B108 - a path inside the container (memory-backed tmpfs)
+                for target in SCRATCH_DIRS
             ],
         },
     }
@@ -177,7 +179,9 @@ class DockerRunner:
             done, _ = await asyncio.wait(
                 {waiter, capped}, timeout=timeout_s, return_when=asyncio.FIRST_COMPLETED
             )
-            forced = "" if waiter in done else ("output" if capped in done else "time")
+            forced = ""
+            if waiter not in done:
+                forced = "output" if capped in done else "time"
             if forced:
                 await self._engine.kill(container)
             return await waiter, forced
@@ -204,5 +208,7 @@ def client_for(host: str) -> httpx2.AsyncClient:
         transport = httpx2.AsyncHTTPTransport(uds=host.removeprefix("unix://"))
         return httpx2.AsyncClient(transport=transport, base_url="http://docker", trust_env=False)
     if host.startswith("tcp://"):
-        return httpx2.AsyncClient(base_url="http://" + host.removeprefix("tcp://"), trust_env=False)
+        # Docker's API is plain HTTP, to a private proxy address.
+        address = "http://" + host.removeprefix("tcp://")  # NOSONAR
+        return httpx2.AsyncClient(base_url=address, trust_env=False)
     raise RunnerError("The Docker address must start with unix:// or tcp://.")
