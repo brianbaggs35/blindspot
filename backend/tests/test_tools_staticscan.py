@@ -157,18 +157,21 @@ def test_a_module_without_the_wasm_magic_is_refused() -> None:
 
 
 def test_a_module_with_the_wrong_version_is_refused() -> None:
+    data = b"\x00asm" + struct.pack("<I", 2)
     with pytest.raises(ValueError, match="version"):
-        sections(b"\x00asm" + struct.pack("<I", 2))
+        sections(data)
 
 
 def test_a_section_id_with_no_length_byte_is_refused() -> None:
+    data = b"\x00asm" + struct.pack("<I", 1) + bytes([2, 0xFF])
     with pytest.raises(ValueError, match="runs past"):
-        sections(b"\x00asm" + struct.pack("<I", 1) + bytes([2, 0xFF]))
+        sections(data)
 
 
 def test_a_section_shorter_than_its_declared_length_is_refused() -> None:
+    data = b"\x00asm" + struct.pack("<I", 1) + bytes([2, 5])
     with pytest.raises(ValueError, match="section runs past"):
-        sections(b"\x00asm" + struct.pack("<I", 1) + bytes([2, 5]))
+        sections(data)
 
 
 def test_import_names_and_memory_limits_are_read() -> None:

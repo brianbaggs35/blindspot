@@ -415,108 +415,120 @@ def _decode_b64(value: str) -> bytes:
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
 
+def _challenge_issue(inner: Mapping[str, object]) -> Issue | None:
+    challenge = inner.get("challenge")
+    if not isinstance(challenge, str):
+        return finding(
+            "webauthn",
+            "no-challenge",
+            "There is no challenge",
+            Severity.CRITICAL,
+            "A passkey ceremony without a challenge can be replayed.",
+        )
+    try:
+        size = len(_decode_b64(challenge))
+    except ValueError:
+        size = 0
+    if size >= MIN_CHALLENGE_BYTES:
+        return None
+    return finding(
+        "webauthn",
+        "short-challenge",
+        "The challenge is short or not base64url",
+        Severity.MEDIUM,
+        f"Use at least {MIN_CHALLENGE_BYTES} random bytes.",
+        evidence=f"{size} bytes",
+    )
+
+
+def _rp_id_issue(inner: Mapping[str, object]) -> Issue | None:
+    rp_id = inner.get("rpId") or (as_object(inner.get("rp")) or {}).get("id")
+    if rp_id is None:
+        return finding(
+            "webauthn",
+            "no-rp-id",
+            "No relying party id is set",
+            Severity.LOW,
+            "The browser then uses the page's host; set it so a subdomain or a look-alike "
+            "cannot take over the passkey.",
+        )
+    if not isinstance(rp_id, str) or "/" in rp_id or ":" in rp_id:
+        return finding(
+            "webauthn",
+            "bad-rp-id",
+            "The relying party id is not a domain",
+            Severity.MEDIUM,
+            "It must be a registrable domain without a scheme or port.",
+            evidence=str(rp_id),
+        )
+    return None
+
+
+def _user_verification_issue(inner: Mapping[str, object]) -> Issue | None:
+    selection = as_object(inner.get("authenticatorSelection")) or {}
+    verification = selection.get("userVerification") or inner.get("userVerification")
+    if verification not in (None, "discouraged"):
+        return None
+    return finding(
+        "webauthn",
+        "no-user-verification",
+        "User verification is not required",
+        Severity.MEDIUM,
+        "A stolen phone or key can sign in without a PIN or biometric. Use `required`.",
+        evidence=str(verification),
+    )
+
+
+def _attestation_issue(inner: Mapping[str, object]) -> Issue | None:
+    if inner.get("attestation") != "direct":
+        return None
+    return finding(
+        "webauthn",
+        "direct-attestation",
+        "Direct attestation is requested",
+        Severity.INFO,
+        "It identifies the device model of every user. Ask for it only when a policy needs it.",
+    )
+
+
+def _credential_enumeration_issue(inner: Mapping[str, object]) -> Issue | None:
+    if not as_list(inner.get("allowCredentials")):
+        return None
+    return finding(
+        "webauthn",
+        "credential-enumeration",
+        "The server lists the user's credentials",
+        Severity.LOW,
+        "Asking for a name and getting credentials back tells an "
+        "attacker whether the account exists. Use discoverable credentials.",
+    )
+
+
+def _timeout_issue(inner: Mapping[str, object]) -> Issue | None:
+    timeout = inner.get("timeout")
+    if not (isinstance(timeout, int) and timeout > 600_000):
+        return None
+    return finding(
+        "webauthn",
+        "long-timeout",
+        "The ceremony may stay open for over ten minutes",
+        Severity.INFO,
+        "A long timeout widens the window for a replayed challenge.",
+        evidence=f"{timeout} ms",
+    )
+
+
 def webauthn_issues(options: Mapping[str, object]) -> list[Issue]:
     """What is weak in the options a server sends to create or use a passkey. They may be the
     options themselves or wrapped in `publicKey`."""
     inner = as_object(options.get("publicKey", options)) or {}
     found: list[Issue] = []
-    challenge = inner.get("challenge")
-    if not isinstance(challenge, str):
-        found.append(
-            finding(
-                "webauthn",
-                "no-challenge",
-                "There is no challenge",
-                Severity.CRITICAL,
-                "A passkey ceremony without a challenge can be replayed.",
-            )
-        )
-    else:
-        try:
-            size = len(_decode_b64(challenge))
-        except ValueError:
-            size = 0
-        if size < MIN_CHALLENGE_BYTES:
-            found.append(
-                finding(
-                    "webauthn",
-                    "short-challenge",
-                    "The challenge is short or not base64url",
-                    Severity.MEDIUM,
-                    f"Use at least {MIN_CHALLENGE_BYTES} random bytes.",
-                    evidence=f"{size} bytes",
-                )
-            )
-    rp_id = inner.get("rpId") or (as_object(inner.get("rp")) or {}).get("id")
-    if rp_id is None:
-        found.append(
-            finding(
-                "webauthn",
-                "no-rp-id",
-                "No relying party id is set",
-                Severity.LOW,
-                "The browser then uses the page's host; set it so a subdomain or a look-alike "
-                "cannot take over the passkey.",
-            )
-        )
-    elif not isinstance(rp_id, str) or "/" in rp_id or ":" in rp_id:
-        found.append(
-            finding(
-                "webauthn",
-                "bad-rp-id",
-                "The relying party id is not a domain",
-                Severity.MEDIUM,
-                "It must be a registrable domain without a scheme or port.",
-                evidence=str(rp_id),
-            )
-        )
-    selection = as_object(inner.get("authenticatorSelection")) or {}
-    verification = selection.get("userVerification") or inner.get("userVerification")
-    if verification in (None, "discouraged"):
-        found.append(
-            finding(
-                "webauthn",
-                "no-user-verification",
-                "User verification is not required",
-                Severity.MEDIUM,
-                "A stolen phone or key can sign in without a PIN or biometric. Use `required`.",
-                evidence=str(verification),
-            )
-        )
-    if inner.get("attestation") == "direct":
-        found.append(
-            finding(
-                "webauthn",
-                "direct-attestation",
-                "Direct attestation is requested",
-                Severity.INFO,
-                "It identifies the device model of every user. Ask for it "
-                "only when a policy needs it.",
-            )
-        )
-    if as_list(inner.get("allowCredentials")):
-        found.append(
-            finding(
-                "webauthn",
-                "credential-enumeration",
-                "The server lists the user's credentials",
-                Severity.LOW,
-                "Asking for a name and getting credentials back tells an "
-                "attacker whether the account exists. Use discoverable credentials.",
-            )
-        )
-    timeout = inner.get("timeout")
-    if isinstance(timeout, int) and timeout > 600_000:
-        found.append(
-            finding(
-                "webauthn",
-                "long-timeout",
-                "The ceremony may stay open for over ten minutes",
-                Severity.INFO,
-                "A long timeout widens the window for a replayed challenge.",
-                evidence=f"{timeout} ms",
-            )
-        )
+    _append(found, _challenge_issue(inner))
+    _append(found, _rp_id_issue(inner))
+    _append(found, _user_verification_issue(inner))
+    _append(found, _attestation_issue(inner))
+    _append(found, _credential_enumeration_issue(inner))
+    _append(found, _timeout_issue(inner))
     return found
 
 
