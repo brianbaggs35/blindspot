@@ -1,9 +1,7 @@
 import { type Page } from "@playwright/test";
-import { ADMIN_STATE } from "./accounts";
 import { expect, test } from "./fixtures";
+import { makeThroughApi } from "./make-pentest";
 import { uniqueName } from "./people";
-
-const SCOPE = "https://shop.example.com";
 
 // A small, real shape of `nmap -oX`: one host, one open port and one closed.
 const NMAP = `<?xml version="1.0"?>
@@ -15,26 +13,6 @@ const NMAP = `<?xml version="1.0"?>
 </ports></host>
 <runstats><finished elapsed="1.2" exit="success"/></runstats>
 </nmaprun>`;
-
-type Playwright = Parameters<Parameters<typeof test>[2]>[0]["playwright"];
-
-/** Makes a pentest straight through the API and returns its id. */
-async function makeThroughApi(playwright: Playwright, baseURL: string | undefined, name: string) {
-  const origin = new URL(baseURL ?? "").origin;
-  const admin = await playwright.request.newContext({
-    baseURL: origin,
-    storageState: ADMIN_STATE,
-    ignoreHTTPSErrors: true,
-  });
-  const made = await admin.post("/api/pentests", {
-    headers: { Origin: origin },
-    data: { name, methodology_id: "wstg", scope: { in_scope: [SCOPE] } },
-  });
-  expect(made.status()).toBe(201);
-  const { id } = (await made.json()) as { id: string };
-  await admin.dispose();
-  return id;
-}
 
 async function open(page: Page, id: string, name: string) {
   await page.goto(`/pentests/${id}/results`);
