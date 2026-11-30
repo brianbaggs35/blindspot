@@ -64,7 +64,10 @@ ARG JRE_PACKAGE
 RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JRE_PACKAGE" ca-certificates
 
 COPY --from=builder /opt/ysoserial.jar /opt/ysoserial.jar
-RUN printf '#!/bin/sh\nexec java -jar /opt/ysoserial.jar "$@"\n' > /usr/local/bin/ysoserial && \
+# Nothing else COPYs into /usr/local/bin here (unlike the other packs, which get it for free from
+# a COPY of built binaries), so wolfi-base's image has no such directory yet; mkdir it first.
+RUN mkdir -p /usr/local/bin && \
+    printf '#!/bin/sh\nexec java -jar /opt/ysoserial.jar "$@"\n' > /usr/local/bin/ysoserial && \
     chmod +x /usr/local/bin/ysoserial
 
 ENV HOME=/tmp
