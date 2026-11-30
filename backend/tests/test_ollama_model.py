@@ -236,9 +236,9 @@ async def test_a_streamed_tool_call_is_made_whole() -> None:
 async def test_an_error_status_is_a_model_http_error_without_the_prompt(
     status: int, error: type[Exception]
 ) -> None:
-    sent = Sent(httpx.Response(status, json={"error": "model not found"}))
+    agent = Agent(served(Sent(httpx.Response(status, json={"error": "model not found"}))))
     with pytest.raises(error) as raised:
-        await Agent(served(sent)).run("secret prompt text")
+        await agent.run("secret prompt text")
     assert isinstance(raised.value, ModelHTTPError)
     assert raised.value.status_code == status
     assert "secret prompt text" not in str(raised.value)
@@ -257,10 +257,11 @@ async def test_a_server_that_is_down_or_slow_is_a_connection_error(
     def down(_request: httpx.Request) -> httpx.Response:
         raise failure
 
+    agent = Agent(served(down))
     with pytest.raises(error):
-        await Agent(served(down)).run("hi")
+        await agent.run("hi")
     with pytest.raises(error):
-        async with Agent(served(down)).run_stream("hi") as streamed:
+        async with agent.run_stream("hi") as streamed:
             await streamed.get_output()
 
 
@@ -271,8 +272,9 @@ async def test_an_error_in_the_middle_of_a_stream_is_a_model_error() -> None:
             {"error": "out of memory"},
         )
     )
+    agent = Agent(served(sent))
     with pytest.raises(ModelHTTPError):
-        async with Agent(served(sent)).run_stream("hi") as streamed:
+        async with agent.run_stream("hi") as streamed:
             await streamed.get_output()
 
 
@@ -301,8 +303,9 @@ async def test_what_the_model_did_not_write_is_not_sent_back() -> None:
 async def test_a_part_the_model_cannot_be_given_is_refused() -> None:
     part = InstructionDeltaPart(id="x", content="more")  # pyright: ignore[reportArgumentType]
     odd = ModelRequest(parts=[part])
+    model = served(Sent())
     with pytest.raises(UserError, match="InstructionDeltaPart"):
-        await served(Sent()).request([odd], None, ModelRequestParameters())
+        await model.request([odd], None, ModelRequestParameters())
 
 
 async def test_the_model_can_be_driven_directly_with_history() -> None:
