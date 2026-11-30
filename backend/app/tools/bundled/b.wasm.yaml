@@ -1,0 +1,10 @@
+id: b.wasm
+name: WebAssembly module check
+tier: builtin
+execution: builtin
+handler: wasm
+risk: passive
+params:
+  url: { type: target, required: true, description: "The module's address (.wasm)" }
+explain: "Parses a WebAssembly module's sections without running it, and flags host imports that touch files, processes or the network, a debug name section that leaks symbol names, and memory with no maximum size."
+could_go_wrong: "Sends one ordinary GET request for the module. It is never instantiated or executed."

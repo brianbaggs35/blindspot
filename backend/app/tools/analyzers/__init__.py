@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from app.tools.analyzers import (
     apis,
     browser,
+    cryptoprobes,
     discovery,
     dnscheck,
     entropy,
@@ -15,8 +16,10 @@ from app.tools.analyzers import (
     headers,
     injection,
     jwt,
+    oast,
     rawhttp,
     spider,
+    staticscan,
     tlsaudit,
     webflows,
     wellknown,
@@ -60,6 +63,11 @@ HANDLERS: dict[str, Handler] = {
     "grpc": apis.grpc,
     "websocket": apis.websocket,
     "smuggle": apis.smuggle,
+    "oracle": cryptoprobes.oracle,
+    "redos": cryptoprobes.redos,
+    "jsstatic": staticscan.jsstatic,
+    "wasm": staticscan.wasm,
+    "oast": oast.oast,
 }
 
 __all__ = ["HANDLERS", "FetchError", "Fetched", "Fetcher", "Handler"]

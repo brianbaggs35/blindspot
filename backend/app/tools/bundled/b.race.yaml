@@ -22,7 +22,13 @@ params:
       description: "The Content-Type of the body",
     }
   count:
-    { type: integer, minimum: 2, maximum: 30, default: 10, description: "How many requests to send at once" }
+    {
+      type: integer,
+      minimum: 2,
+      maximum: 30,
+      default: 10,
+      description: "How many requests to send at once",
+    }
   expected:
     {
       type: integer,

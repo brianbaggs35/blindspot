@@ -1,0 +1,24 @@
+id: b.oast
+name: Out-of-band callback probe
+tier: builtin
+execution: builtin
+handler: oast
+risk: active
+params:
+  url: { type: target, required: true, description: "The page or endpoint to probe" }
+  callback:
+    {
+      type: string,
+      required: true,
+      max_length: 300,
+      pattern: "[A-Za-z0-9.-]{4,300}",
+      description: "Your out-of-band listener's host, with no scheme (e.g. abc123.oast.fun)",
+    }
+  parameter:
+    {
+      type: string,
+      pattern: "[A-Za-z0-9_.\\[\\]-]{1,60}",
+      description: "A query parameter to also try the callback in",
+    }
+explain: "Sends a marker naming your own out-of-band listener in a few places a blind bug usually hides: common headers (a Log4Shell-style lookup), a query parameter, and an XML body with an external entity (XXE). It cannot see your listener, so check it by hand for a hit; this only reports what was sent and where."
+could_go_wrong: "Sends about six requests, one of them a POST with an XML body most endpoints will reject. An interaction on your listener proves the target fetched or resolved an address it should not have."
