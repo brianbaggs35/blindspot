@@ -152,7 +152,12 @@ describe("Agent Studio: what an agent is programmed with", () => {
     expect(calls.map((one) => one.key)).toContain(
       "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=wstg",
     );
-    expect(router.currentRoute.value.query).toMatchObject({ kind: "commander", ref: "commander" });
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.query).toMatchObject({
+        kind: "commander",
+        ref: "commander",
+      });
+    });
   });
 
   it("lists the commander, every category and every test to pick from", async () => {
