@@ -169,7 +169,7 @@ class ScopedFetcher:
                 ),
                 TIMEOUT_S,
             )
-        except (OSError, TimeoutError, ssl.SSLError) as error:
+        except OSError as error:
             raise FetchError(f"The connection failed ({type(error).__name__})") from None
         try:
             writer.write(payload)

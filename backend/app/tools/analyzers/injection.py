@@ -19,6 +19,9 @@ from app.tools.parsers.schema import Confidence, Issue, Severity, ToolResult
 
 PROBE_HOST: Final = "blindspot-host-probe.invalid"
 CRLF_HEADER: Final = "X-Blindspot-Probe"
+TOOL_INJECT: Final = "b.inject"
+TOOL_UPLOAD: Final = "b.upload"
+IMAGE_JPEG: Final = "image/jpeg"
 # A product that cannot be in a page by chance, and that no engine prints unless it evaluated.
 SSTI_PRODUCT: Final = str(1337 * 7)
 SSTI_PROBES: Final = {
@@ -140,7 +143,7 @@ async def inject(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
         issues += host_issues(url, plain, probed)
         if not name:
             return result(
-                "b.inject",
+                TOOL_INJECT,
                 issues,
                 warnings=["No parameter was named, so only the Host header was tried"],
             )
@@ -158,8 +161,8 @@ async def inject(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
                 issues += errors
                 break
     except FetchError as error:
-        return result("b.inject", issues, warnings=[str(error)])
-    return result("b.inject", issues)
+        return result(TOOL_INJECT, issues, warnings=[str(error)])
+    return result(TOOL_INJECT, issues)
 
 
 # ---- upload
@@ -167,10 +170,10 @@ async def inject(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
 # The antivirus test string, in two parts so this file is not itself taken for a virus.
 EICAR: Final = rb"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 DANGEROUS: Final = (
-    ("eicar.php", "image/jpeg", "a script a web server runs (.php)"),
-    ("eicar.jsp", "image/jpeg", "a script a Java server runs (.jsp)"),
-    ("eicar.aspx", "image/jpeg", "a script an ASP.NET server runs (.aspx)"),
-    ("eicar.php.jpg", "image/jpeg", "a double extension (.php.jpg)"),
+    ("eicar.php", IMAGE_JPEG, "a script a web server runs (.php)"),
+    ("eicar.jsp", IMAGE_JPEG, "a script a Java server runs (.jsp)"),
+    ("eicar.aspx", IMAGE_JPEG, "a script an ASP.NET server runs (.aspx)"),
+    ("eicar.php.jpg", IMAGE_JPEG, "a double extension (.php.jpg)"),
     ("eicar.html", "text/html", "a page that runs script in the site's origin (.html)"),
     ("eicar.svg", "image/svg+xml", "an image that can carry script (.svg)"),
     ("../eicar.txt", "text/plain", "a path in the file name (../)"),
@@ -217,7 +220,7 @@ async def upload(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
         first = await _send(client, url, field, "eicar.txt", "text/plain")
         if not accepted(first):
             note = f"A plain text file was refused ({first.status}), so nothing else was tried"
-            return result("b.upload", [], warnings=[note])
+            return result(TOOL_UPLOAD, [], warnings=[note])
         for filename, kind, what in DANGEROUS:
             answer = await _send(client, url, field, filename, kind)
             if accepted(answer):
@@ -236,5 +239,5 @@ async def upload(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
                     )
                 )
     except FetchError as error:
-        return result("b.upload", issues, warnings=[str(error)])
-    return result("b.upload", issues)
+        return result(TOOL_UPLOAD, issues, warnings=[str(error)])
+    return result(TOOL_UPLOAD, issues)

@@ -19,6 +19,12 @@ from app.tools.analyzers.fetch import Exchange, Fetched, Fetcher, FetchError, Re
 from app.tools.parsers.base import as_list, as_object
 from app.tools.parsers.schema import Confidence, Issue, Severity, ToolResult
 
+TOOL_GRAPHQL: Final = "b.graphql"
+TOOL_GRPC: Final = "b.grpc"
+TOOL_WEBSOCKET: Final = "b.websocket"
+TOOL_SMUGGLE: Final = "b.smuggle"
+CONNECTION_CLOSE: Final = "Connection: close"
+
 # ---- graphql
 
 SENSITIVE_TYPES: Final = re.compile(r"password|secret|token|credential|apikey|admin|internal", re.I)
@@ -50,104 +56,125 @@ def type_names(document: Mapping[str, object]) -> list[str]:
     return [str(n["name"]) for n in names if isinstance(n.get("name"), str)]
 
 
+def _append(issues: list[Issue], issue: Issue | None) -> None:
+    if issue is not None:
+        issues.append(issue)
+
+
+def _introspection_issues(names: list[str], url: str) -> list[Issue]:
+    custom = [n for n in names if not n.startswith("__")]
+    issues = [
+        finding(
+            "graphql",
+            "introspection",
+            "Introspection is on",
+            Severity.LOW,
+            "Anyone can list every type and field, which is the whole map of the API. "
+            "Turn it off outside development.",
+            target=url,
+            evidence=f"{len(custom)} types",
+        )
+    ]
+    sensitive = sorted(n for n in custom if SENSITIVE_TYPES.search(n))[:10]
+    if sensitive:
+        issues.append(
+            finding(
+                "graphql",
+                "sensitive-types",
+                "The schema has types with sensitive-sounding names",
+                Severity.INFO,
+                "Look at who can query them.",
+                target=url,
+                evidence=", ".join(sensitive),
+            )
+        )
+    return issues
+
+
+def _suggestion_issue(hint: Fetched, url: str) -> Issue | None:
+    if "did you mean" not in hint.text().lower():
+        return None
+    return finding(
+        "graphql",
+        "suggestions",
+        "A misspelt field gets a suggestion",
+        Severity.LOW,
+        "Introspection is off, but the error names the nearest real field, so "
+        "the schema can still be guessed one field at a time.",
+        target=url,
+    )
+
+
+def _batching_issue(batch: list[object] | None, url: str) -> Issue | None:
+    if batch is None or len(batch) != 2:
+        return None
+    return finding(
+        "graphql",
+        "batching",
+        "Several queries can be sent in one request",
+        Severity.INFO,
+        "Batching lets a client try many passwords or codes in one request, past "
+        "a limit that counts requests.",
+        target=url,
+    )
+
+
+def _aliasing_issue(aliased: Mapping[str, object] | None, url: str) -> Issue | None:
+    if aliased is None or len(aliased) != ALIASES:
+        return None
+    return finding(
+        "graphql",
+        "aliases",
+        f"{ALIASES} aliases of one field were all answered",
+        Severity.INFO,
+        "With no limit on aliases, one request can repeat an expensive field or a "
+        "login attempt many times.",
+        target=url,
+    )
+
+
+def _get_query_issue(over_get: Fetched, url: str) -> Issue | None:
+    if "__typename" not in over_get.text() or over_get.status != 200:
+        return None
+    return finding(
+        "graphql",
+        "get-queries",
+        "Queries are accepted in the address",
+        Severity.LOW,
+        "A query that can be sent with GET can be sent by a form or an image on "
+        "another site, and ends up in logs and the Referer header.",
+        target=url,
+    )
+
+
 async def graphql(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
     """The handler: `url` is the GraphQL endpoint."""
     client = requester(fetcher)
     url = str(values["url"])
     try:
-        probe = await _ask(client, url, "{__typename}")
-        document = _data(probe)
+        document = _data(await _ask(client, url, "{__typename}"))
         if document is None or ("data" not in document and "errors" not in document):
-            return result("b.graphql", [], warnings=["The address did not answer like GraphQL"])
-        issues: list[Issue] = []
+            return result(TOOL_GRAPHQL, [], warnings=["The address did not answer like GraphQL"])
         introspection = _data(await _ask(client, url, "{__schema{types{name}}}")) or {}
         names = type_names(introspection)
         if names:
-            custom = [n for n in names if not n.startswith("__")]
-            issues.append(
-                finding(
-                    "graphql",
-                    "introspection",
-                    "Introspection is on",
-                    Severity.LOW,
-                    "Anyone can list every type and field, which is the whole map of the API. "
-                    "Turn it off outside development.",
-                    target=url,
-                    evidence=f"{len(custom)} types",
-                )
-            )
-            sensitive = sorted(n for n in custom if SENSITIVE_TYPES.search(n))[:10]
-            if sensitive:
-                issues.append(
-                    finding(
-                        "graphql",
-                        "sensitive-types",
-                        "The schema has types with sensitive-sounding names",
-                        Severity.INFO,
-                        "Look at who can query them.",
-                        target=url,
-                        evidence=", ".join(sensitive),
-                    )
-                )
+            issues = _introspection_issues(names, url)
         else:
             hint = await _ask(client, url, "{__typenam}")
-            if "did you mean" in hint.text().lower():
-                issues.append(
-                    finding(
-                        "graphql",
-                        "suggestions",
-                        "A misspelt field gets a suggestion",
-                        Severity.LOW,
-                        "Introspection is off, but the error names the nearest real field, so "
-                        "the schema can still be guessed one field at a time.",
-                        target=url,
-                    )
-                )
+            issue = _suggestion_issue(hint, url)
+            issues = [issue] if issue else []
         batch = as_list(_load(await _ask(client, url, ["{__typename}"] * 2)))
-        if batch is not None and len(batch) == 2:
-            issues.append(
-                finding(
-                    "graphql",
-                    "batching",
-                    "Several queries can be sent in one request",
-                    Severity.INFO,
-                    "Batching lets a client try many passwords or codes in one request, past "
-                    "a limit that counts requests.",
-                    target=url,
-                )
-            )
+        _append(issues, _batching_issue(batch, url))
         many = " ".join(f"a{i}:__typename" for i in range(ALIASES))
         aliased = as_object((_data(await _ask(client, url, "{" + many + "}")) or {}).get("data"))
-        if aliased is not None and len(aliased) == ALIASES:
-            issues.append(
-                finding(
-                    "graphql",
-                    "aliases",
-                    f"{ALIASES} aliases of one field were all answered",
-                    Severity.INFO,
-                    "With no limit on aliases, one request can repeat an expensive field or a "
-                    "login attempt many times.",
-                    target=url,
-                )
-            )
+        _append(issues, _aliasing_issue(aliased, url))
         over_get = await client.get(
             f"{url}{'&' if '?' in url else '?'}query={quote('{__typename}')}"
         )
-        if "__typename" in over_get.text() and over_get.status == 200:
-            issues.append(
-                finding(
-                    "graphql",
-                    "get-queries",
-                    "Queries are accepted in the address",
-                    Severity.LOW,
-                    "A query that can be sent with GET can be sent by a form or an image on "
-                    "another site, and ends up in logs and the Referer header.",
-                    target=url,
-                )
-            )
+        _append(issues, _get_query_issue(over_get, url))
     except FetchError as error:
-        return result("b.graphql", [], warnings=[str(error)])
-    return result("b.graphql", issues)
+        return result(TOOL_GRAPHQL, [], warnings=[str(error)])
+    return result(TOOL_GRAPHQL, issues)
 
 
 # ---- grpc
@@ -238,7 +265,7 @@ async def grpc(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
             if services:
                 custom = [s for s in services if not s.startswith("grpc.")]
                 return result(
-                    "b.grpc",
+                    TOOL_GRPC,
                     [
                         finding(
                             "grpc",
@@ -253,9 +280,11 @@ async def grpc(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
                     ],
                 )
     except FetchError as error:
-        return result("b.grpc", [], warnings=[str(error)])
+        return result(TOOL_GRPC, [], warnings=[str(error)])
     return result(
-        "b.grpc", [], warnings=["No gRPC reflection answer (it may be off, or not gRPC over HTTPS)"]
+        TOOL_GRPC,
+        [],
+        warnings=["No gRPC reflection answer (it may be off, or not gRPC over HTTPS)"],
     )
 
 
@@ -283,7 +312,7 @@ def upgrade_request(url: str, origin: str | None) -> bytes:
 
 def event_request(url: str, origin: str) -> bytes:
     return raw_http(
-        "GET", url, ["Accept: text/event-stream", f"Origin: {origin}", "Connection: close"]
+        "GET", url, ["Accept: text/event-stream", f"Origin: {origin}", CONNECTION_CLOSE]
     )
 
 
@@ -390,21 +419,21 @@ async def websocket(values: Mapping[str, object], fetcher: Fetcher) -> ToolResul
             seen = await channel.exchange(
                 url, event_request(url, EVIL_ORIGIN), wait=3.0, limit=4096
             )
-            return result("b.websocket", stream_issues(url, seen))
+            return result(TOOL_WEBSOCKET, stream_issues(url, seen))
         home = await channel.exchange(url, upgrade_request(url, origin), wait=3.0, limit=4096)
         foreign = await channel.exchange(
             url, upgrade_request(url, EVIL_ORIGIN), wait=3.0, limit=4096
         )
         none = await channel.exchange(url, upgrade_request(url, None), wait=3.0, limit=4096)
     except FetchError as error:
-        return result("b.websocket", [], warnings=[str(error)])
+        return result(TOOL_WEBSOCKET, [], warnings=[str(error)])
     issues = websocket_issues(url, home, foreign, none)
     notes = (
         []
         if issues or parse_head(home.data)[0] == 101
         else ["The address did not open a WebSocket"]
     )
-    return result("b.websocket", issues, warnings=notes)
+    return result(TOOL_WEBSOCKET, issues, warnings=notes)
 
 
 # ---- smuggling
@@ -418,7 +447,7 @@ TE_CL_BODY: Final = b"0\r\n\r\nX"
 
 def smuggle_request(url: str, body: bytes, length: int) -> bytes:
     headers = [
-        "Connection: close",
+        CONNECTION_CLOSE,
         "Content-Type: application/x-www-form-urlencoded",
         "Transfer-Encoding: chunked",
         f"Content-Length: {length}",
@@ -447,12 +476,12 @@ async def smuggle(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
     the second probe."""
     channel = wire(fetcher)
     url = str(values["url"])
-    ordinary = raw_http("GET", url, ["Connection: close"])
+    ordinary = raw_http("GET", url, [CONNECTION_CLOSE])
     try:
         base = await channel.exchange(url, ordinary, wait=SMUGGLE_WAIT)
         if base.timed_out or not base.data:
             return result(
-                "b.smuggle",
+                TOOL_SMUGGLE,
                 [],
                 warnings=["The server did not answer a plain request, so timing means nothing"],
             )
@@ -469,7 +498,7 @@ async def smuggle(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
                 url, smuggle_request(url, body, length), wait=SMUGGLE_WAIT
             )
             if again.timed_out:
-                return result("b.smuggle", [smuggle_issue(url, kind, front, back)])
+                return result(TOOL_SMUGGLE, [smuggle_issue(url, kind, front, back)])
     except FetchError as error:
-        return result("b.smuggle", [], warnings=[str(error)])
-    return result("b.smuggle", [])
+        return result(TOOL_SMUGGLE, [], warnings=[str(error)])
+    return result(TOOL_SMUGGLE, [])
