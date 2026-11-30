@@ -119,8 +119,9 @@ async def test_a_missing_image_is_pulled_first_with_progress() -> None:
 async def test_a_missing_image_is_not_pulled_when_pulling_is_off() -> None:
     docker = FakeDocker()
     runner = DockerRunner(docker.engine(), pull_missing=False)
+    call = request()
     with pytest.raises(RunnerError, match="pulling is off"):
-        await runner.run(request())
+        await runner.run(call)
     assert docker.created == []
 
 
@@ -128,8 +129,9 @@ async def test_a_failed_pull_says_what_to_do() -> None:
     docker = FakeDocker()
     docker.pull_script = [ndjson({"error": "unauthorized: denied"})]
     runner = DockerRunner(docker.engine())
+    call = request()
     with pytest.raises(RunnerError, match="credentials"):
-        await runner.run(request())
+        await runner.run(call)
 
 
 async def test_a_call_that_cannot_run_in_docker_is_refused_before_anything_starts() -> None:
