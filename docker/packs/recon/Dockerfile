@@ -27,7 +27,7 @@ FROM ${WOLFI_IMAGE} AS builder
 ARG APK_REFRESH=dev
 ARG GO_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE" git libpcap-dev
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE" git libpcap-dev build-base
 ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=1 GOTOOLCHAIN=local
 
 ARG SUBFINDER_VERSION
