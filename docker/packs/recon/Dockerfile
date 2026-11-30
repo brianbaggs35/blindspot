@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 #
 # The recon pack: subfinder, dnsx, httpx, katana, tlsx and naabu, the ProjectDiscovery tools most
-# WSTG reconnaissance tests call out to. Each binary is built from a pinned upstream tag with `go
-# install`, never pulled as someone else's prebuilt image, so the pack's own supply chain is this
-# Dockerfile and nothing else. Built on Chainguard's Wolfi, the same base as the app image (BLI-6).
+# WSTG reconnaissance tests call out to. Each binary is built from a pinned upstream tag, cloned
+# and built with `go build` against its own verified go.sum, never pulled as someone else's
+# prebuilt image, so the pack's own supply chain is this Dockerfile and nothing else. Built on
+# Chainguard's Wolfi, the same base as the app image (BLI-6).
 #
 # naabu's SYN scan needs CAP_NET_RAW. Blindspot's Docker runner never grants any capability
 # (docs/how-to/docker.md), so only naabu's TCP/UDP connect scan (`-scan-type connect`, its
@@ -30,18 +31,26 @@ ARG GO_PACKAGE
 RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE" git libpcap-dev build-base
 ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=1 GOTOOLCHAIN=auto
 
-# tlsx has nothing Trivy flags, so it is still a plain `go install`. The other five are built
-# from their pinned tag with their vulnerable transitive modules raised past their fixed
-# version: none of their upstreams has refreshed its own go.mod recently enough to clear what
-# Trivy flags in the tagged release's go.sum.
+# tlsx has nothing Trivy flags, so its own go.sum needs no module bumped past it; it is still
+# built from a clone with an explicit `go mod verify` rather than a bare `go install @tag`, so
+# every binary here is built the same, auditable way: the modules it links are checked against
+# go.sum's recorded hashes before anything compiles. The other five are built from their pinned
+# tag with their vulnerable transitive modules raised past their fixed version: none of their
+# upstreams has refreshed its own go.mod recently enough to clear what Trivy flags in the tagged
+# release's go.sum.
 ARG TLSX_VERSION
-RUN go install "github.com/projectdiscovery/tlsx/cmd/tlsx@${TLSX_VERSION}"
+WORKDIR /src/tlsx
+RUN git clone --branch "$TLSX_VERSION" --depth 1 https://github.com/projectdiscovery/tlsx.git . && \
+    go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/tlsx ./cmd/tlsx
 
 ARG SUBFINDER_VERSION
 WORKDIR /src/subfinder
 RUN git clone --branch "$SUBFINDER_VERSION" --depth 1 https://github.com/projectdiscovery/subfinder.git . && \
     go get github.com/klauspost/compress@v1.20.5 golang.org/x/net@v0.63.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/subfinder ./cmd/subfinder
 
 ARG DNSX_VERSION
@@ -50,6 +59,7 @@ RUN git clone --branch "$DNSX_VERSION" --depth 1 https://github.com/projectdisco
     go get github.com/klauspost/compress@v1.20.5 golang.org/x/crypto@v0.59.0 golang.org/x/net@v0.63.0 \
     golang.org/x/text@v0.44.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/dnsx ./cmd/dnsx
 
 ARG HTTPX_VERSION
@@ -57,6 +67,7 @@ WORKDIR /src/httpx
 RUN git clone --branch "$HTTPX_VERSION" --depth 1 https://github.com/projectdiscovery/httpx.git . && \
     go get github.com/klauspost/compress@v1.20.5 golang.org/x/net@v0.63.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/httpx ./cmd/httpx
 
 ARG KATANA_VERSION
@@ -64,6 +75,7 @@ WORKDIR /src/katana
 RUN git clone --branch "$KATANA_VERSION" --depth 1 https://github.com/projectdiscovery/katana.git . && \
     go get github.com/jackc/pgx/v5@v5.13.0 github.com/klauspost/compress@v1.20.5 golang.org/x/net@v0.63.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/katana ./cmd/katana
 
 ARG NAABU_VERSION
@@ -71,6 +83,7 @@ WORKDIR /src/naabu
 RUN git clone --branch "$NAABU_VERSION" --depth 1 https://github.com/projectdiscovery/naabu.git . && \
     go get golang.org/x/net@v0.63.0 && \
     go mod tidy && \
+    go mod verify && \
     go build -o /root/go/bin/naabu ./cmd/naabu
 
 # ---- Runtime: the binaries and nothing that built them -----------------------------------
