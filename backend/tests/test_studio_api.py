@@ -65,8 +65,19 @@ def test_a_test_agent_shows_everything_it_is_programmed_with(admin: TestClient) 
     )
     assert headers["takes_targets"] is True
     assert headers["reads_source"] is False
-    missing = next(one for one in found["tools"] if not one["installed"])
-    assert (missing["approval"], missing["allowed"]) == ("Not installed", False)
+    tls = next(one for one in found["tools"] if one["id"] == "b.tls")
+    assert (tls["risk"], tls["approval"], tls["installed"]) == (
+        "active",
+        "Asks a person first",
+        True,
+    )
+    lockout = agent(admin, methodology="wstg", ref="WSTG-ATHN-02")
+    missing = next(one for one in lockout["tools"] if not one["installed"])
+    assert (missing["id"], missing["approval"], missing["allowed"]) == (
+        "c.hydra",
+        "Not installed",
+        False,
+    )
     assert found["model"] == {"provider": None, "model": None, "source": "none"}
     assert [one["name"] for one in found["effective"]][:2] == ["tools", "steps_per_test"]
     assert field(found, "steps_per_test") == {
@@ -424,7 +435,7 @@ def test_the_dry_run_is_the_first_request_with_every_setting_in_it_and_asks_no_p
     assert "Tell the client first." in request
     assert "You have 4 steps left for this test." in request
     assert "b.headers:" in request
-    assert body["tools"] == ["b.headers"]
+    assert body["tools"] == ["b.headers", "b.tls"]
     assert (body["temperature"], body["steps_left"]) == (0.3, 4)
     assert body["model"]["model"] == "gpt-6-luna"
     assert "first request of a fresh mission" in body["note"]

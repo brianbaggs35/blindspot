@@ -1,0 +1,16 @@
+id: b.dns
+name: DNS and takeover checks
+tier: builtin
+execution: builtin
+handler: dnscheck
+risk: active
+params:
+  domain: { type: target, required: true, description: "The domain to look at" }
+  zone_transfer:
+    {
+      type: boolean,
+      default: false,
+      description: "Also ask each name server for a copy of the zone",
+    }
+explain: "Reads a domain's records and checks its mail rules (SPF, DMARC), certificate rules (CAA) and names that point at things that no longer exist, which anyone could take over."
+could_go_wrong: "Sends ordinary DNS questions. With the zone transfer on it also asks each name server for the whole zone, which some operators log as an attack; what comes back is not kept."

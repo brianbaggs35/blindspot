@@ -197,7 +197,7 @@ async def test_the_agent_is_told_the_brief_the_scope_and_what_it_may_use(
     assert context.max_risk == "active"
     assert context.box == "grey"
     assert "b.headers" in context.tools
-    assert "b.tls" not in context.tools  # named in the playbook, but no such tool is installed
+    assert "b.tls" in context.tools  # named in the playbook, active, so within the risk limit
     assert context.steps_left == 12
     assert context.history == []
 
