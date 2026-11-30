@@ -1,0 +1,10 @@
+id: b.cache
+name: Web cache poisoning and deception check
+tier: builtin
+execution: builtin
+handler: cache
+risk: active
+params:
+  url: { type: target, required: true, description: "A page that may sit behind a cache" }
+explain: "Checks whether headers the cache ignores (X-Forwarded-Host and similar) change the page, and whether the page is stored, which is cache poisoning, and whether a made-up .css path under the page returns it and may be cached, which is cache deception."
+could_go_wrong: "Sends about eight GET requests with a unique query on every probe, so no real visitor is served a poisoned copy. A cache that ignores the query could still keep one; the test word is harmless text."

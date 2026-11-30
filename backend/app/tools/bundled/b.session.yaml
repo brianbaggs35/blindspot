@@ -1,0 +1,10 @@
+id: b.session
+name: Session cookie and fixation check
+tier: builtin
+execution: builtin
+handler: session
+risk: active
+params:
+  url: { type: target, required: true, description: "A page that starts a session" }
+explain: "Looks at the session cookies a site sets (shared with subdomains, kept for weeks, an id in the address) and checks whether the server takes a session id the client chose, which is how session fixation works."
+could_go_wrong: "Sends two ordinary GET requests per session cookie. One carries a made-up session id; the server only sees an unknown cookie. It does not log in and cannot take over a session."

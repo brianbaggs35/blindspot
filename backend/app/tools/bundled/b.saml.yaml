@@ -1,0 +1,16 @@
+id: b.saml
+name: SAML response checker
+tier: builtin
+execution: builtin
+handler: saml
+risk: passive
+params:
+  response:
+    {
+      type: string,
+      required: true,
+      max_length: 4000,
+      description: "A SAML response or assertion, as XML on one line or as the base64 a browser posts",
+    }
+explain: "Reads a SAML response without checking it and says what is unsafe: nothing signed, only the response signed (open to signature wrapping), several assertions, weak signature methods, no expiry, no audience, and comments that can split a user name."
+could_go_wrong: "Nothing is sent anywhere. The response is only read, and the result holds what is wrong with it, not the response."
