@@ -24,7 +24,7 @@ FROM ${WOLFI_IMAGE} AS builder
 ARG APK_REFRESH=dev
 ARG JDK_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" maven-3.9 git
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" git maven-3.9
 
 ARG YSOSERIAL_VERSION
 WORKDIR /src
@@ -46,9 +46,18 @@ WORKDIR /src
 # <descriptors> has always been accepted, so this keeps the build working on whichever plugin
 # version Maven picks without pinning an old, unmaintained one.
 RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
-    sed -i '/<artifactId>javax.interceptor-api<\/artifactId>/,+1 s/<version>3.1<\/version>/<version>1.2.2<\/version>/' pom.xml && \
-    sed -i '/<artifactId>maven-compiler-plugin<\/artifactId>/,/<\/plugin>/ { s/<source>1.6<\/source>/<source>8<\/source>/; s/<target>1.6<\/target>/<target>8<\/target>/ }' pom.xml && \
-    sed -i 's#<descriptor>assembly.xml</descriptor>#<descriptors><descriptor>assembly.xml</descriptor></descriptors>#' pom.xml && \
+    sed -i \
+    -e '\#<artifactId>javax.interceptor-api</artifactId>#,+1 s#<version>3.1</version>#<version>1.2.2</version>#' \
+    pom.xml && \
+    sed -i \
+    -e '\#<artifactId>maven-compiler-plugin</artifactId>#,\#</plugin>#{' \
+    -e 's#<source>1.6</source>#<source>8</source>#' \
+    -e 's#<target>1.6</target>#<target>8</target>#' \
+    -e '}' \
+    pom.xml && \
+    sed -i \
+    -e 's#<descriptor>assembly.xml</descriptor>#<descriptors><descriptor>assembly.xml</descriptor></descriptors>#' \
+    pom.xml && \
     javac_path="$(find /usr/lib/jvm -maxdepth 3 -name javac -type f -print -quit)" && \
     test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
