@@ -21,6 +21,7 @@ from app.errors import install_error_handlers
 from app.log import configure_logging
 from app.routers import ROUTERS
 from app.setup.acme import JobBoard, renewal_loop
+from app.tools.docker.runner import build_docker_runner
 from app.tools.runner import build_runner
 from app.vault import open_vault
 
@@ -53,6 +54,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # MissionSupervisor (and starts it). Until then the missions API answers "no_runner".
     app.state.missions = None
     app.state.tool_runner = build_runner(get_settings().tools_socket)
+    # The Docker runner, when a Docker address is set (see docs/how-to/docker.md).
+    app.state.docker_runner = build_docker_runner(
+        get_settings().docker_host,
+        str(get_settings().docker_lock_file),
+        pull_missing=get_settings().docker_pull_missing,
+    )
     # The CVE cache: asked of public services, and its KEV and EPSS lists are downloaded daily.
     app.state.cve = Enrichment.build()
     await app.state.setup_gate.prepare(app.state.database)
@@ -71,6 +78,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         missions = cast("MissionSupervisor | None", app.state.missions)
         if missions is not None:
             await missions.stop()
+        if app.state.docker_runner is not None:
+            await app.state.docker_runner.aclose()
         await app.state.database.close()
 
 
