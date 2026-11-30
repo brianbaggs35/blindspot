@@ -44,6 +44,28 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "b.tls": {"target": "app.example.com:443"},
     "b.params": {"url": "https://app.example.com/", "mode": "paths", "max_requests": 50},
     "b.browser": {"url": "https://app.example.com/"},
+    "b.saml": {"response": "<samlp:Response></samlp:Response>"},
+    "b.oidc": {"url": "https://login.example.com/"},
+    "b.webauthn": {"options": '{"challenge": "abc"}'},
+    "b.session": {"url": "https://app.example.com/"},
+    "b.csrf": {"url": "https://app.example.com/"},
+    "b.cache": {"url": "https://app.example.com/"},
+    "b.race": {"url": "https://app.example.com/buy", "method": "POST", "count": 10, "expected": 1},
+    "b.inject": {"url": "https://app.example.com/search?q=a", "parameter": "q"},
+    "b.upload": {"url": "https://app.example.com/upload", "field": "file"},
+    "b.graphql": {"url": "https://app.example.com/graphql"},
+    "b.grpc": {"url": "https://api.example.com/"},
+    "b.websocket": {"url": "https://app.example.com/ws", "kind": "websocket"},
+    "b.smuggle": {"url": "https://app.example.com/"},
+    "b.oracle": {
+        "url": "https://app.example.com/profile",
+        "parameter": "token",
+        "value": "a" * 32,
+    },
+    "b.redos": {"pattern": "^(a+)+$"},
+    "b.jsstatic": {"url": "https://app.example.com/app.js"},
+    "b.wasm": {"url": "https://app.example.com/app.wasm"},
+    "b.oast": {"url": "https://app.example.com/", "callback": "abc123.oast.fun"},
 }
 
 
@@ -96,7 +118,20 @@ def test_risk_classes_are_honest() -> None:
     assert TOOLS["c.sqlmap"].risk is ToolRisk.INTRUSIVE
     assert not [m.id for m in TOOLS.values() if m.risk is ToolRisk.DESTRUCTIVE]
     passive = {tool for tool, m in TOOLS.items() if m.risk is ToolRisk.PASSIVE}
-    assert passive == {"b.headers", "b.http", "b.jwt", "b.wellknown", "p.pd"} | set(STATIC_TOOLS)
+    assert passive == {
+        "b.headers",
+        "b.http",
+        "b.jwt",
+        "b.wellknown",
+        "b.saml",
+        "b.oidc",
+        "b.webauthn",
+        "b.csrf",
+        "b.redos",
+        "b.jsstatic",
+        "b.wasm",
+        "p.pd",
+    } | set(STATIC_TOOLS)
 
 
 def test_every_tool_says_what_it_does_and_what_could_go_wrong() -> None:
@@ -111,7 +146,9 @@ def test_each_tool_makes_a_call_from_a_valid_request(tool: str) -> None:
     call = build_call(TOOLS[tool], EXAMPLES[tool], SOURCE_ROOT)
     assert call.tool == tool
     assert all(arg == arg.strip() and "\n" not in arg for arg in call.argv)
-    assert bool(call.targets) == (tool != "b.jwt" and tool not in STATIC_TOOLS)
+    assert bool(call.targets) == (
+        tool not in {"b.jwt", "b.saml", "b.webauthn", "b.redos"} | set(STATIC_TOOLS)
+    )
 
 
 @pytest.mark.parametrize("tool", sorted(t for t in EXAMPLES if not t.startswith("b.")))

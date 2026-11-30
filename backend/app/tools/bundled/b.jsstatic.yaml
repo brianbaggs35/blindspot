@@ -1,0 +1,10 @@
+id: b.jsstatic
+name: JavaScript static check
+tier: builtin
+execution: builtin
+handler: jsstatic
+risk: passive
+params:
+  url: { type: target, required: true, description: "The script's address" }
+explain: "Reads a JavaScript file with regular expressions, never running it, and flags things such as an embedded API key or private key, eval/new Function/document.write, a postMessage sent to any origin or a listener that does not check the sender, a source map, and plain-HTTP or internal-looking addresses."
+could_go_wrong: "Sends one ordinary GET request for the script."

@@ -1,0 +1,27 @@
+id: b.oracle
+name: Padding oracle detector
+tier: builtin
+execution: builtin
+handler: oracle
+risk: active
+params:
+  url: { type: target, required: true, description: "The page that reads the encrypted value" }
+  parameter:
+    {
+      type: string,
+      required: true,
+      pattern: "[A-Za-z0-9_.-]{1,60}",
+      description: "The name of the query parameter or cookie that holds it",
+    }
+  value:
+    {
+      type: string,
+      required: true,
+      max_length: 1000,
+      pattern: "[A-Za-z0-9+/_=-]{32,1000}",
+      description: "An encrypted value the server issued (hex or base64, at least two blocks)",
+    }
+  where:
+    { type: enum, values: [query, cookie], default: query, description: "Where the value is sent" }
+explain: "Changes one byte of an encrypted value in the first block, then in the next-to-last block, and compares the server's answers. Different answers mean it says whether the padding was valid, a padding oracle that lets the value be decrypted and forged."
+could_go_wrong: "Sends three requests with a damaged ciphertext. It only detects the oracle and never decrypts anything. Servers that log decryption errors will log them."
