@@ -69,6 +69,17 @@ def _issues(source: str | None, package: JsonObject) -> list[Issue]:
     return issues
 
 
+def _collect(
+    found: Collector, issues: list[Issue], source: str | None, packages: list[object]
+) -> bool:
+    """Add the issues of a file's packages; False once a cap stops the list."""
+    return all(
+        found.add(issues, issue)
+        for package in packages
+        for issue in _issues(source, as_object(package) or {})
+    )
+
+
 def parse_osv_json(data: bytes) -> ToolResult:
     """One issue for each group of advisories that affects a package."""
     report = as_object(load_json(data))
@@ -80,16 +91,14 @@ def parse_osv_json(data: bytes) -> ToolResult:
     for item in results:
         entry = as_object(item) or {}
         source = clip((as_object(entry.get("source")) or {}).get("path"), 500)
-        for package in as_list(entry.get("packages")) or []:
-            for issue in _issues(source, as_object(package) or {}):
-                if not found.add(issues, issue):
-                    return ToolResult(
-                        tool="o.osv",
-                        parser="osv_json",
-                        issues=issues,
-                        truncated=True,
-                        warnings=found.warnings,
-                    )
+        if not _collect(found, issues, source, as_list(entry.get("packages")) or []):
+            return ToolResult(
+                tool="o.osv",
+                parser="osv_json",
+                issues=issues,
+                truncated=True,
+                warnings=found.warnings,
+            )
     return ToolResult(tool="o.osv", parser="osv_json", issues=issues, warnings=found.warnings)
 
 

@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import { useTheme, violationsOf } from "./axe";
 import { themes } from "./pages";
 import { uniqueName } from "./people";
+import { pickOption } from "./vuetify";
 
 const SCOPE = "https://shop.example.com";
 
@@ -88,7 +89,7 @@ test.describe("Source code for a white-box pentest (administrator)", () => {
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     await expect(page.getByText("Source code", { exact: true })).toBeVisible();
 
-    await page.locator("input[type=file]").setInputFiles({
+    await page.locator(`input[type=file][accept*=".zip"]`).setInputFiles({
       name: "shop.tar.gz",
       mimeType: "application/gzip",
       buffer: archive(),
@@ -100,10 +101,10 @@ test.describe("Source code for a white-box pentest (administrator)", () => {
     await expect(
       page.getByText(/Off\. The AI only hears where a tool found something/),
     ).toBeVisible();
-    const sharing = page.getByRole("switch", { name: "Let pieces of the code go to the AI" });
+    const sharing = page.getByLabel("Let pieces of the code go to the AI");
     await expect(sharing).not.toBeChecked();
 
-    await sharing.click({ force: true });
+    await page.locator("label", { hasText: "Let pieces of the code go to the AI" }).click();
     const ask = page.getByRole("dialog");
     await expect(ask.getByText(/Only turn this on if the client has agreed/)).toBeVisible();
     await ask.getByRole("button", { name: "Cancel" }).click();
@@ -112,8 +113,7 @@ test.describe("Source code for a white-box pentest (administrator)", () => {
     await page.goto(`/pentests/${id}/results`);
     await page.getByRole("button", { name: "Import output" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: "Which tool made it" }).click();
-    await page.getByRole("option", { name: /Semgrep/ }).click();
+    await pickOption(dialog, page, "Which tool made it", /Semgrep/);
     await dialog.getByLabel("Output").fill(SEMGREP);
     await dialog.getByRole("button", { name: "Import" }).click();
     await expect(page.getByText("Output imported.")).toBeVisible();
@@ -124,7 +124,10 @@ test.describe("Source code for a white-box pentest (administrator)", () => {
     const code = page.getByRole("dialog", { name: "The code at this place" });
     await expect(code.getByText("shop/db.py:3")).toBeVisible();
     await expect(code.getByText("import sqlite3")).toBeVisible();
-    await expect(code.getByText("[hidden]")).toBeVisible();
+    await expect(
+      code.getByText("Something here looked like a secret, so it is hidden."),
+    ).toBeVisible();
+    await expect(code.getByText(/\[redacted\]/)).toBeVisible();
     await expect(code.getByText("AKIAIOSFODNN7EXAMPLE")).toHaveCount(0);
     await code.getByRole("button", { name: "Close" }).click();
 
@@ -137,7 +140,7 @@ test.describe("Source code for a white-box pentest (administrator)", () => {
   test("refuses something that is not an archive", async ({ page, playwright, baseURL }) => {
     const id = await whiteBox(playwright, baseURL, uniqueName("white-bad"));
     await page.goto(`/pentests/${id}`);
-    await page.locator("input[type=file]").setInputFiles({
+    await page.locator(`input[type=file][accept*=".zip"]`).setInputFiles({
       name: "notes.txt",
       mimeType: "text/plain",
       buffer: Buffer.from("this is only text"),
@@ -155,7 +158,7 @@ test.describe("Source code for a white-box pentest (administrator)", () => {
       const id = await whiteBox(playwright, baseURL, uniqueName(`white-axe-${theme}`));
       await useTheme(page, theme);
       await page.goto(`/pentests/${id}`);
-      await page.locator("input[type=file]").setInputFiles({
+      await page.locator(`input[type=file][accept*=".zip"]`).setInputFiles({
         name: "shop.tar.gz",
         mimeType: "application/gzip",
         buffer: archive(),
