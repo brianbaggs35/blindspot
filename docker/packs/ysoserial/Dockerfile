@@ -26,6 +26,9 @@ RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" maven-3
 ARG YSOSERIAL_VERSION
 WORKDIR /src
 RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
+    javac_path="$(readlink -f "$(command -v javac)")" && \
+    java_home="$(dirname "$(dirname "$javac_path")")" && \
+    export JAVA_HOME="$java_home" && \
     mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true && \
     cp target/ysoserial-*-all.jar /opt/ysoserial.jar
 

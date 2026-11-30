@@ -27,9 +27,14 @@ RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$PYTHON_PACKAGE" py3-
 ARG THEHARVESTER_VERSION
 # A venv rather than --break-system-packages: Wolfi's python-3.14 marks the system install
 # externally managed, same as the app image's own Python (Dockerfile, python stage).
+# theHarvester 4.11.1 pins exact, already-fixed versions of aiohttp, dnspython and certifi;
+# the upgrade afterwards is a plain patch/minor bump of libraries theHarvester uses through
+# their ordinary, stable APIs, not a dependency theHarvester itself needs pinned tightly.
 RUN python3 -m venv /opt/pack-venv && \
     /opt/pack-venv/bin/pip install --no-cache-dir \
-    "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}"
+    "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}" && \
+    /opt/pack-venv/bin/pip install --no-cache-dir --upgrade \
+    "aiohttp>=3.14.5" "dnspython>=2.9.2" "certifi>=2026.11.20"
 
 # ---- Runtime: the venv and nothing that built it --------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
