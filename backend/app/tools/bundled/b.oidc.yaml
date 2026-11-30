@@ -1,0 +1,10 @@
+id: b.oidc
+name: OpenID provider checker
+tier: builtin
+execution: builtin
+handler: oidc
+risk: passive
+params:
+  url: { type: target, required: true, description: "The provider's address, such as https://login.example.com" }
+explain: "Reads the discovery document of an OpenID Connect provider and says what it allows that it should not: the implicit flow, no PKCE, unsigned or shared-secret tokens, plain HTTP endpoints, and request_uri."
+could_go_wrong: "Sends one ordinary GET request to /.well-known/openid-configuration."

@@ -1,0 +1,16 @@
+id: b.webauthn
+name: Passkey options checker
+tier: builtin
+execution: builtin
+handler: webauthn
+risk: passive
+params:
+  options:
+    {
+      type: string,
+      required: true,
+      max_length: 4000,
+      description: "The JSON a server sends to create or use a passkey, on one line",
+    }
+explain: "Reads the options of a WebAuthn ceremony and says what is weak: a missing or short challenge, no relying party id, user verification not required, direct attestation, and credential lists that let anyone find out whether an account exists."
+could_go_wrong: "Nothing is sent anywhere. The options are only read."

@@ -1,0 +1,10 @@
+id: b.graphql
+name: GraphQL checker
+tier: builtin
+execution: builtin
+handler: graphql
+risk: active
+params:
+  url: { type: target, required: true, description: "The GraphQL endpoint" }
+explain: "Asks a GraphQL endpoint whether introspection is on (the whole schema), whether a misspelt field gets a suggestion, and whether it accepts batched queries, many aliases of one field and queries in the address."
+could_go_wrong: "Sends a handful of small read-only queries with POST, and one GET. No mutation is sent."

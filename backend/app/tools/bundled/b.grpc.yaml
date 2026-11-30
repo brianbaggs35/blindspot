@@ -1,0 +1,10 @@
+id: b.grpc
+name: gRPC reflection check
+tier: builtin
+execution: builtin
+handler: grpc
+risk: active
+params:
+  url: { type: target, required: true, description: "The server's HTTPS address" }
+explain: "Asks a gRPC server to list its services with the reflection protocol, which shows every service and method an attacker could call. Needs HTTPS (HTTP/2)."
+could_go_wrong: "Sends one or two small POST requests that only ask for the list of services."
