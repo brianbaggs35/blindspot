@@ -1,9 +1,9 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { axeResults, useTheme } from "./axe";
+import { axeResults } from "./axe";
+import { axeSweep } from "./axe-sweep";
 import { makeThroughApi } from "./make-pentest";
 import { uniqueName } from "./people";
-import { themes } from "./pages";
 
 const SCOPE = "https://shop.example.com";
 
@@ -81,33 +81,22 @@ test.describe("Pentest reports (administrator)", () => {
     await expect(page.getByRole("heading", { name: `Reports: ${name}`, level: 1 })).toBeVisible();
   });
 
-  for (const theme of themes) {
-    for (const width of [390, 1280]) {
-      test(`the list and the report have nothing new for axe (${theme}, ${String(width)}px)`, async ({
-        page,
-        playwright,
-        baseURL,
-      }) => {
-        const name = uniqueName("axe");
-        const id = await makeThroughApi(playwright, baseURL, name);
-        await useTheme(page, theme);
-        await page.setViewportSize({ width, height: 800 });
-        await open(page, id, name);
-        await write(page, "Axe report");
-        const list = await axeResults(page);
-        expect(list.violations.map((one) => one.id)).toEqual([]);
+  axeSweep(
+    "the list and the report have nothing new for axe",
+    async ({ page, playwright, baseURL }) => {
+      const name = uniqueName("axe");
+      const id = await makeThroughApi(playwright, baseURL, name);
+      await open(page, id, name);
+      await write(page, "Axe report");
+      const list = await axeResults(page);
+      expect(list.violations.map((one) => one.id)).toEqual([]);
 
-        await page.getByRole("link", { name: "Axe report" }).click();
-        await expect(page.getByRole("heading", { name: "Axe report", level: 1 })).toBeVisible();
-        await page.getByRole("button", { name: "Generate a new version" }).click();
-        await expect(page.getByText("Version generated.")).toBeVisible();
-        const detail = await axeResults(page);
-        expect(detail.violations.map((one) => one.id)).toEqual([]);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        );
-        expect(overflow).toBe(false);
-      });
-    }
-  }
+      await page.getByRole("link", { name: "Axe report" }).click();
+      await expect(page.getByRole("heading", { name: "Axe report", level: 1 })).toBeVisible();
+      await page.getByRole("button", { name: "Generate a new version" }).click();
+      await expect(page.getByText("Version generated.")).toBeVisible();
+      const detail = await axeResults(page);
+      expect(detail.violations.map((one) => one.id)).toEqual([]);
+    },
+  );
 });
