@@ -11,6 +11,7 @@ permission policy, the caps and the kill switch are, and none of them read the m
 import html
 import uuid
 from collections.abc import Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from decimal import Decimal
 from time import perf_counter
@@ -282,17 +283,14 @@ class PydanticBrain:
         )
         client = self.http()
         started = perf_counter()
-        model: Model | None = None
-        try:
+        async with AsyncExitStack() as closing:
+            closing.push_async_callback(client.aclose)
             model = self.models(chosen.provider, chosen.model.model_id, client)
+            closing.push_async_callback(close_model, model)
             settings = cache_settings(ProviderKind(chosen.provider.kind), cache_key)
             if temperature is not None:
                 settings["temperature"] = temperature
             result = await make(model, settings, instructions).run(prompt)
-        finally:
-            if model is not None:
-                await close_model(model)
-            await client.aclose()
         usage = usage_of(result.usage)
         async with self.sessions.begin() as session:
             entry = record_usage(

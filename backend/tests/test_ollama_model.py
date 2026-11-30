@@ -9,9 +9,16 @@ import httpx
 import httpx2
 import pytest
 from pydantic import BaseModel
-from pydantic_ai import Agent, BinaryContent, ModelHTTPError, ModelRetry
+from pydantic_ai import Agent, BinaryContent, ModelHTTPError, ModelRetry, TextContent
 from pydantic_ai.exceptions import ModelConnectionError, ModelTimeoutError, UserError
-from pydantic_ai.messages import ModelRequest, ModelResponse, SystemPromptPart, TextPart
+from pydantic_ai.messages import (
+    FilePart,
+    InstructionDeltaPart,
+    ModelRequest,
+    ModelResponse,
+    SystemPromptPart,
+    TextPart,
+)
 from pydantic_ai.models import ModelRequestParameters
 from pydantic_ai.output import NativeOutput
 
@@ -253,8 +260,8 @@ async def test_a_server_that_is_down_or_slow_is_a_connection_error(
     with pytest.raises(error):
         await Agent(served(down)).run("hi")
     with pytest.raises(error):
-        async with Agent(served(down)).run_stream("hi"):
-            pass  # pragma: no cover - the call fails before the stream opens
+        async with Agent(served(down)).run_stream("hi") as streamed:
+            await streamed.get_output()
 
 
 async def test_an_error_in_the_middle_of_a_stream_is_a_model_error() -> None:
@@ -277,8 +284,25 @@ async def test_only_text_is_sent() -> None:
 
 async def test_text_pieces_of_a_prompt_are_joined() -> None:
     sent = Sent(reply({"content": "ok"}))
-    await Agent(served(sent)).run(["first", "second"])
+    await Agent(served(sent)).run(["first", TextContent("second")])
     assert sent.bodies[0]["messages"][-1]["content"] == "first\n\nsecond"
+
+
+async def test_what_the_model_did_not_write_is_not_sent_back() -> None:
+    sent = Sent(reply({"content": "ok"}))
+    history = [
+        ModelRequest.user_text_prompt("hi"),
+        ModelResponse(parts=[FilePart(BinaryContent(b"x", media_type="image/png")), TextPart("t")]),
+    ]
+    await served(sent).request(history, None, ModelRequestParameters())
+    assert sent.bodies[0]["messages"][1]["content"] == "t"
+
+
+async def test_a_part_the_model_cannot_be_given_is_refused() -> None:
+    part = InstructionDeltaPart(id="x", content="more")  # pyright: ignore[reportArgumentType]
+    odd = ModelRequest(parts=[part])
+    with pytest.raises(UserError, match="InstructionDeltaPart"):
+        await served(Sent()).request([odd], None, ModelRequestParameters())
 
 
 async def test_the_model_can_be_driven_directly_with_history() -> None:

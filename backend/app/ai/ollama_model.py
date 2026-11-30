@@ -218,12 +218,10 @@ class OllamaChatModel(Model[ollama.AsyncClient]):
     ) -> AsyncGenerator[StreamedResponse]:
         check_allow_model_requests()
         settings, parameters = self.prepare_request(model_settings, model_request_parameters)
-        try:
-            chunks = await self._client.chat(  # pyright: ignore[reportUnknownMemberType]
-                **self._arguments(messages, settings or {}, parameters), stream=True
-            )
-        except (ollama.ResponseError, httpx.HTTPError, ConnectionError) as error:
-            raise error_of(self._model_name, error) from None
+        # The SDK returns the stream before it asks the server: its errors surface in the events.
+        chunks = await self._client.chat(  # pyright: ignore[reportUnknownMemberType]
+            **self._arguments(messages, settings or {}, parameters), stream=True
+        )
         yield OllamaStreamedResponse(
             model_request_parameters=parameters,
             _chunks=chunks,
