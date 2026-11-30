@@ -81,8 +81,8 @@ def _tls_context(*, verify: bool) -> ssl.SSLContext:
     (a self-signed test system), which is the one reason to skip the check."""
     context = ssl.create_default_context()
     if not verify:
-        context.check_hostname = False  # NOSONAR: the person chose to test an untrusted server
-        context.verify_mode = ssl.CERT_NONE  # NOSONAR: same
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
     return context
 
 
