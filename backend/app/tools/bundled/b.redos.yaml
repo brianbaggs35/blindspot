@@ -1,0 +1,16 @@
+id: b.redos
+name: Regular expression denial of service check
+tier: builtin
+execution: builtin
+handler: redos
+risk: passive
+params:
+  pattern:
+    {
+      type: string,
+      required: true,
+      max_length: 300,
+      description: "A regular expression (Python syntax) that is matched against input from visitors",
+    }
+explain: "Runs a regular expression against growing runs of text in a child process that is stopped after three seconds, and says whether the time grows so fast that a short input could keep a server busy (ReDoS)."
+could_go_wrong: "Nothing is sent to any server. It runs up to a few dozen short matches on this machine, each stopped after three seconds. It tests Python's engine; other engines may behave differently."

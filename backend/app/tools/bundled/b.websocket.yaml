@@ -5,7 +5,12 @@ execution: builtin
 handler: websocket
 risk: active
 params:
-  url: { type: target, required: true, description: "The WebSocket or event-stream address (http or https)" }
+  url:
+    {
+      type: target,
+      required: true,
+      description: "The WebSocket or event-stream address (http or https)",
+    }
   kind:
     {
       type: enum,
