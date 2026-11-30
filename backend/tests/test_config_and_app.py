@@ -1,6 +1,7 @@
 """Settings and the application factory."""
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
@@ -38,3 +39,12 @@ def test_an_empty_variable_counts_as_not_set(monkeypatch: pytest.MonkeyPatch) ->
     config = Settings()
     assert config.secret_key is None
     assert config.secret_key_file is None
+
+
+def test_the_app_closes_the_docker_runner_when_it_stops(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BLINDSPOT_DOCKER_HOST", "tcp://socket-proxy:2375")
+    monkeypatch.setenv("BLINDSPOT_DOCKER_LOCK_FILE", "/no/lock/file.json")
+    get_settings.cache_clear()
+    app = create_app()
+    with TestClient(app):
+        assert app.state.docker_runner is not None

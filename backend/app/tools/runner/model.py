@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
+from app.tools.docker.lock import split_reference
+
 MAX_ARGUMENTS = 2000
 MAX_ARGUMENT_BYTES = 8192
 MAX_TOTAL_BYTES = 128 * 1024
@@ -105,6 +107,11 @@ class RunRequest:
     limits: RunLimits = field(default_factory=RunLimits)
     env: Mapping[str, str] = field(default_factory=dict[str, str])
     stdin: bytes = b""
+    # Only for the Docker runner (the local runner ignores them): the image to run in, by digest,
+    # the CPUs it may use and the network it joins ("bridge" or "none").
+    image: str | None = None
+    cpus: float = 1.0
+    network: str = "bridge"
 
     def __post_init__(self) -> None:
         if not self.argv:
@@ -126,6 +133,11 @@ class RunRequest:
         if len(self.stdin) > MAX_STDIN_BYTES:
             raise BadRequestError("the input is too long")
         check_env(self.env)
+        if self.image is not None and split_reference(self.image) is None:
+            raise BadRequestError("the image must be a reference by digest")
+        _within("cpus", self.cpus, 0.05, 64)
+        if self.network not in ("bridge", "none"):
+            raise BadRequestError("the network must be bridge or none")
 
 
 def check_env(env: Mapping[str, str]) -> None:

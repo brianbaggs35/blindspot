@@ -10,6 +10,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 - Ollama, local and cloud, now goes through the official `ollama` SDK, like Anthropic and OpenAI go through theirs: listing models and capabilities, and running agents and the chat (tool calls, thinking, streaming and token counts from `/api/chat`) instead of Ollama's OpenAI-compatible endpoint. The SDK never follows redirects and never sends a key the provider was not saved with.
 
+### Added
+
+- Docker tool runner: with `BLINDSPOT_DOCKER_HOST` set to the Docker socket or a socket proxy, a tool can run in a container. Images come from a lock file by digest and are checked after each pull; every call to Docker and every container (not privileged, all capabilities dropped, non-root, read-only root file system, no host mounts or host network, memory, process and CPU limits) goes through an allow-list first; a run is killed on its time limit or output cap and its container is always removed. Pulls show their progress and a failure is said in words with what to do. See [Docker](docs/how-to/docker.md).
+
 ## [0.0.3] - 2026-11-30
 
 The third version: the local tool runner, the agent techniques, mission control, the chat, the overview, CVE enrichment, white-box testing, Agent Studio and the setup wizard with Let's Encrypt.
