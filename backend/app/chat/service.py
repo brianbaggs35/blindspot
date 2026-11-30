@@ -11,6 +11,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from decimal import Decimal
 from time import perf_counter
@@ -212,9 +213,11 @@ async def stream(  # the collaborators the tests swap
     started = perf_counter()
     sent = 0
     truncated = False
-    model: Model | None = None
+    closing = AsyncExitStack()
+    closing.push_async_callback(client.aclose)
     try:
         model = models(chosen.provider, chosen.model.model_id, client)
+        closing.push_async_callback(close_model, model)
         agent = Agent(
             model,
             output_type=[str, ProposedAction] if prepared.may_act else str,
@@ -240,9 +243,7 @@ async def stream(  # the collaborators the tests swap
         )
         return
     finally:
-        if model is not None:
-            await close_model(model)
-        await client.aclose()
+        await closing.aclose()
     action: ActionOut | None = None
     text = ""
     if isinstance(output, ProposedAction):
