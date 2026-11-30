@@ -7,7 +7,6 @@ so a pattern that never returns cannot hang the app.
 
 import asyncio
 import base64
-import binascii
 import re
 import sys
 from collections.abc import Mapping
@@ -20,6 +19,8 @@ from app.tools.parsers.schema import Confidence, Issue, Severity, ToolResult
 
 BLOCK: Final = 16
 MAX_PATTERN: Final = 300
+TOOL_ORACLE: Final = "b.oracle"
+TOOL_REDOS: Final = "b.redos"
 # ---- oracle
 
 
@@ -39,7 +40,7 @@ def decode_ciphertext(value: str) -> tuple[bytes, str] | None:
     encoding = "base64url" if re.search(r"[-_]", value) else "base64"
     try:
         raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-    except binascii.Error, ValueError:
+    except ValueError:
         return None
     return (raw, encoding) if _two_blocks(raw) else None
 
@@ -105,7 +106,7 @@ async def oracle(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
     decoded = decode_ciphertext(str(values["value"]))
     if decoded is None:
         return result(
-            "b.oracle",
+            TOOL_ORACLE,
             [],
             warnings=["The value is not hex or base64 of at least two 16-byte blocks"],
         )
@@ -122,9 +123,9 @@ async def oracle(values: Mapping[str, object], fetcher: Fetcher) -> ToolResult:
         early = await send(flip(raw, 0))
         late = await send(flip(raw, len(raw) - BLOCK - 1))
     except FetchError as error:
-        return result("b.oracle", [], warnings=[str(error)])
+        return result(TOOL_ORACLE, [], warnings=[str(error)])
     issue = oracle_issue(url, name, original, early, late)
-    return result("b.oracle", [issue] if issue else [])
+    return result(TOOL_ORACLE, [issue] if issue else [])
 
 
 # ---- redos
@@ -192,13 +193,13 @@ async def redos(values: Mapping[str, object], _fetcher: Fetcher) -> ToolResult:
     pattern = str(values["pattern"])
     if len(pattern) > MAX_PATTERN:
         return result(
-            "b.redos", [], warnings=[f"The pattern is longer than {MAX_PATTERN} characters"]
+            TOOL_REDOS, [], warnings=[f"The pattern is longer than {MAX_PATTERN} characters"]
         )
     try:
         re.compile(pattern)
     except re.error as error:
         return result(
-            "b.redos",
+            TOOL_REDOS,
             [],
             warnings=[f"The pattern is not a valid regular expression: {error}"[:200]],
         )
@@ -207,7 +208,7 @@ async def redos(values: Mapping[str, object], _fetcher: Fetcher) -> ToolResult:
         found = await attack(pattern, filler, SIZES)
         if found:
             return result(
-                "b.redos",
+                TOOL_REDOS,
                 [
                     finding(
                         "redos",
@@ -224,4 +225,4 @@ async def redos(values: Mapping[str, object], _fetcher: Fetcher) -> ToolResult:
                     )
                 ],
             )
-    return result("b.redos", [])
+    return result(TOOL_REDOS, [])
