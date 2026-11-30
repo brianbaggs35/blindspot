@@ -30,7 +30,7 @@ ENV VIRTUAL_ENV=/opt/pack-venv UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=on
 # (CVE-2025-47273). uv's venvs carry no pip or setuptools at all, so there is nothing to patch.
 ARG CHECKOV_VERSION
 RUN uv venv --python python3 "$VIRTUAL_ENV" && \
-    uv pip install --no-cache "checkov==${CHECKOV_VERSION}"
+    uv pip install --no-cache --no-build "checkov==${CHECKOV_VERSION}"
 
 # ---- Runtime: the venv and nothing that built it ------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
