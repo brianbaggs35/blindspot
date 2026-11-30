@@ -70,6 +70,13 @@ class Settings(BaseSettings):
     # The unix socket of the tool launcher (app.tools.runner.launcher), which runs tools as an
     # unprivileged user. Empty outside the container: then there is no local runner.
     tools_socket: str = ""
+    # Where Docker is: `unix:///var/run/docker.sock` (a socket mounted into the container) or
+    # `tcp://socket-proxy:2375` (a restricted socket proxy). Empty: Docker is not connected.
+    docker_host: str = ""
+    # The lock file of the images tools may run in (by digest), and whether an image that is
+    # missing is pulled the first time a tool needs it.
+    docker_lock_file: Path = Path(__file__).parent / "tools" / "images.lock.json"
+    docker_pull_missing: bool = True
     passkey_challenge_minutes: int = Field(default=5, ge=1, le=60)
     passkey_failures: int = Field(default=10, ge=3, le=1000)
 

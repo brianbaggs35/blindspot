@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AppSetting, ToolSetting
+from app.tools.docker import probe as docker_probe
 from app.tools.manifest import RISK_ORDER, Manifest, Tier, ToolRisk
 
 RUN_MODE_KEY = "tools.run_mode"
@@ -68,8 +69,10 @@ class Probe(Protocol):
 
 
 class SystemProbe:
-    """The real machine. There is no Docker connection yet: the Docker runner is its own ticket,
-    which replaces `docker()` with a real check."""
+    """The real machine. Docker is looked for at `docker_host` (see app.tools.docker.probe)."""
+
+    def __init__(self, docker_host: str = "") -> None:
+        self.docker_host = docker_host
 
     def locate(self, binary: str) -> str | None:
         if "/" in binary:
@@ -77,9 +80,7 @@ class SystemProbe:
         return shutil.which(binary)
 
     def docker(self) -> DockerState:
-        return DockerState(
-            False, "Blindspot is not connected to Docker; the Docker runner is not installed yet."
-        )
+        return DockerState(*docker_probe.check(self.docker_host))
 
 
 @dataclass(frozen=True)

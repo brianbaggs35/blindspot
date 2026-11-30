@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import audit
 from app.auth.deps import Admin, SignedIn
+from app.config import get_settings
 from app.db.models import ToolSetting
 from app.db.session import SessionDep
 from app.errors import AppError
@@ -52,7 +53,7 @@ _SAFE_ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/nonexistent", "LA
 
 def get_probe() -> Probe:
     """What the machine has. Tests replace this."""
-    return SystemProbe()
+    return SystemProbe(get_settings().docker_host)
 
 
 ProbeDep = Annotated[Probe, Depends(get_probe)]
