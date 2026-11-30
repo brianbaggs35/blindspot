@@ -10,7 +10,7 @@ import json
 from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
-from app.reports.schemas import FindingSection, ReportContent, ResultSection
+from app.reports.schemas import FindingSection, ReportContent, ReportMeta, ResultSection
 
 PAGE_MARGIN = 15
 
@@ -197,12 +197,7 @@ def _pdf_finding(pdf: FPDF, finding: FindingSection, *, full: bool) -> None:
     pdf.ln(2)
 
 
-def to_pdf(content: ReportContent) -> bytes:
-    meta = content.meta
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=PAGE_MARGIN)
-    pdf.set_margins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
-    pdf.add_page()
+def _pdf_cover(pdf: FPDF, meta: ReportMeta) -> None:
     _pdf_heading(pdf, meta.title, size=18)
     pentest_line = f"Pentest: {meta.pentest_name}" + (f" ({meta.client})" if meta.client else "")
     _cell(pdf, 6, pentest_line)
@@ -216,33 +211,51 @@ def to_pdf(content: ReportContent) -> bytes:
     _pdf_heading(pdf, "Executive summary")
     _cell(pdf, 6, meta.summary or "No summary was written.")
     pdf.ln(2)
-    full = meta.template == "standard"
-    if full:
-        _pdf_heading(pdf, "Scope")
-        _cell(pdf, 6, "\n".join(content.scope.in_scope) or "Nothing was listed.")
-        pdf.ln(2)
-        _pdf_heading(pdf, "Method")
-        _cell(pdf, 6, f"{content.method.methodology_name} (v{content.method.methodology_version})")
-        _cell(
-            pdf,
-            6,
-            "\n".join(f"{status}: {count}" for status, count in content.method.counts.items()),
-        )
-        pdf.ln(2)
+
+
+def _pdf_scope_and_method(pdf: FPDF, content: ReportContent) -> None:
+    _pdf_heading(pdf, "Scope")
+    _cell(pdf, 6, "\n".join(content.scope.in_scope) or "Nothing was listed.")
+    pdf.ln(2)
+    _pdf_heading(pdf, "Method")
+    _cell(pdf, 6, f"{content.method.methodology_name} (v{content.method.methodology_version})")
+    _cell(
+        pdf, 6, "\n".join(f"{status}: {count}" for status, count in content.method.counts.items())
+    )
+    pdf.ln(2)
+
+
+def _pdf_findings(pdf: FPDF, content: ReportContent, *, full: bool) -> None:
     _pdf_heading(pdf, "Findings")
     if not content.findings:
         _cell(pdf, 6, "No findings were recorded.")
     for finding in content.findings:
         _pdf_finding(pdf, finding, full=full)
+
+
+def _pdf_appendix(pdf: FPDF, content: ReportContent) -> None:
+    _pdf_heading(pdf, "Appendix: raw results")
+    if not content.results:
+        _cell(pdf, 6, "No results were recorded.")
+    for result in content.results:
+        line = result.title + (f" ({result.top_severity.value})" if result.top_severity else "")
+        _cell(pdf, 6, line)
+        for one in result.summary:
+            _cell(pdf, 6, f"- {one}")
+
+
+def to_pdf(content: ReportContent) -> bytes:
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=PAGE_MARGIN)
+    pdf.set_margins(PAGE_MARGIN, PAGE_MARGIN, PAGE_MARGIN)
+    pdf.add_page()
+    _pdf_cover(pdf, content.meta)
+    full = content.meta.template == "standard"
     if full:
-        _pdf_heading(pdf, "Appendix: raw results")
-        if not content.results:
-            _cell(pdf, 6, "No results were recorded.")
-        for result in content.results:
-            line = result.title + (f" ({result.top_severity.value})" if result.top_severity else "")
-            _cell(pdf, 6, line)
-            for one in result.summary:
-                _cell(pdf, 6, f"- {one}")
+        _pdf_scope_and_method(pdf, content)
+    _pdf_findings(pdf, content, full=full)
+    if full:
+        _pdf_appendix(pdf, content)
     return bytes(pdf.output())
 
 
