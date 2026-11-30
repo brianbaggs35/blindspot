@@ -13,11 +13,11 @@ Set `BLINDSPOT_DOCKER_HOST` to one of:
 
 Mounting the socket gives whoever controls the container control of the host. Blindspot never asks Docker for more than the allow-list below, and a socket proxy that enforces the same list means a bug in Blindspot cannot widen it. The address never goes through a proxy from the environment and redirects are never followed.
 
-| Setting                         | Default                                | What it does                                            |
-| ------------------------------- | -------------------------------------- | ------------------------------------------------------- |
-| `BLINDSPOT_DOCKER_HOST`         | empty (Docker not connected)           | Where Docker is.                                        |
-| `BLINDSPOT_DOCKER_LOCK_FILE`    | `backend/app/tools/images.lock.json`   | The images tools may run in, by digest.                 |
-| `BLINDSPOT_DOCKER_PULL_MISSING` | `true`                                 | Pull an image the first time a tool needs it.           |
+| Setting                         | Default                              | What it does                                  |
+| ------------------------------- | ------------------------------------ | --------------------------------------------- |
+| `BLINDSPOT_DOCKER_HOST`         | empty (Docker not connected)         | Where Docker is.                              |
+| `BLINDSPOT_DOCKER_LOCK_FILE`    | `backend/app/tools/images.lock.json` | The images tools may run in, by digest.       |
+| `BLINDSPOT_DOCKER_PULL_MISSING` | `true`                               | Pull an image the first time a tool needs it. |
 
 ## The image list
 
