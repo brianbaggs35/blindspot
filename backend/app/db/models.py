@@ -75,6 +75,8 @@ __all__ = [
     "PentestResult",
     "PentestSource",
     "PlaybookOverride",
+    "Report",
+    "ReportVersion",
     "Role",
     "ToolGrant",
     "UsageLedger",
@@ -992,4 +994,43 @@ class CveSetting(Base):
     key_last4: Mapped[str | None] = mapped_column(String(4), default=None)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, server_default=func.now()
+    )
+
+
+REPORT_ID = "report.id"
+
+
+class Report(UUIDPrimaryKey, Timestamps, SoftDelete, CreatedBy, Base):
+    """A pentest report: a title and an executive summary a person writes, generated into dated,
+    numbered versions. A version freezes the pentest's scope, method, findings and raw results as
+    they stood when it was made, so a later change to the pentest does not alter a report already
+    handed to someone."""
+
+    __tablename__ = "report"
+    __table_args__ = (CheckConstraint("template IN ('standard', 'executive')", name="template"),)
+
+    pentest_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey(PENTEST_ID, ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    template: Mapped[str] = mapped_column(String(16), default="standard", server_default="standard")
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class ReportVersion(UUIDPrimaryKey, Base):
+    """One generated snapshot of a report. `number` counts a report's versions from 1. `content`
+    is the full rendered data (scope, method, findings and raw results, already redacted) as it
+    stood at `generated_at`; every export of this version reads the same frozen facts."""
+
+    __tablename__ = "report_version"
+    __table_args__ = (UniqueConstraint("report_id", "number"),)
+
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey(REPORT_ID, ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int] = mapped_column(Integer)
+    content: Mapped[Any] = mapped_column(JSONB)
+    generated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, default=None)
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
     )

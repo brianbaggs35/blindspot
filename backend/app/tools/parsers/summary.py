@@ -7,6 +7,7 @@ value a tool printed except names the tool itself reported (a technology, a port
 from app.tools.parsers.schema import Severity, ToolResult
 
 _ORDER = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
+NOTHING_TO_REPORT = "The tool ran and found nothing to report."
 
 
 def _count(number: int, one: str, many: str | None = None) -> str:
@@ -45,5 +46,5 @@ def summarize(result: ToolResult) -> list[str]:
     if result.truncated:
         lines.append("The output was long, so only the first part is shown.")
     if not lines:
-        lines.append("The tool ran and found nothing to report.")
+        lines.append(NOTHING_TO_REPORT)
     return lines
