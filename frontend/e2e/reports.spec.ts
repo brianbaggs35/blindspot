@@ -2,8 +2,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { axeResults } from "./axe";
 import { axeSweep } from "./axe-sweep";
-import { makeThroughApi } from "./make-pentest";
-import { uniqueName } from "./people";
+import { openFreshPentest } from "./make-pentest";
 
 const SCOPE = "https://shop.example.com";
 
@@ -26,9 +25,7 @@ test.describe("Pentest reports (administrator)", () => {
     playwright,
     baseURL,
   }) => {
-    const name = uniqueName("reports");
-    const id = await makeThroughApi(playwright, baseURL, name);
-    await open(page, id, name);
+    await openFreshPentest(page, playwright, baseURL, "reports", open);
     await expect(page.getByText("No reports yet")).toBeVisible();
 
     await write(page, "Autumn pentest report");
@@ -59,9 +56,7 @@ test.describe("Pentest reports (administrator)", () => {
   });
 
   test("deletes a report after asking", async ({ page, playwright, baseURL }) => {
-    const name = uniqueName("delete");
-    const id = await makeThroughApi(playwright, baseURL, name);
-    await open(page, id, name);
+    const { name } = await openFreshPentest(page, playwright, baseURL, "delete", open);
     await write(page, "Report to delete");
 
     await page.getByRole("link", { name: "Report to delete" }).click();
@@ -73,9 +68,9 @@ test.describe("Pentest reports (administrator)", () => {
   });
 
   test("the pentest page links to the reports", async ({ page, playwright, baseURL }) => {
-    const name = uniqueName("link");
-    const id = await makeThroughApi(playwright, baseURL, name);
-    await page.goto(`/pentests/${id}`);
+    const { name } = await openFreshPentest(page, playwright, baseURL, "link", async (p, id) => {
+      await p.goto(`/pentests/${id}`);
+    });
     await expect(page.getByText("No reports yet.")).toBeVisible();
     await page.getByRole("link", { name: "Open the reports" }).click();
     await expect(page.getByRole("heading", { name: `Reports: ${name}`, level: 1 })).toBeVisible();
@@ -84,9 +79,7 @@ test.describe("Pentest reports (administrator)", () => {
   axeSweep(
     "the list and the report have nothing new for axe",
     async ({ page, playwright, baseURL }) => {
-      const name = uniqueName("axe");
-      const id = await makeThroughApi(playwright, baseURL, name);
-      await open(page, id, name);
+      await openFreshPentest(page, playwright, baseURL, "axe", open);
       await write(page, "Axe report");
       const list = await axeResults(page);
       expect(list.violations.map((one) => one.id)).toEqual([]);
