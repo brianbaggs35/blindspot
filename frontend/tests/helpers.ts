@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { Component } from "vue";
 import { createMemoryHistory } from "vue-router";
 import type { User } from "../src/api/types";
@@ -128,4 +128,14 @@ export async function submitDialog() {
     .querySelector<HTMLFormElement>(".v-dialog form")
     ?.dispatchEvent(new Event("submit", { cancelable: true }));
   await flushPromises();
+}
+
+/** Asserts a detail page's text holds every one of these substrings, each as its own failure. */
+export function expectAllToContain(text: string, substrings: string[]) {
+  for (const one of substrings) expect(text).toContain(one);
+}
+
+/** Asserts none of a list of button labels is among `buttons` (what a viewer must not see). */
+export function expectNoneOfButtons(buttons: string[], labels: string[]) {
+  for (const label of labels) expect(buttons).not.toContain(label);
 }

@@ -11,11 +11,26 @@ import {
   mdiTargetAccount,
   mdiToolboxOutline,
 } from "@mdi/js";
-import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import {
+  createRouter,
+  createWebHistory,
+  type RouteRecordRaw,
+  type RouteRecordSingleView,
+} from "vue-router";
 import { setSessionEndedHandler } from "../api/client";
 import { pageTitle } from "../navigation";
 import { useAuthStore } from "../stores/auth";
 import { guard } from "./guard";
+
+// A route whose only metadata is its title, with no nav entry.
+function simpleRoute(
+  path: string,
+  name: string,
+  component: RouteRecordSingleView["component"],
+  title: string,
+): RouteRecordSingleView {
+  return { path, name, component, meta: { title } };
+}
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -87,18 +102,18 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("../views/PentestFindingView.vue"),
     meta: { title: "Finding" },
   },
-  {
-    path: "/pentests/:id/reports",
-    name: "pentest-reports",
-    component: () => import("../views/PentestReportsView.vue"),
-    meta: { title: "Reports" },
-  },
-  {
-    path: "/pentests/:id/reports/:rid",
-    name: "pentest-report",
-    component: () => import("../views/PentestReportView.vue"),
-    meta: { title: "Report" },
-  },
+  simpleRoute(
+    "/pentests/:id/reports",
+    "pentest-reports",
+    () => import("../views/PentestReportsView.vue"),
+    "Reports",
+  ),
+  simpleRoute(
+    "/pentests/:id/reports/:rid",
+    "pentest-report",
+    () => import("../views/PentestReportView.vue"),
+    "Report",
+  ),
   {
     path: "/pentests/:id/agents",
     name: "pentest-agents",

@@ -2,7 +2,16 @@ import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PentestReportView from "../src/views/PentestReportView.vue";
 import ReportFormDialog from "../src/views/reports/ReportFormDialog.vue";
-import { dialogButton, fillDialog, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
+import {
+  dialogButton,
+  expectAllToContain,
+  expectNoneOfButtons,
+  fillDialog,
+  mockApi,
+  mountWithApp,
+  submitDialog,
+  viewer,
+} from "./helpers";
 import { pentest } from "./pentest-fixtures";
 import { contentOf, reportOf } from "./reports-fixtures";
 
@@ -21,6 +30,16 @@ function press(root: Pick<VueWrapper, "findAll">, label: string) {
 }
 
 const read = (root: { text: () => string }) => root.text().replace(/\s+/g, " ");
+
+// A GET that 404s once (to exercise "try again"), then succeeds every time after.
+function failsOnceThen<T>(title: string, json: () => T) {
+  let failed = false;
+  return () => {
+    if (failed) return { json: json() };
+    failed = true;
+    return { status: 404, json: { code: "x", title } };
+  };
+}
 
 async function detail(handlers: Handlers = {}, user = undefined as typeof viewer | undefined) {
   const api = mockApi({
@@ -44,15 +63,17 @@ describe("PentestReportView", () => {
     const { wrapper } = await detail();
     const text = read(wrapper);
     expect(wrapper.get("h1").text()).toContain("Autumn pentest report");
-    expect(text).toContain("Standard");
-    expect(text).toContain("The storefront held up well, with one configuration gap.");
-    expect(text).toContain("In scope");
-    expect(text).toContain("https://shop.example.com");
-    expect(text).toContain("Passed: 1");
-    expect(text).toContain("Missing HSTS header");
-    expect(text).toContain("High");
-    expect(text).toContain("Credential scan");
-    expect(text).toContain("1 credential found (kept sealed).");
+    expectAllToContain(text, [
+      "Standard",
+      "The storefront held up well, with one configuration gap.",
+      "In scope",
+      "https://shop.example.com",
+      "Passed: 1",
+      "Missing HSTS header",
+      "High",
+      "Credential scan",
+      "1 credential found (kept sealed).",
+    ]);
     expect(wrapper.find("a[href='/api/reports/r-1/versions/1/export?format=json']").exists()).toBe(
       true,
     );
@@ -80,13 +101,10 @@ describe("PentestReportView", () => {
   });
 
   it("says what failed and tries again", async () => {
-    let fail = true;
     const { wrapper } = await detail({
-      [`GET ${BASE}`]: () =>
-        fail ? { status: 404, json: { code: "x", title: "No such report" } } : { json: reportOf() },
+      [`GET ${BASE}`]: failsOnceThen("No such report", reportOf),
     });
     expect(read(wrapper)).toContain("Could not load the report");
-    fail = false;
     await press(wrapper, "Try again");
     await flushPromises();
     expect(read(wrapper)).toContain("Autumn pentest report");
@@ -95,9 +113,7 @@ describe("PentestReportView", () => {
   it("gives a viewer nothing to change", async () => {
     const { wrapper } = await detail({}, viewer);
     const buttons = wrapper.findAll("button").map((one) => one.text());
-    expect(buttons).not.toContain("Change");
-    expect(buttons).not.toContain("Delete");
-    expect(buttons).not.toContain("Generate a new version");
+    expectNoneOfButtons(buttons, ["Change", "Delete", "Generate a new version"]);
   });
 
   it("generates a new version and previews it", async () => {
