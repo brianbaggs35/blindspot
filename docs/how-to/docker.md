@@ -43,11 +43,11 @@ A run is killed when it reaches its time limit or its output cap, and its contai
 
 Pulling streams its progress, so the page shows a percentage rather than a spinner. A failure is classified and said in words, with what to do about it: no network, the registry cannot be reached, rate limited, not signed in, no disk space, the digest does not match, the image is not found, or refused by the allow-list. Transient failures are retried with a growing, randomised delay; the others are not.
 
-## Tool pack images
+## The tool pack
 
-Most Docker-mode tools do not have their own image: they ship together in one of five pack images, grouped by what they are for and built from `docker/packs/*/Dockerfile`:
+Most Docker-mode tools do not have their own image: they ship inside the same `blindspot` image the app itself runs in (BLI-72), built from the root `Dockerfile`'s own extra stages:
 
-| Pack        | Tools                                                                               |
+| Group       | Tools                                                                               |
 | ----------- | ----------------------------------------------------------------------------------- |
 | `recon`     | subfinder, dnsx, httpx, katana, tlsx, naabu                                         |
 | `web`       | ffuf, dalfox, testssl.sh, wafw00f, commix, SSTImap, retire, graphw00f, schemathesis |
@@ -55,6 +55,6 @@ Most Docker-mode tools do not have their own image: they ship together in one of
 | `ysoserial` | ysoserial                                                                           |
 | `checkov`   | Checkov                                                                             |
 
-Each pack is a multi-stage build on the same digest-pinned Wolfi base as the app image, with every upstream tool pinned to an exact version or tag; it runs as `65532:65532` with `HOME=/tmp`, under the same container rules as any other Docker-mode tool above, so a pack adds no capability the tool runner does not already grant (naabu's SYN scan needs `CAP_NET_RAW`, which the runner never grants, so only its connect-scan mode works here).
+A pack tool's build stage pins every upstream tool to an exact version or tag, the same as the rest of the image; the Docker tool runner starts a fresh, throwaway `blindspot` container per tool call and runs the tool as its entrypoint, as `65532:65532` with `HOME=/tmp`, under the same container rules as any other Docker-mode tool above, so a pack tool adds no capability the runner does not already grant (naabu's SYN scan needs `CAP_NET_RAW`, which the runner never grants, so only its connect-scan mode works here). That throwaway container is still the isolation boundary between a pentest tool and the app's own secrets and database — folding the tools into one image changed which image the runner uses, not that isolation.
 
-A pull request that touches `docker/packs/**` builds, Trivy-scans and smoke-tests every pack on `amd64` in CI (`.github/workflows/ci.yml`, the `tool-packs` job; a smoke test runs each tool and fails only if it printed nothing at all, not on its exit code, since several of these print a version and still exit non-zero for an unrecognised flag). Once that change reaches master, `.github/workflows/pack-release.yml` builds each pack for both `amd64` and `arm64` on a runner of its own CPU, scans and smoke-tests it again, pushes it to `ghcr.io` by digest, joins the two into one multi-platform image tagged `latest`, and signs it with the same GitHub-native, Sigstore-based build attestation the main image's own release pipeline uses (`release.yml`). It then opens a pull request that records the digest it just published in `images.lock.json`, since only that workflow run knows the digest is real.
+Since the tools live in the main image now, there is no separate pack build or release pipeline: CI's `container` job builds, Trivy-scans and smoke-tests the one image on every pull request (a smoke test runs each tool and fails only if it printed nothing at all, not on its exit code, since several of these print a version and still exit non-zero for an unrecognised flag), and `release.yml` publishes it. The one cost of folding everything in: the image carries a Go toolchain, a JDK, three Python venvs and global npm packages that never run during the app's own normal operation, so it is noticeably larger and has a wider Trivy/CVE surface than an image with only the app in it.

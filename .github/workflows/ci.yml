@@ -31,7 +31,6 @@ jobs:
       frontend: ${{ steps.pick.outputs.frontend }}
       database: ${{ steps.pick.outputs.database }}
       container: ${{ steps.pick.outputs.container }}
-      packs: ${{ steps.pick.outputs.packs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +44,6 @@ jobs:
             echo "frontend=$([[ -f frontend/package.json ]] && echo true || echo false)"
             echo "database=$([[ -f backend/alembic.ini ]] && echo true || echo false)"
             echo "container=$([[ -f Dockerfile ]] && echo true || echo false)"
-            echo "packs=$([[ -d docker/packs ]] && echo true || echo false)"
           } | tee -a "$GITHUB_OUTPUT"
 
   # Prettier over everything that is text: the docs, the workflows and the configuration.
@@ -617,6 +615,16 @@ jobs:
           IMAGE_SCAN_OUTCOME: ${{ steps.trivy-image.outcome }}
         run: ./.github/scripts/trivy-report.sh image "$IMAGE_SCAN_OUTCOME" trivy-image.sarif
 
+      # Every pentest tool pack tool (BLI-72, formerly 5 separate pack images, BLI-28) still
+      # starts and prints something, run the way the Docker tool runner runs them.
+      - name: Every tool pack tool starts and prints something
+        run: >
+          ./.github/scripts/pack-smoke-test.sh blindspot:ci
+          subfinder:-version dnsx:-version httpx:-version katana:-version tlsx:-version naabu:-version
+          ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version
+          retire:--version commix:--version sstimap:--help graphw00f:--help
+          theHarvester:--help ysoserial: checkov:--version
+
       - name: Start the container
         run: ./.github/scripts/run-container.sh blindspot:ci blindspot-ci 8443
 
@@ -652,96 +660,6 @@ jobs:
       - name: Remove the container
         if: ${{ always() }}
         run: docker rm --force --volumes blindspot-ci || true
-
-  # Each tool pack (BLI-28): built on amd64 only, here. The release pipeline builds and
-  # publishes both architectures when a pack's own files change (.github/workflows/pack-release.yml).
-  tool-packs:
-    name: Tool pack (${{ matrix.pack }})
-    needs: detect
-    if: ${{ needs.detect.outputs.packs == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      security-events: write # upload the image scan to code scanning
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - pack: recon
-            probes: "subfinder:-version dnsx:-version httpx:-version katana:-version tlsx:-version naabu:-version"
-          - pack: web
-            probes: "ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version retire:--version commix:--version sstimap:--help graphw00f:--help"
-          - pack: osint
-            probes: "theHarvester:--help"
-          - pack: ysoserial
-            probes: "ysoserial:"
-          - pack: checkov
-            probes: "checkov:--version"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build the image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/packs/${{ matrix.pack }}/Dockerfile
-          target: runtime
-          load: true
-          tags: blindspot-pack-${{ matrix.pack }}:ci
-          provenance: false
-          sbom: false
-          build-args: |
-            APK_REFRESH=${{ github.run_id }}
-
-      - name: Trivy scan of the image
-        id: trivy-image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: v0.76.2
-          scan-type: image
-          image-ref: blindspot-pack-${{ matrix.pack }}:ci
-          trivyignores: .trivyignore.yaml
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          limit-severities-for-sarif: true
-          format: sarif
-          output: trivy-image.sarif
-          exit-code: "1"
-        continue-on-error: true
-
-      - name: Show the image scan findings
-        if: ${{ steps.trivy-image.outcome == 'failure' }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: v0.76.2
-          skip-setup-trivy: true
-          scan-type: image
-          image-ref: blindspot-pack-${{ matrix.pack }}:ci
-          trivyignores: .trivyignore.yaml
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          format: table
-          exit-code: "0"
-
-      - name: Upload the image scan to GitHub code scanning
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        with:
-          sarif_file: trivy-image.sarif
-          category: trivy-image-pack-${{ matrix.pack }}
-
-      - name: Enforce the Trivy threshold
-        env:
-          IMAGE_SCAN_OUTCOME: ${{ steps.trivy-image.outcome }}
-        run: ./.github/scripts/trivy-report.sh "image-${{ matrix.pack }}" "$IMAGE_SCAN_OUTCOME" trivy-image.sarif
-
-      - name: Every tool starts and prints something
-        run: ./.github/scripts/pack-smoke-test.sh blindspot-pack-${{ matrix.pack }}:ci ${{ matrix.probes }}
 
   # SonarQube Cloud: bugs, code smells, security hotspots, duplication and coverage, held to
   # its quality gate. It needs the SONAR_TOKEN secret; without it, as on pull requests from
@@ -831,7 +749,6 @@ jobs:
         backend,
         frontend,
         container,
-        tool-packs,
         e2e-host,
         e2e-container,
         e2e-report,

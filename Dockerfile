@@ -1,8 +1,17 @@
 # syntax=docker/dockerfile:1
 #
-# One container holds everything: nginx (TLS), the API, and PostgreSQL 18 on a unix socket,
-# supervised by s6. Built on Chainguard's Wolfi, which is rebuilt daily with fixes; every
-# package is upgraded at build time, so nothing comes from a stale layer.
+# One container holds everything: nginx (TLS), the API, PostgreSQL 18 on a unix socket, and the
+# whole pentest tool pack (recon, web, OSINT, deserialization and IaC-scan tools), supervised by
+# s6. Built on Chainguard's Wolfi, which is rebuilt daily with fixes; every package is upgraded
+# at build time, so nothing comes from a stale layer.
+#
+# The tool pack (BLI-72) was briefly 5 separate images (BLI-28); it is folded back into this one
+# image so there is exactly one `blindspot` package to pull. The Docker tool runner still starts
+# a fresh, throwaway container per tool call — the isolation boundary between a pentest tool and
+# the app's own secrets and database — it just uses this image for that instead of a small one
+# per pack. The real cost of folding it in: this image is now noticeably bigger and its Trivy/CVE
+# surface is wider (a Go toolchain, a JDK, three separate Python venvs and global npm packages
+# all live in it now, even though none of that runs during the app's own normal operation).
 #
 # Build:  docker build --target runtime -t blindspot .
 # Run:    see compose.yaml (or .github/scripts/run-container.sh for the hardened flags)
@@ -17,6 +26,31 @@ ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:be019c1c74fe69204a42c4e10bc
 ARG PYTHON_VERSION=3.14.10
 ARG NGINX_VERSION=1.31.10
 ARG POSTGRES_VERSION=18.7
+
+# Tool pack versions (BLI-72, formerly BLI-28's 5 separate packs).
+ARG GO_PACKAGE=go-1.27
+ARG NODE_PACKAGE=nodejs-24
+ARG JDK_PACKAGE=openjdk-11
+ARG JRE_PACKAGE=openjdk-21-jre
+
+ARG SUBFINDER_VERSION=v2.17.0
+ARG DNSX_VERSION=v1.3.1
+ARG HTTPX_VERSION=v1.12.0
+ARG KATANA_VERSION=v1.8.0
+ARG TLSX_VERSION=v1.5.1
+ARG NAABU_VERSION=v2.7.0
+ARG FFUF_VERSION=v2.3.0
+ARG DALFOX_VERSION=v2.13.1
+ARG TESTSSL_VERSION=v3.2.5
+ARG WAFW00F_VERSION=2.4.2
+ARG SCHEMATHESIS_VERSION=4.34.4
+ARG RETIRE_VERSION=6.1.2
+ARG COMMIX_VERSION=v4.1
+ARG SSTIMAP_VERSION=v1.4
+ARG GRAPHW00F_VERSION=1.2.1
+ARG THEHARVESTER_VERSION=4.11.1
+ARG CHECKOV_VERSION=3.4.11
+ARG YSOSERIAL_VERSION=v0.0.6
 
 # ---- The web app ---------------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS web
@@ -46,6 +80,209 @@ WORKDIR /src/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-build
 
+# ---- Tool pack: Go binaries (recon + web) -------------------------------------------------
+# Built from pinned tags against each one's own committed, pre-resolved go.mod/go.sum (see
+# docker/toolpacks/gomod/<tool>): a version Sonar can call "locked", since nothing fixes what a
+# live `go get`/`go mod tidy` would resolve to ahead of the build. `go mod download`+`go mod
+# verify` then check every module against those files' recorded hashes before anything compiles.
+# tlsx has nothing Trivy flags, so its own go.sum needs no module bumped past it.
+FROM ${WOLFI_IMAGE} AS go-pack-builder
+ARG APK_REFRESH=dev
+ARG GO_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$GO_PACKAGE" build-base git libpcap-dev
+ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=1 GOTOOLCHAIN=auto
+
+ARG TLSX_VERSION
+WORKDIR /src/tlsx
+RUN git clone --branch "$TLSX_VERSION" --depth 1 https://github.com/projectdiscovery/tlsx.git . && \
+    go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/tlsx ./cmd/tlsx
+
+ARG SUBFINDER_VERSION
+WORKDIR /src/subfinder
+RUN git clone --branch "$SUBFINDER_VERSION" --depth 1 https://github.com/projectdiscovery/subfinder.git .
+COPY docker/toolpacks/gomod/subfinder/go.mod docker/toolpacks/gomod/subfinder/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/subfinder ./cmd/subfinder
+
+ARG DNSX_VERSION
+WORKDIR /src/dnsx
+RUN git clone --branch "$DNSX_VERSION" --depth 1 https://github.com/projectdiscovery/dnsx.git .
+COPY docker/toolpacks/gomod/dnsx/go.mod docker/toolpacks/gomod/dnsx/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/dnsx ./cmd/dnsx
+
+ARG HTTPX_VERSION
+WORKDIR /src/httpx
+RUN git clone --branch "$HTTPX_VERSION" --depth 1 https://github.com/projectdiscovery/httpx.git .
+COPY docker/toolpacks/gomod/httpx/go.mod docker/toolpacks/gomod/httpx/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/httpx ./cmd/httpx
+
+ARG KATANA_VERSION
+WORKDIR /src/katana
+RUN git clone --branch "$KATANA_VERSION" --depth 1 https://github.com/projectdiscovery/katana.git .
+COPY docker/toolpacks/gomod/katana/go.mod docker/toolpacks/gomod/katana/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/katana ./cmd/katana
+
+ARG NAABU_VERSION
+WORKDIR /src/naabu
+RUN git clone --branch "$NAABU_VERSION" --depth 1 https://github.com/projectdiscovery/naabu.git .
+COPY docker/toolpacks/gomod/naabu/go.mod docker/toolpacks/gomod/naabu/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/naabu ./cmd/naabu
+
+ARG FFUF_VERSION
+WORKDIR /src/ffuf
+RUN git clone --branch "$FFUF_VERSION" --depth 1 https://github.com/ffuf/ffuf.git .
+COPY docker/toolpacks/gomod/ffuf/go.mod docker/toolpacks/gomod/ffuf/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/ffuf .
+
+ARG DALFOX_VERSION
+WORKDIR /src/dalfox
+RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git .
+COPY docker/toolpacks/gomod/dalfox/go.mod docker/toolpacks/gomod/dalfox/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    go build -o /root/go/bin/dalfox .
+
+# ---- Tool pack: tools fetched from a pinned tag, nothing left over to build them ----------
+FROM ${WOLFI_IMAGE} AS source-pack-builder
+ARG APK_REFRESH=dev
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache git
+ARG TESTSSL_VERSION
+ARG COMMIX_VERSION
+ARG SSTIMAP_VERSION
+ARG GRAPHW00F_VERSION
+RUN git clone --branch "$TESTSSL_VERSION" --depth 1 https://github.com/testssl/testssl.sh.git /opt/testssl && \
+    git clone --branch "$COMMIX_VERSION" --depth 1 https://github.com/commixproject/commix.git /opt/commix && \
+    git clone --branch "$SSTIMAP_VERSION" --depth 1 https://github.com/vladko312/SSTImap.git /opt/sstimap && \
+    git clone --branch "$GRAPHW00F_VERSION" --depth 1 https://github.com/dolevf/graphw00f.git /opt/graphw00f && \
+    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f -name .git -type d -prune -exec rm -rf {} +
+
+# ---- Tool pack: ysoserial, built from source at its one tagged release --------------------
+# The build needs an older JDK than the one it runs on: ysoserial's JenkinsListener class uses
+# java.rmi.activation, which JEP 407 removed from the JDK entirely in 17. 11 is the newest JDK
+# that still has it; the runtime JRE stays current, since a JVM runs older bytecode fine.
+# ysoserial only generates a payload; it never deserializes one, so this build carries no risk of
+# the gadget chains it builds actually running inside Blindspot's own container.
+FROM ${WOLFI_IMAGE} AS ysoserial-pack-builder
+ARG APK_REFRESH=dev
+ARG JDK_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" git maven-3.9
+ARG YSOSERIAL_VERSION
+WORKDIR /src
+# Wolfi's openjdk packages do not put javac on PATH, so JAVA_HOME is found by searching the JVM's
+# own install directory rather than `command -v javac`, which finds nothing.
+#
+# ysoserial's pom.xml pins javax.interceptor:javax.interceptor-api to "3.1", a version that was
+# never published under that groupId on Maven Central or in the jenkins repo it also declares
+# (Central's own metadata tops out at 1.2.2; this looks like a typo that has sat unnoticed in the
+# one tagged release since 2021). 1.2.2 is the newest real release and the one the pom's other,
+# Java-EE-6-era dependencies (weld-core, jboss-interceptor) were actually built against, so the
+# first patch below repoints just that one dependency at it before building. The pom also tells
+# the compiler plugin to target Java 6; the second patch raises it to 8, a target every modern JDK
+# still accepts. The third patch rewrites the assembly plugin's config from the singular
+# <descriptor> element to the plural <descriptors>: the plugin version Maven resolves here is
+# unpinned, and modern maven-assembly-plugin releases (3.0.0+) reject <descriptor> outright, while
+# <descriptors> has always been accepted.
+RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
+    sed -i \
+    -e '\#<artifactId>javax.interceptor-api</artifactId>#,+1 s#<version>3.1</version>#<version>1.2.2</version>#' \
+    pom.xml && \
+    sed -i \
+    -e '\#<artifactId>maven-compiler-plugin</artifactId>#,\#</plugin>#{' \
+    -e 's#<source>1.6</source>#<source>8</source>#' \
+    -e 's#<target>1.6</target>#<target>8</target>#' \
+    -e '}' \
+    pom.xml && \
+    sed -i \
+    -e 's#<descriptor>assembly.xml</descriptor>#<descriptors><descriptor>assembly.xml</descriptor></descriptors>#' \
+    pom.xml && \
+    javac_path="$(find /usr/lib/jvm -maxdepth 3 -name javac -type f -print -quit)" && \
+    test -n "$javac_path" && \
+    java_home="$(dirname "$(dirname "$javac_path")")" && \
+    export JAVA_HOME="$java_home" PATH="$java_home/bin:$PATH" && \
+    mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true && \
+    cp target/ysoserial-*-all.jar /opt/ysoserial.jar
+
+# ---- Tool pack: Checkov, in its own venv ---------------------------------------------------
+# From PyPI, pinned, rather than Wolfi's own `checkov` package: that package's last build vendors
+# an old GitPython, aiohttp and urllib3 with several known CVEs already fixed upstream, and Wolfi
+# had not cut a new build as of this writing.
+FROM ${WOLFI_IMAGE} AS checkov-pack-builder
+ARG APK_REFRESH=dev
+ARG PYTHON_VERSION
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
+ARG CHECKOV_VERSION
+# uv rather than Wolfi's py3-pip: py3-pip pulls in a second, unwanted Python as a dependency, and
+# the Trivy scan picks up the vulnerable setuptools wheel its ensurepip bundles (CVE-2025-47273).
+# uv's venvs carry no pip or setuptools at all, so there is nothing to patch. Each tool pack gets
+# its own venv rather than sharing one, since their pinned transitive dependencies (requests,
+# urllib3, aiohttp) don't all agree on the same exact version.
+RUN uv venv --python python3 /opt/venvs/checkov && \
+    VIRTUAL_ENV=/opt/venvs/checkov uv pip install --no-cache --no-build "checkov==${CHECKOV_VERSION}"
+
+# ---- Tool pack: theHarvester (OSINT), in its own venv --------------------------------------
+# Its Playwright-backed sources are not usable here: installing a Chromium alongside it would
+# roughly double this already large image for sources most engagements don't need, so only
+# theHarvester's own Python dependencies are installed. A source that needs a browser fails with
+# its own message instead of silently returning nothing; the rest of theHarvester's sources (DNS,
+# certificate transparency, search engines, Shodan, Censys) work normally.
+FROM ${WOLFI_IMAGE} AS osint-pack-builder
+ARG APK_REFRESH=dev
+ARG PYTHON_VERSION
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" git uv
+ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
+ARG THEHARVESTER_VERSION
+# theHarvester 4.11.1 pins exact, already-fixed versions of aiohttp, dnspython and certifi; the
+# upgrade afterwards pins the same libraries to their current, already-patched exact release
+# instead, which theHarvester uses through its ordinary, stable APIs. theHarvester itself has no
+# published wheel (PyPI's "theHarvester" name is an unrelated 0.0.1 placeholder), so it is
+# installed from its own git tag; that install can't use uv's --no-build, since one of its own
+# transitive dependencies (shodan) also has no wheel on PyPI and needs its own sdist build.
+RUN uv venv --python python3 /opt/venvs/osint && \
+    VIRTUAL_ENV=/opt/venvs/osint uv pip install --no-cache \
+    "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}" && \
+    VIRTUAL_ENV=/opt/venvs/osint uv pip install --no-cache --no-build --upgrade \
+    "aiohttp==3.14.5" "dnspython==2.9.2" "certifi==2026.11.20"
+
+# ---- Tool pack: wafw00f, schemathesis and sstimap's own pinned dependencies, in their own venv
+FROM ${WOLFI_IMAGE} AS web-pack-venv-builder
+ARG APK_REFRESH=dev
+ARG PYTHON_VERSION
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
+ARG WAFW00F_VERSION
+ARG SCHEMATHESIS_VERSION
+RUN uv venv --python python3 /opt/venvs/web-tools && \
+    VIRTUAL_ENV=/opt/venvs/web-tools uv pip install --no-cache --no-build \
+    "wafw00f==${WAFW00F_VERSION}" "schemathesis==${SCHEMATHESIS_VERSION}"
+# SSTImap's own requirements.txt pins its 5 dependencies with "~=" ranges, which resolve fine but
+# aren't exact, locked versions; its requests/urllib3 floors are also old and already fixed
+# upstream. Installing the same 5 packages directly, each pinned exact, replaces both: argparse,
+# mechanize and html5lib at SSTImap's own tested versions, requests and urllib3 at their current,
+# already-patched release (commix and graphw00f use all five through ordinary, stable HTTP APIs,
+# nothing that needs them pinned any tighter than that).
+RUN VIRTUAL_ENV=/opt/venvs/web-tools uv pip install --no-cache --no-build \
+    "argparse==1.4.0" "mechanize==0.4.11" "html5lib==1.1" "requests==2.34.2" "urllib3==2.8.0"
+
 # ---- The image that runs ------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
 ARG RELEASE=dev
@@ -56,20 +293,26 @@ ARG IMAGE_REFRESH=dev
 ARG PYTHON_VERSION
 ARG NGINX_VERSION
 ARG POSTGRES_VERSION
+ARG NODE_PACKAGE
+ARG JRE_PACKAGE
 
-# python: the API. nginx: TLS and the web app. postgresql-18: the database; its client (pg_dump)
+# python: the API, and every Python-based pack tool's venv. nodejs/npm: the web app, and retire
+# (a pack tool). nginx: TLS and the web app. postgresql-18: the database; its client (pg_dump)
 # copies the database before a migration. s6: supervises the three. setpriv: drops each service
-# to its own user. tini: the first process. openssl: the first-start certificate. acme.sh: gets a
-# Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the health check.
-# nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to ship in the
-# image (the rest of the tool pack is in docs/how-to/tools.md). All upgraded at build time.
+# to its own user. tini: the first process. openssl: the first-start certificate, and testssl.sh.
+# acme.sh: gets a Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the
+# health check. nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
+# install directly from Wolfi's own packages. bash: testssl.sh is a shell script. procps,
+# libpcap: shared libraries some pack tools need at runtime. openjdk-21-jre: ysoserial (built with
+# an older JDK; see the ysoserial-pack-builder stage). All upgraded at build time.
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk upgrade --no-cache \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
         "python-3.14>=${PYTHON_VERSION}" \
-    && apk add --no-cache acme.sh bind-tools ca-certificates-bundle curl nginx-mainline-mime-types nmap \
-        openssl postgresql-18-client s6 setpriv sqlmap tini whois \
+    && apk add --no-cache acme.sh bash bind-tools ca-certificates-bundle curl libpcap \
+        nginx-mainline-mime-types nmap npm openssl "$JRE_PACKAGE" "$NODE_PACKAGE" postgresql-18-client \
+        procps s6 setpriv sqlmap tini uv whois \
     # One user per service. nginx reaches the API's socket through the blindspot group; the
     # API and the database share the pgsock group, which owns the database socket. The tools run
     # as blindspot-tools, which owns nothing and belongs to no other group.
@@ -98,11 +341,32 @@ COPY --chmod=0755 docker/s6 /etc/s6/services
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/blindspot-entrypoint
 COPY --chmod=0755 docker/healthcheck.sh /usr/local/bin/blindspot-healthcheck
 
+# ---- The tool pack (BLI-72): copied in from each builder above, nothing that built it ------
+COPY --from=go-pack-builder /root/go/bin/ /usr/local/bin/
+COPY --from=ysoserial-pack-builder /opt/ysoserial.jar /opt/ysoserial.jar
+COPY --from=checkov-pack-builder /opt/venvs/checkov /opt/venvs/checkov
+COPY --from=osint-pack-builder /opt/venvs/osint /opt/venvs/osint
+COPY --from=web-pack-venv-builder /opt/venvs/web-tools /opt/venvs/web-tools
+COPY --from=source-pack-builder /opt/testssl /opt/testssl
+COPY --from=source-pack-builder /opt/commix /opt/commix
+COPY --from=source-pack-builder /opt/sstimap /opt/sstimap
+COPY --from=source-pack-builder /opt/graphw00f /opt/graphw00f
+
+ARG RETIRE_VERSION
+RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cache clean --force && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/commix/commix.py "$@"\n' > /usr/local/bin/commix && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/sstimap/sstimap.py "$@"\n' > /usr/local/bin/sstimap && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/graphw00f/main.py "$@"\n' > /usr/local/bin/graphw00f && \
+    printf '#!/bin/sh\nexec /opt/testssl/testssl.sh "$@"\n' > /usr/local/bin/testssl.sh && \
+    printf '#!/bin/sh\nexec java -jar /opt/ysoserial.jar "$@"\n' > /usr/local/bin/ysoserial && \
+    chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f \
+        /usr/local/bin/testssl.sh /usr/local/bin/ysoserial
+
 RUN /opt/venv/bin/python -m compileall -q /opt/blindspot/app
 
 ENV BLINDSPOT_RELEASE=${RELEASE} \
     BLINDSPOT_ENVIRONMENT=production \
-    PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin \
+    PATH=/opt/venv/bin:/opt/venvs/checkov/bin:/opt/venvs/osint/bin:/opt/venvs/web-tools/bin:/usr/local/bin:/usr/bin:/bin \
     PYTHONPATH=/opt/blindspot \
     BLINDSPOT_TOOLS_SOCKET=/run/blindspot-tools/launcher.sock \
     PYTHONDONTWRITEBYTECODE=1 \
