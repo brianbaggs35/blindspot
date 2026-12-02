@@ -499,7 +499,7 @@ jobs:
           shopt -s nullglob
           shards=(e2e-shards/*/)
           [[ ${#shards[@]} -gt 0 ]] || { echo "::error::No shard produced coverage."; exit 1; }
-          node e2e/scripts/merge-coverage.mjs "${shards[@]}"
+          node e2e/scripts/merge-coverage.ts "${shards[@]}"
 
       - name: Add the coverage to the job summary
         if: ${{ !cancelled() }}

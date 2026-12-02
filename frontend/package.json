@@ -23,7 +23,7 @@
     "e2e:install": "playwright install --with-deps chromium",
     "e2e:report": "playwright merge-reports --reporter=html e2e-blobs",
     "e2e:coverage": "E2E_COVERAGE=1 playwright test",
-    "e2e:merge": "node e2e/scripts/merge-coverage.mjs"
+    "e2e:merge": "node e2e/scripts/merge-coverage.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -49,6 +49,7 @@
     "eslint-plugin-vue": "10.12.1",
     "eslint-plugin-vuejs-accessibility": "2.6.3",
     "globals": "17.14.0",
+    "jiti": "2.7.0",
     "jsdom": "31.0.1",
     "monocart-coverage-reports": "3.2.1",
     "prettier": "3.10.1",

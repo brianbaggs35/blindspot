@@ -39,7 +39,7 @@ pytest and Vitest must stay at 100% coverage; the build fails below 95%. See [Co
 
 Playwright tests live in `frontend/e2e/` and run in two modes, with the same specs:
 
-- **Host mode** (`make e2e-host`): Playwright starts the API (`uvicorn`) and the web app built by `npm run build:e2e` (`vite preview`, with the source maps inside the files) and drives Chromium. It also collects the web app's **coverage from the browser** and maps it back to `src/`. CI runs three shards, merges their coverage with `e2e/scripts/merge-coverage.mjs`, fails below 80% of lines and warns below 90%.
+- **Host mode** (`make e2e-host`): Playwright starts the API (`uvicorn`) and the web app built by `npm run build:e2e` (`vite preview`, with the source maps inside the files) and drives Chromium. It also collects the web app's **coverage from the browser** and maps it back to `src/`. CI runs three shards, merges their coverage with `e2e/scripts/merge-coverage.ts`, fails below 80% of lines and warns below 90%.
 - **Container mode** (`make e2e`): the same specs against the image from `docker build`, started by `.github/scripts/run-container.sh` (read-only, capabilities dropped), over https with its self-made certificate. The image has no source maps, so this mode checks behaviour, not coverage.
 
 What the specs cover:
