@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import prettier from "eslint-config-prettier";
 import security from "eslint-plugin-security";
 import vue from "eslint-plugin-vue";
@@ -6,7 +7,7 @@ import vueA11y from "eslint-plugin-vuejs-accessibility";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ["dist", "dist-e2e", "coverage", "e2e-results", "node_modules"] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
