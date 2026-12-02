@@ -1,6 +1,6 @@
 // Merges the browser coverage of every shard into one report and checks it.
 // The markdown summary is written to <out>/coverage-summary.md, which the workflow adds to the job summary.
-// Usage: node e2e/scripts/merge-coverage.mjs <shard-coverage-dir>...
+// Usage: node e2e/scripts/merge-coverage.ts <shard-coverage-dir>...
 // Each directory is a shard's e2e-results/coverage, with the "raw" report inside.
 // Fails below E2E_COVERAGE_MIN (default 70%), and warns below E2E_COVERAGE_TARGET (default 70%).
 import { join } from "node:path";

@@ -29,12 +29,12 @@ export default tseslint.config(
     rules: { "vue/multi-word-component-names": "off" },
   },
   {
-    files: ["eslint.config.js", "vite.config.ts", "e2e/scripts/*.mjs"],
+    files: ["eslint.config.ts", "vite.config.ts", "e2e/scripts/*.ts"],
     ...tseslint.configs.disableTypeChecked,
   },
   {
     // The end-to-end tests and their scripts run in Node, not the browser.
-    files: ["e2e/**/*.{ts,mjs}", "playwright.config.ts"],
+    files: ["e2e/**/*.ts", "playwright.config.ts"],
     languageOptions: { globals: { ...globals.node } },
   },
   prettier,
