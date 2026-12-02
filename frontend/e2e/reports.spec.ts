@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { axeResults } from "./axe";
 import { axeSweep } from "./axe-sweep";
-import { openFreshPentest } from "./make-pentest";
+import { openFreshPentest, pentestPageLinksTo, type Playwright } from "./make-pentest";
 
 const SCOPE = "https://shop.example.com";
 
@@ -19,17 +19,27 @@ async function write(page: Page, title: string) {
   await expect(page.getByText("Report added.")).toBeVisible();
 }
 
+// Opens a fresh pentest's (empty) reports list, writes its first report, and opens it.
+async function writeFirst(
+  page: Page,
+  playwright: Playwright,
+  baseURL: string | undefined,
+  prefix: string,
+  title: string,
+) {
+  await openFreshPentest(page, playwright, baseURL, prefix, open);
+  await expect(page.getByText("No reports yet")).toBeVisible();
+  await write(page, title);
+  await page.getByRole("link", { name: title }).click();
+}
+
 test.describe("Pentest reports (administrator)", () => {
   test("writes a report, generates a version, and previews and exports it", async ({
     page,
     playwright,
     baseURL,
   }) => {
-    await openFreshPentest(page, playwright, baseURL, "reports", open);
-    await expect(page.getByText("No reports yet")).toBeVisible();
-
-    await write(page, "Autumn pentest report");
-    await page.getByRole("link", { name: "Autumn pentest report" }).click();
+    await writeFirst(page, playwright, baseURL, "reports", "Autumn pentest report");
     await expect(
       page.getByRole("heading", { name: "Autumn pentest report", level: 1 }),
     ).toBeVisible();
@@ -68,12 +78,14 @@ test.describe("Pentest reports (administrator)", () => {
   });
 
   test("the pentest page links to the reports", async ({ page, playwright, baseURL }) => {
-    const { name } = await openFreshPentest(page, playwright, baseURL, "link", async (p, id) => {
-      await p.goto(`/pentests/${id}`);
-    });
-    await expect(page.getByText("No reports yet.")).toBeVisible();
-    await page.getByRole("link", { name: "Open the reports" }).click();
-    await expect(page.getByRole("heading", { name: `Reports: ${name}`, level: 1 })).toBeVisible();
+    await pentestPageLinksTo(
+      page,
+      playwright,
+      baseURL,
+      "reports",
+      "Open the reports",
+      (name) => `Reports: ${name}`,
+    );
   });
 
   axeSweep(
