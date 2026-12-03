@@ -198,7 +198,25 @@ WORKDIR /src
 # <descriptor> element to the plural <descriptors>: the plugin version Maven resolves here is
 # unpinned, and modern maven-assembly-plugin releases (3.0.0+) reject <descriptor> outright, while
 # <descriptors> has always been accepted.
-RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
+#
+# settings.xml mirrors every repository (including the jenkins one ysoserial's own pom declares)
+# through Google's read-through cache of Central, which doesn't impose Central's own per-IP rate
+# limit; the cache mount keeps already-downloaded artifacts across retries and across builds, so a
+# rate limit or a network blip only costs the artifacts it actually failed on, not the whole tree.
+RUN mkdir -p /root/.m2 && \
+    printf '%s\n' \
+    '<settings>' \
+    '  <mirrors>' \
+    '    <mirror>' \
+    '      <id>google-maven-central</id>' \
+    '      <mirrorOf>*</mirrorOf>' \
+    '      <url>https://maven-central.storage-download.googleapis.com/maven2</url>' \
+    '    </mirror>' \
+    '  </mirrors>' \
+    '</settings>' \
+    > /root/.m2/settings.xml
+RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
+    git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff/ysoserial.git . && \
     sed -i \
     -e '\#<artifactId>javax.interceptor-api</artifactId>#,+1 s#<version>3.1</version>#<version>1.2.2</version>#' \
     pom.xml && \
@@ -222,7 +240,7 @@ RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff
             break; \
         fi; \
         echo "mvn build failed (attempt $attempt/5), likely Maven Central rate-limiting; retrying" >&2; \
-        sleep $((attempt * 20)); \
+        sleep $((attempt * 45)); \
     done && \
     test "$built" = 1 && \
     cp target/ysoserial-*-all.jar /opt/ysoserial.jar
