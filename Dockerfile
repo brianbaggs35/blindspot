@@ -247,7 +247,7 @@ FROM ${WOLFI_IMAGE} AS osint-pack-builder
 ARG APK_REFRESH=dev
 ARG PYTHON_VERSION
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" git uv
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache git "python-3.14>=${PYTHON_VERSION}" uv
 ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
 ARG THEHARVESTER_VERSION
 # theHarvester 4.11.1 pins exact, already-fixed versions of aiohttp, dnspython and certifi; the
@@ -311,8 +311,8 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
         "python-3.14>=${PYTHON_VERSION}" \
     && apk add --no-cache acme.sh bash bind-tools ca-certificates-bundle curl libpcap \
-        nginx-mainline-mime-types nmap npm openssl "$JRE_PACKAGE" "$NODE_PACKAGE" postgresql-18-client \
-        procps s6 setpriv sqlmap tini uv whois \
+        nginx-mainline-mime-types nmap "$NODE_PACKAGE" npm "$JRE_PACKAGE" openssl \
+        postgresql-18-client procps s6 setpriv sqlmap tini uv whois \
     # One user per service. nginx reaches the API's socket through the blindspot group; the
     # API and the database share the pgsock group, which owns the database socket. The tools run
     # as blindspot-tools, which owns nothing and belongs to no other group.
@@ -354,19 +354,22 @@ COPY --from=source-pack-builder /opt/graphw00f /opt/graphw00f
 
 ARG RETIRE_VERSION
 RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cache clean --force && \
-    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/commix/commix.py "$@"\n' > /usr/local/bin/commix && \
-    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/sstimap/sstimap.py "$@"\n' > /usr/local/bin/sstimap && \
-    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/graphw00f/main.py "$@"\n' > /usr/local/bin/graphw00f && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/commix/commix.py "$@"\n' \
+        > /usr/local/bin/commix && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/sstimap/sstimap.py "$@"\n' \
+        > /usr/local/bin/sstimap && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/graphw00f/main.py "$@"\n' \
+        > /usr/local/bin/graphw00f && \
     printf '#!/bin/sh\nexec /opt/testssl/testssl.sh "$@"\n' > /usr/local/bin/testssl.sh && \
     printf '#!/bin/sh\nexec java -jar /opt/ysoserial.jar "$@"\n' > /usr/local/bin/ysoserial && \
     chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f \
-        /usr/local/bin/testssl.sh /usr/local/bin/ysoserial
-
-RUN /opt/venv/bin/python -m compileall -q /opt/blindspot/app
+        /usr/local/bin/testssl.sh /usr/local/bin/ysoserial && \
+    /opt/venv/bin/python -m compileall -q /opt/blindspot/app
 
 ENV BLINDSPOT_RELEASE=${RELEASE} \
     BLINDSPOT_ENVIRONMENT=production \
-    PATH=/opt/venv/bin:/opt/venvs/checkov/bin:/opt/venvs/osint/bin:/opt/venvs/web-tools/bin:/usr/local/bin:/usr/bin:/bin \
+    PATH=/opt/venv/bin:/opt/venvs/checkov/bin:/opt/venvs/osint/bin:/opt/venvs/web-tools/bin:\
+/usr/local/bin:/usr/bin:/bin \
     PYTHONPATH=/opt/blindspot \
     BLINDSPOT_TOOLS_SOCKET=/run/blindspot-tools/launcher.sock \
     PYTHONDONTWRITEBYTECODE=1 \
