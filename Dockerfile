@@ -215,7 +215,16 @@ RUN git clone --branch "$YSOSERIAL_VERSION" --depth 1 https://github.com/frohoff
     test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
     export JAVA_HOME="$java_home" PATH="$java_home/bin:$PATH" && \
-    mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true && \
+    built=0 && \
+    for attempt in 1 2 3 4 5; do \
+        if mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true; then \
+            built=1; \
+            break; \
+        fi; \
+        echo "mvn build failed (attempt $attempt/5), likely Maven Central rate-limiting; retrying" >&2; \
+        sleep $((attempt * 20)); \
+    done && \
+    test "$built" = 1 && \
     cp target/ysoserial-*-all.jar /opt/ysoserial.jar
 
 # ---- Tool pack: Checkov, in its own venv ---------------------------------------------------
