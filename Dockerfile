@@ -310,8 +310,8 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk upgrade --no-cache \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
         "python-3.14>=${PYTHON_VERSION}" \
-    && apk add --no-cache acme.sh bash bind-tools ca-certificates-bundle curl libpcap \
-        nginx-mainline-mime-types nmap "$NODE_PACKAGE" npm "$JRE_PACKAGE" openssl \
+    && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" acme.sh bash bind-tools \
+        ca-certificates-bundle curl libpcap nginx-mainline-mime-types nmap npm openssl \
         postgresql-18-client procps s6 setpriv sqlmap tini uv whois \
     # One user per service. nginx reaches the API's socket through the blindspot group; the
     # API and the database share the pgsock group, which owns the database socket. The tools run
