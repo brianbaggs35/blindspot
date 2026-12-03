@@ -199,17 +199,19 @@ WORKDIR /src
 # unpinned, and modern maven-assembly-plugin releases (3.0.0+) reject <descriptor> outright, while
 # <descriptors> has always been accepted.
 #
-# settings.xml mirrors every repository (including the jenkins one ysoserial's own pom declares)
-# through Google's read-through cache of Central, which doesn't impose Central's own per-IP rate
-# limit; the cache mount keeps already-downloaded artifacts across retries and across builds, so a
-# rate limit or a network blip only costs the artifacts it actually failed on, not the whole tree.
+# settings.xml mirrors Central through Google's read-through cache, which doesn't impose
+# Central's own per-IP rate limit; the "jenkins" repo ysoserial's pom declares separately (it
+# hosts org.jenkins-ci.main:remoting, which Central never carried) is excluded, so it still
+# resolves from repo.jenkins-ci.org directly. The cache mount keeps already-downloaded artifacts
+# across retries and across builds, so a rate limit or a network blip only costs the artifacts it
+# actually failed on, not the whole tree.
 RUN mkdir -p /root/.m2 && \
     printf '%s\n' \
     '<settings>' \
     '  <mirrors>' \
     '    <mirror>' \
     '      <id>google-maven-central</id>' \
-    '      <mirrorOf>*</mirrorOf>' \
+    '      <mirrorOf>*,!jenkins</mirrorOf>' \
     '      <url>https://maven-central.storage-download.googleapis.com/maven2</url>' \
     '    </mirror>' \
     '  </mirrors>' \
@@ -235,7 +237,7 @@ RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
     export JAVA_HOME="$java_home" PATH="$java_home/bin:$PATH" && \
     built=0 && \
     for attempt in 1 2 3 4 5; do \
-        if mvn --batch-mode --no-transfer-progress clean package -DskipTests -Dgpg.skip=true; then \
+        if mvn --batch-mode --no-transfer-progress -U clean package -DskipTests -Dgpg.skip=true; then \
             built=1; \
             break; \
         fi; \
