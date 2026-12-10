@@ -199,6 +199,13 @@ WORKDIR /src
 # unpinned, and modern maven-assembly-plugin releases (3.0.0+) reject <descriptor> outright, while
 # <descriptors> has always been accepted.
 #
+# Several of ysoserial's old dependencies (javassist 3.18, jboss-marshalling, xnio) declare a
+# system-scoped dependency on ${java.home}/../lib/tools.jar, a file only JDK 8 has. Maven checks
+# the path while it collects dependencies and prints a "[WARNING] 1 problem was encountered while
+# building the effective model" line for each, a screenful of alarming but harmless noise (BLI-74).
+# Nothing here uses tools.jar, so an empty one is put where they look for it; it exists only in
+# this build stage and never reaches the image.
+#
 # settings.xml mirrors Central through Google's read-through cache, which doesn't impose
 # Central's own per-IP rate limit; the "jenkins" repo ysoserial's pom declares separately (it
 # hosts org.jenkins-ci.main:remoting, which Central never carried) is excluded, so it still
@@ -235,6 +242,9 @@ RUN --mount=type=cache,target=/root/.m2/repository,sharing=locked \
     test -n "$javac_path" && \
     java_home="$(dirname "$(dirname "$javac_path")")" && \
     export JAVA_HOME="$java_home" PATH="$java_home/bin:$PATH" && \
+    tools_jar="$(dirname "$java_home")/lib/tools.jar" && \
+    mkdir -p "$(dirname "$tools_jar")" /tmp/no-classes && \
+    jar cf "$tools_jar" -C /tmp/no-classes . && \
     built=0 && \
     for attempt in 1 2 3 4 5; do \
         if mvn --batch-mode --no-transfer-progress -U clean package -DskipTests -Dgpg.skip=true; then \
