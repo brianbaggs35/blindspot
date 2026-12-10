@@ -81,6 +81,10 @@ docker build --target runtime -t blindspot .
 
 The image is built on Chainguard's Wolfi and upgrades every package at build time, so a rebuild picks up the day's fixes. Wolfi keeps only the newest version of each package, so packages are not version-pinned; the base image is pinned by its digest instead, and Dependabot's Docker updates keep that digest current.
 
+### Why `sqlite-libs` is installed
+
+Blindspot stores everything in PostgreSQL and never opens a SQLite file, but `apk add` still installs Wolfi's `sqlite-libs`. It is not something we ask for: it arrives as a dependency of two things the image needs. Wolfi's `python-3.14-base` depends on it (the standard library's `sqlite3` module links against it, and it is the Python that runs the API and the Python tools), and so does `cyrus-sasl-mit-libs`, which `libldap-2.6` needs, which `curl`, `acme.sh` and the PostgreSQL client pull in. Removing it would mean removing Python and curl, so it stays. It is a shared library only: nothing in the image starts a SQLite database, and a Trivy finding in it is judged like any other package's.
+
 ## Restarts and upgrades
 
 Every step of the entrypoint is safe to repeat. The database is created in a side directory and moved into place only when it is complete, so a crash during the first start leaves nothing half-made. The database is migrated at every start, before the API serves anything, and a copy of it is written to `/data/backups` first when the migration will change it (see [the database](database.md)). Migrations are idempotent too.

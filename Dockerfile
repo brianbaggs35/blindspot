@@ -332,7 +332,8 @@ ARG JRE_PACKAGE
 # acme.sh: gets a Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the
 # health check. nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
 # install directly from Wolfi's own packages. bash: testssl.sh is a shell script. procps,
-# libpcap: shared libraries some pack tools need at runtime. openjdk-21-jre: ysoserial (built with
+# libpcap: shared libraries some pack tools need at runtime. (sqlite-libs also lands in the image, but
+# only as a dependency of python and of libldap through curl and postgresql; nothing here uses SQLite.) openjdk-21-jre: ysoserial (built with
 # an older JDK; see the ysoserial-pack-builder stage). All upgraded at build time.
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
