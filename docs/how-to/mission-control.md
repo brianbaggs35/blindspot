@@ -10,6 +10,7 @@ One page for one mission, kept up to date as it works: **Agents â†’ a mission â†
 - **Plan.** What the commander said, then each category and each test with its status, tokens and cost.
 - **Tool calls.** Every tool an agent asked for, newest first (the latest 100 are drawn): the test, the tool and its arguments, the status, and what the checks said.
 - **Activity.** The mission's log as it is written, newest first (the latest 50).
+- **Progress.** How many tests are done, running, waiting for a person or failed, the findings so far, and a "Right now" line for each working test that says in words what it is doing.
 - **Pause, Resume and Cancel the mission**, for an administrator, as on the Agents page.
 
 ## The kill switch
