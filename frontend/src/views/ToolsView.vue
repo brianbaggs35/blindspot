@@ -16,6 +16,7 @@ import {
   whereOf,
 } from "../tools";
 import { useAuthStore } from "../stores/auth";
+import InstallHelp from "./tools/InstallHelp.vue";
 import ToolSettingsDialog from "./tools/ToolSettingsDialog.vue";
 import ToolTestDialog from "./tools/ToolTestDialog.vue";
 
@@ -217,6 +218,7 @@ onMounted(() => load());
                 }}, up to {{ tool.limits.max_risk }}
               </dd>
             </dl>
+            <InstallHelp v-if="tool.install.length" :steps="tool.install" :tool="tool.name" />
           </v-card-text>
           <v-card-actions v-if="auth.isAdmin">
             <v-btn :prepend-icon="mdiCogOutline" @click="edit(tool)">Settings</v-btn>

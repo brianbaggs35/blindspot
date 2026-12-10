@@ -234,6 +234,16 @@ Per tool an administrator can also set: whether the tool may be used at all (a t
 
 **Test** runs the tool's version check (the arguments of its manifest, as a list, never through a shell, 10 seconds, a fixed environment, output cut at 4,000 characters) and shows the command, how it ended, how long it took, the version found and what was printed. It is offered where the tool runs Local. Running a tool in Docker, pulling images and showing an image's status come with the Docker runner (BLI-24); until then a Docker setting is stored and checked, not run.
 
+### When a tool cannot run
+
+A tool whose program is not found, or whose Docker is not reachable or has no image, shows a **How to get it working** box under its facts. It lists what to do, in order, with the commands to run and a **Copy** button on each:
+
+- **Program not found**: install commands for Debian and Ubuntu (`apt-get`), Alpine and Wolfi (`apk`) and macOS (`brew`) with the program's name, a link to the tool's own page when its manifest has a `homepage`, `command -v <program>` to find a copy that is installed somewhere else (then set that path in the tool's Settings), and, when the tool has an image, `docker pull <image>` to run it in Docker instead.
+- **Docker not reachable**: a link to Docker's install guide, `docker version` to check that it answers, and the program alternative.
+- **No image**: set an image with its digest in the tool's Settings, and download it with `docker pull`.
+
+Blindspot never installs software itself: it does not run a package manager or `docker pull` for anyone, so nothing is changed on the machine until a person copies a command and runs it. The names in a command come from the validated manifest or setting and are shell-quoted. The steps are in `install` on each tool of `GET /api/tools/settings` (`title`, `detail`, `commands` of `label` and `text`, and `link`), and the list is empty for a tool that can run or is switched off.
+
 ### The API for settings
 
 | Route                                | Who   | What it does                                                                                             |
@@ -246,7 +256,7 @@ Per tool an administrator can also set: whether the tool may be used at all (a t
 
 Changes are audited (`tool.settings.default`, `tool.settings.update`, `tool.settings.reset`, `tool.settings.test`). Errors: `tool_not_found` (404), `builtin_tool` and `risk_above_manifest` (422), `cannot_test` (422, with what is wrong) and `no_version_check` (409). Removing a custom tool removes its settings.
 
-Not yet: running in Docker and pulling images, MCP servers, an editor for custom tools, default arguments and wordlists, installing and updating tools, and a network setting for tools.
+Not yet: running in Docker and pulling images, MCP servers, an editor for custom tools, default arguments and wordlists, installing and updating tools for you (the page only shows how), and a network setting for tools.
 
 ## The scope guard and the permission policy
 

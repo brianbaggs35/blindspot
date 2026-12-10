@@ -24,6 +24,7 @@ from app.db.session import SessionDep
 from app.errors import AppError
 from app.methodology.spec import Strict, ToolId
 from app.redact import redact
+from app.tools.install_help import InstallStep, install_steps
 from app.tools.manifest import INTERPRETERS, RISK_ORDER, SHELLS, Binary, Image, Manifest, ToolRisk
 from app.tools.registry import Tool, load_registry
 from app.tools.settings import (
@@ -105,6 +106,27 @@ class ResolutionOut(BaseModel):
     path: str | None
 
 
+class InstallCommandOut(BaseModel):
+    label: str
+    text: str
+
+
+class InstallStepOut(BaseModel):
+    title: str
+    detail: str
+    commands: list[InstallCommandOut]
+    link: str | None
+
+
+def _step(step: InstallStep) -> InstallStepOut:
+    return InstallStepOut(
+        title=step.title,
+        detail=step.detail,
+        commands=[InstallCommandOut(label=one.label, text=one.text) for one in step.commands],
+        link=step.link,
+    )
+
+
 class LimitsOut(BaseModel):
     cpus: float | None
     memory_mb: int | None
@@ -133,6 +155,7 @@ class ToolSettingOut(BaseModel):
     limits: LimitsOut
     overrides: SettingIn
     effective: ResolutionOut
+    install: list[InstallStepOut]
 
 
 class SettingsOut(BaseModel):
@@ -202,6 +225,7 @@ def _out(tool: Tool, row: ToolSetting | None, default: RunMode, probe: Probe) ->
         limits=_limits(limits_of(manifest, row)),
         overrides=_overrides(row),
         effective=ResolutionOut(**found.__dict__),
+        install=[_step(one) for one in install_steps(manifest, row, found)],
     )
 
 
