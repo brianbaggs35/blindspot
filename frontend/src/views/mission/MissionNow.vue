@@ -20,7 +20,9 @@ const moving = computed(() => isMoving(props.mission.status));
     <h2 id="mission-now" class="text-subtitle-1 font-weight-medium mb-2">Progress</h2>
     <v-card border>
       <v-card-text>
-        <p class="text-body-1 mb-3" data-test="headline" role="status">{{ line }}</p>
+        <output class="text-body-1 mb-3 d-block" aria-label="Progress" data-test="headline">{{
+          line
+        }}</output>
         <v-progress-linear
           :model-value="progress.percent"
           :indeterminate="moving && progress.total === 0"

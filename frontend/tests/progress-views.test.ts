@@ -119,7 +119,7 @@ describe("the agents card on a pentest", () => {
     expect(wrapper.get("[data-test=mission-headline]").text()).toContain("Paused.");
     const asked = fetchMock.mock.calls.length;
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(fetchMock.mock.calls.length).toBe(asked);
+    expect(fetchMock.mock.calls).toHaveLength(asked);
   });
 
   it("sums up a finished mission without the live view", async () => {

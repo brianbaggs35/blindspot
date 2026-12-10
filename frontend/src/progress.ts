@@ -51,15 +51,16 @@ export function progressOf(tasks: MissionTask[]): Progress {
 /** One tool call as a sentence: what the agent is doing, or did last. */
 export function stepLine(step: MissionStep): string {
   const what = Object.keys(step.request).length > 0 ? ` (${words(step.request)})` : "";
+  const why = step.note ? `: ${step.note}` : "";
   switch (step.status) {
     case "awaiting_approval":
       return `Waiting for a person to approve ${step.tool}${what}`;
     case "denied":
-      return `${step.tool} was refused${step.note ? `: ${step.note}` : ""}`;
+      return `${step.tool} was refused${why}`;
     case "done":
       return `Finished ${step.tool}${what}`;
     case "failed":
-      return `${step.tool} failed${step.note ? `: ${step.note}` : ""}`;
+      return `${step.tool} failed${why}`;
     case "interrupted":
       return `${step.tool} was interrupted`;
     default:
