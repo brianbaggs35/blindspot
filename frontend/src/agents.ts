@@ -125,14 +125,6 @@ export const BUDGET_FIELDS: BudgetField[] = [
     max: 86_400,
     step: 30,
   },
-  {
-    key: "concurrency",
-    label: "Tests at the same time",
-    hint: "More is faster and louder",
-    min: 1,
-    max: 16,
-    step: 1,
-  },
 ];
 
 /** The first cap that falls outside what the server takes, said in words; empty when all fit. */
