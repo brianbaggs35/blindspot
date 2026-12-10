@@ -68,6 +68,15 @@ describe("the Tools page", () => {
     expect(text("Report")).toContain("Built in");
   });
 
+  it("shows how to fix a tool that cannot run, and nothing for one that can", async () => {
+    const { wrapper } = await page();
+    const help = (name: string) => card(wrapper, name).find("[data-test=install-help]");
+    expect(help("Nuclei").text()).toContain("How to get Nuclei working");
+    expect(help("Nuclei").text()).toContain("brew install nuclei");
+    expect(help("Nmap").exists()).toBe(false);
+    expect(help("Report").exists()).toBe(false);
+  });
+
   it("says what licence a tool has and what it means, only when the tool has one", async () => {
     const { wrapper } = await page();
     const licence = (name: string) => card(wrapper, name).find("[data-test=licence]");
@@ -86,7 +95,7 @@ describe("the Tools page", () => {
     const { wrapper } = await page();
     const buttons = (name: string) =>
       card(wrapper, name)
-        .findAll("button")
+        .findAll(".v-card-actions button")
         .map((one) => one.text());
     expect(buttons("Nmap")).toEqual(["Settings", "Test"]);
     expect(buttons("Nuclei")).toEqual(["Settings"]);

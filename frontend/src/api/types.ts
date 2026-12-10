@@ -815,6 +815,19 @@ export interface ToolOverrides {
   max_risk: ToolRisk | null;
 }
 
+export interface ToolInstallCommand {
+  label: string;
+  text: string;
+}
+
+/** One thing to do when a tool cannot run: some words, commands to copy and a page to read. */
+export interface ToolInstallStep {
+  title: string;
+  detail: string;
+  commands: ToolInstallCommand[];
+  link: string | null;
+}
+
 export interface ToolSetting {
   id: string;
   name: string;
@@ -834,6 +847,7 @@ export interface ToolSetting {
   limits: ToolLimits;
   overrides: ToolOverrides;
   effective: ToolResolution;
+  install: ToolInstallStep[];
 }
 
 export interface ToolSettings {
