@@ -6,6 +6,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-10
+
+The fourth version: the Docker tool runner and tool pack, the built-in analyzers, and the Ollama SDK.
+
 ### Changed
 
 - Ollama, local and cloud, now goes through the official `ollama` SDK, like Anthropic and OpenAI go through theirs: listing models and capabilities, and running agents and the chat (tool calls, thinking, streaming and token counts from `/api/chat`) instead of Ollama's OpenAI-compatible endpoint. The SDK never follows redirects and never sends a key the provider was not saved with.
@@ -81,7 +85,8 @@ The first version: the foundation of the platform. It has the container, sign-in
 - **Pentests**: create, edit, clone, archive, trash, restore, export and import; a scope compiler that refuses ranges and addresses it must never allow; an authorization gate and status lifecycle (permission statement kept with who agreed, when and from where); a per-pentest checklist with status, notes, evidence links and custom tests; authorization warnings in the forms and a launch dialog that lists what will run.
 - **Documentation**: the platform plan, research notes, a guide for each part, the logo, and the Apache License 2.0.
 
-[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.3...HEAD
+[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.4...HEAD
+[0.0.4]: https://github.com/brianbaggs35/blindspot/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/brianbaggs35/blindspot/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/brianbaggs35/blindspot/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/brianbaggs35/blindspot/releases/tag/v0.0.1
