@@ -4,12 +4,12 @@ A **mission** is one run of the agents over a pentest. This page covers how a mi
 
 ## Who does what
 
-| Agent             | What it does                                                                                                                             | Decided by       |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Mission Commander | Plans which tests run, in what order, and why some do not. Categories that only observe go first, then active ones, then intrusive ones. | Code             |
-| Category agents   | Run their tests side by side (up to the mission's `concurrency`) and summarize what the tests found.                                     | Code             |
-| Test agents       | Work one test: ask for a tool, read what came back, ask again or finish with a verdict, findings and facts.                              | A model          |
-| Verifier          | Replays the request behind a finding and checks the result before the finding counts.                                                    | A model and code |
+| Agent             | What it does                                                                                                  | Decided by       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Mission Commander | Plans which tests run, and why some do not. The order is always the checklist's own, never reordered by risk. | Code             |
+| Category agents   | Run their tests one at a time, in the checklist's order, and summarize what the tests found.                  | Code             |
+| Test agents       | Work one test: ask for a tool, read what came back, ask again or finish with a verdict, findings and facts.   | A model          |
+| Verifier          | Replays the request behind a finding and checks the result before the finding counts.                         | A model and code |
 
 The model for test agents and the verifier is the one set for the **test-agent** role in the AI provider settings. If none is set, the mission stops with a clear message and carries on when one is chosen and the mission is resumed.
 
@@ -36,9 +36,13 @@ Every cap is checked by code before each step, from the database, and can be rai
 | `steps_per_test`   | 12      | The test finishes as blocked and the others carry on     |
 | `tokens_per_test`  | 120,000 | The test finishes as blocked                             |
 | `seconds_per_test` | 900     | The test finishes as blocked                             |
-| `concurrency`      | 2       | Tests of a category run this many at a time              |
+| `concurrency`      | 1       | Kept for older missions; has no effect (see below)       |
 
 A refused request still costs a step, so an agent cannot loop on refusals.
+
+## Order
+
+A pentest's checklist is done in order. The categories run one after the other as the methodology lists them (for WSTG: information gathering first), and each category's tests run one at a time in their listed order, because what an early test learns (pages, technologies, accounts, parameters) is what the later tests start from, through the facts the agents keep. Nothing is reordered by risk, and no test starts before the one ahead of it is done. A test that waits for a person to approve a step holds back the tests after it too; the mission pauses with "Waiting for a person to approve a step." and carries on, in the same order, after the answer. Tests the pentest's limit or the target rules out are skipped and the order carries on past them. `concurrency` is still accepted so older missions and clients keep working, and does nothing.
 
 ## Approval
 

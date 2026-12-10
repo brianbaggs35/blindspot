@@ -125,8 +125,8 @@ async function save(next: Budget, message: string) {
           </v-chip>
           <p class="text-body-2">
             {{ preset.budget.steps_per_test }} steps and
-            {{ Math.round(preset.budget.seconds_per_test / 60) }} minutes for a test,
-            {{ preset.budget.concurrency }} at a time.
+            {{ Math.round(preset.budget.seconds_per_test / 60) }} minutes for a test, one test at a
+            time in the checklist's order.
           </p>
         </v-card-text>
       </v-card>
