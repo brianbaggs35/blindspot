@@ -353,7 +353,22 @@ class MissionEngine:
                 emit(session, mission_id, "mission_stopped", reason=gated.reason)
 
     async def finish_cancel(self, session: AsyncSession, mission: Mission) -> None:
-        """Mark what has not run as cancelled and close the mission."""
+        """Mark what has not run as cancelled and close the mission. A tool call that was running
+        or was still waiting to start is marked interrupted, so nothing looks as if it is going on
+        or waiting for a person in a mission that is over."""
+        await session.execute(
+            update(MissionStep)
+            .where(MissionStep.mission_id == mission.id, MissionStep.status == "running")
+            .values(status="interrupted", note="Stopped when the mission was cancelled.")
+        )
+        await session.execute(
+            update(MissionStep)
+            .where(
+                MissionStep.mission_id == mission.id,
+                MissionStep.status.in_(("planned", "awaiting_approval", "approved")),
+            )
+            .values(status="interrupted", note="The mission was cancelled before this step ran.")
+        )
         await session.execute(
             update(MissionTask)
             .where(

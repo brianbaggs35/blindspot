@@ -2,6 +2,7 @@
 mission, what it needs, and how a person answers a step that waits for them."""
 
 import asyncio
+import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
@@ -12,11 +13,13 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 from tests.agents_helpers import (
+    HEADERS_TEST,
     SCAN_TEST,
     HeldBrain,
     Runner,
     ScriptedBrain,
     done,
+    look,
     lookup,
 )
 from tests.conftest import add_account, another_browser, app_of
@@ -25,8 +28,11 @@ from tests.test_agents_engine import NMAP
 from tests.test_pentest_gate import authorized, move
 
 from app.agents.engine import MissionEngine
+from app.agents.ports import Execution
 from app.agents.supervisor import MissionSupervisor
 from app.db.events import connection_string
+from app.tools.argv import Call
+from app.tools.registry import Tool
 
 TERMINAL = ("completed", "cancelled", "failed")
 
@@ -269,18 +275,73 @@ def test_pause_resume_and_cancel(admin: TestClient, held: Held, database_url: st
     ]
 
 
-def test_cancel_while_running_ends_it_at_the_next_turn(
+def test_cancel_while_running_ends_the_mission_at_once(
     admin: TestClient, held: Held, database_url: str
 ) -> None:
     made = running(admin)
     mission = start(admin, made)
     cancelled = admin.post(base(made, f"/{mission['id']}/cancel"))
-    assert cancelled.json()["status"] == "cancelling"
-    held.brain.release.set()
-    done_ = wait_for(admin, made, mission, settled)
-    assert done_["mission"]["status"] == "cancelled"
+    assert (cancelled.status_code, cancelled.json()["status"]) == (200, "cancelled")
+    assert cancelled.json()["finished_at"]
+    done_ = detail(admin, made, mission)
     assert "cancelled" in {one["status"] for one in done_["tasks"]}
+    held.brain.release.set()
+    time.sleep(0.3)  # the brain that was cancelled mid-turn does nothing more
+    assert detail(admin, made, mission)["mission"]["status"] == "cancelled"
     assert audit_actions(database_url) == ["mission.start", "mission.cancel"]
+
+
+class Stuck:
+    """An executor whose tool never ends by itself: it says when it began, and what ended it."""
+
+    def __init__(self) -> None:
+        self.began = threading.Event()
+        self.ended_by: list[str] = []
+
+    async def run(self, tool: Tool, call: Call) -> Execution:
+        self.began.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.ended_by.append("cancelled")
+            raise
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+def install_stuck(admin: TestClient, brain: ScriptedBrain) -> tuple[Stuck, MissionSupervisor]:
+    state = app_of(admin).state
+    stuck = Stuck()
+    supervisor = MissionSupervisor(
+        MissionEngine(state.database.sessions, brain, stuck, resolver=lookup)
+    )
+    state.missions = supervisor
+    return stuck, supervisor
+
+
+def test_cancel_stops_a_tool_that_is_running_and_says_so(admin: TestClient) -> None:
+    brain = ScriptedBrain(turns={HEADERS_TEST: [look()]})
+    stuck, supervisor = install_stuck(admin, brain)
+    made = running(admin)
+    mission = start(admin, made, only=[HEADERS_TEST])
+    assert stuck.began.wait(10)
+    cancelled = admin.post(base(made, f"/{mission['id']}/cancel"))
+    assert (cancelled.status_code, cancelled.json()["status"]) == (200, "cancelled")
+    assert stuck.ended_by == ["cancelled"]
+    [step] = admin.get(base(made, f"/{mission['id']}/steps")).json()["steps"]
+    assert step["status"] == "interrupted"
+    assert "cancelled" in step["note"]
+    admin.portal.call(supervisor.stop)  # type: ignore[union-attr]
+
+
+def test_cancel_closes_a_step_that_waited_for_a_person(admin: TestClient, agents: Agents) -> None:
+    made = running(admin)
+    agents.brain.turns = {SCAN_TEST: [NMAP]}
+    mission = start(admin, made)
+    wait_for(admin, made, mission, lambda m: m["status"] == "paused")
+    assert admin.post(base(made, f"/{mission['id']}/cancel")).json()["status"] == "cancelled"
+    [step] = admin.get(base(made, f"/{mission['id']}/steps")).json()["steps"]
+    assert step["status"] == "interrupted"
+    assert "before this step ran" in step["note"]
 
 
 def test_cancel_with_nothing_running_it_closes_the_mission_at_once(
@@ -295,6 +356,58 @@ def test_cancel_with_nothing_running_it_closes_the_mission_at_once(
     cancelled = admin.post(base(made, f"/{mission['id']}/cancel"))
     assert (cancelled.status_code, cancelled.json()["status"]) == (200, "cancelled")
     assert detail(admin, made, mission)["mission"]["finished_at"]
+
+
+def test_pausing_the_pentest_pauses_its_agents_and_resuming_carries_them_on(
+    admin: TestClient, held: Held
+) -> None:
+    made = running(admin)
+    mission = start(admin, made)
+    assert move(admin, made, "paused").status_code == 200
+    paused = detail(admin, made, mission)["mission"]
+    assert (paused["status"], paused["stop_reason"]) == ("paused", "The pentest was paused.")
+    held.brain.release.set()
+    time.sleep(0.5)
+    assert detail(admin, made, mission)["mission"]["status"] == "paused"  # nothing went on
+    assert move(admin, made, "running").status_code == 200
+    assert wait_for(admin, made, mission, settled)["mission"]["status"] == "completed"
+
+
+def test_resuming_the_pentest_leaves_a_mission_a_person_paused_alone(
+    admin: TestClient, held: Held
+) -> None:
+    made = running(admin)
+    mission = start(admin, made)
+    admin.post(base(made, f"/{mission['id']}/pause"))
+    assert move(admin, made, "paused").status_code == 200
+    assert move(admin, made, "running").status_code == 200
+    after = detail(admin, made, mission)["mission"]
+    assert (after["status"], after["stop_reason"]) == ("paused", "Paused by a person.")
+    held.brain.release.set()
+
+
+def test_completing_the_pentest_stops_its_agents_and_the_tool_they_are_running(
+    admin: TestClient,
+) -> None:
+    brain = ScriptedBrain(turns={HEADERS_TEST: [look()]})
+    stuck, supervisor = install_stuck(admin, brain)
+    made = running(admin)
+    mission = start(admin, made, only=[HEADERS_TEST])
+    assert stuck.began.wait(10)
+    assert move(admin, made, "complete").status_code == 200
+    assert stuck.ended_by == ["cancelled"]
+    over = detail(admin, made, mission)
+    assert over["mission"]["status"] == "cancelled"
+    assert over["mission"]["finished_at"]
+    admin.portal.call(supervisor.stop)  # type: ignore[union-attr]
+
+
+def test_moving_a_pentest_with_no_agents_deployed_changes_nothing_else(admin: TestClient) -> None:
+    made = running(admin)
+    assert move(admin, made, "paused").status_code == 200
+    assert move(admin, made, "running").status_code == 200
+    assert move(admin, made, "complete").status_code == 200
+    assert admin.get(base(made)).json() == {"missions": []}
 
 
 def test_resume_needs_a_running_pentest(admin: TestClient, held: Held) -> None:
