@@ -1,9 +1,11 @@
 """The commander's plan: which tests run, in what order, and why some do not.
 
-This is code, not a model: the order and the skips follow from the methodology, what the target
-shows, what a person has already recorded, and the most intrusive thing the pentest allows.
-Categories whose tests only observe go first (reconnaissance feeds what comes after), then the
-active ones, then the intrusive ones; inside a phase the methodology's own order is kept.
+This is code, not a model: the skips follow from the methodology, what the target shows, what a
+person has already recorded, and the most intrusive thing the pentest allows. The order is always
+the checklist's own: the methodology's categories one after the other, and each category's tests
+one after the other, because what an early test learns (the pages found, the technologies, the
+accounts) is what the later ones are given to work from. Nothing is reordered by risk and nothing
+runs ahead of a test that comes before it.
 """
 
 from collections import Counter
@@ -29,7 +31,7 @@ class PlannedTest:
 class PlannedCategory:
     id: str
     name: str
-    phase: int
+    phase: int  # the category's place in the order it runs, from 0
     tests: list[PlannedTest] = field(default_factory=list[PlannedTest])
 
 
@@ -63,10 +65,11 @@ def plan_mission(
     max_risk: RiskClass,
     only: frozenset[str] | None = None,
 ) -> list[PlannedCategory]:
-    """The categories in the order they run, each with every test and whether it runs. When `only`
-    is given, just the tests and categories it names run (the rest are shown as not picked)."""
+    """The categories in the methodology's order, each with every test and whether it runs. When
+    `only` is given, just the tests and categories it names run (the rest are shown as not
+    picked)."""
     categories: list[PlannedCategory] = []
-    for category in spec.categories:
+    for place, category in enumerate(spec.categories):
         picked = only is None or category.id in only
         planned = [
             PlannedTest(
@@ -77,10 +80,8 @@ def plan_mission(
             )
             for test in category.tests
         ]
-        running = [p.test.risk_class for p in planned if p.skip is None]
-        phase = max((_rank(risk) for risk in running), default=0)
-        categories.append(PlannedCategory(category.id, category.name, phase, planned))
-    return sorted(categories, key=lambda one: one.phase)  # stable: the methodology's order stays
+        categories.append(PlannedCategory(category.id, category.name, place, planned))
+    return categories
 
 
 def summarize(plan: list[PlannedCategory]) -> dict[str, Any]:

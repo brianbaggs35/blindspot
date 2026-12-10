@@ -217,7 +217,8 @@ class MissionEngine:
             status="done",
             summary=(
                 f"Planned {runs} tests in {len(plan)} categories; {skipped} will not run. "
-                "Categories that only observe go first, then active ones, then intrusive ones."
+                "The categories and their tests run one after the other in the checklist's order, "
+                "so each test starts from what the ones before it found."
             ),
         )
         session.add(commander)
@@ -420,11 +421,11 @@ class MissionEngine:
             return Gated(Gate.STOP, reason) if reason else Gated(Gate.GO)
 
     async def _run_category(self, mission_id: uuid.UUID, category_id: uuid.UUID) -> Gated:
-        """The category agent: runs its tests side by side up to the mission's limit, then merges
-        what they found into the category's summary."""
+        """The category agent: runs its tests one at a time, in the checklist's order, then merges
+        what they found into the category's summary. A test may use what the ones before it found,
+        so none starts before the one ahead of it is done. A test that waits for a person holds the
+        ones after it back too."""
         async with self.sessions.begin() as session:
-            mission = await required(session, Mission, mission_id)
-            limit = Budget.model_validate(mission.budget).concurrency
             ids = (
                 await session.scalars(
                     select(MissionTask.id)
@@ -432,18 +433,17 @@ class MissionEngine:
                     .order_by(MissionTask.position)
                 )
             ).all()
-        gate = asyncio.Semaphore(limit)
-
-        async def one(task_id: uuid.UUID) -> Gated:
-            async with gate:
-                return await self._run_test(mission_id, task_id)
-
-        # `one` never raises, and cancelling this call cancels every test it started.
-        ended = await asyncio.gather(*(one(task_id) for task_id in ids))
-        stops = [result for result in ended if result.gate is not Gate.GO]
-        if stops:
-            return stops[0]
+        for task_id in ids:
+            ended = await self._run_test(mission_id, task_id)
+            if ended.gate is not Gate.GO:
+                return ended
+            if await self._waits_for_a_person(task_id):
+                break
         return await self._close_category(mission_id, category_id)
+
+    async def _waits_for_a_person(self, task_id: uuid.UUID) -> bool:
+        async with self.sessions.begin() as session:
+            return (await required(session, MissionTask, task_id)).status == "waiting"
 
     async def _close_category(self, mission_id: uuid.UUID, category_id: uuid.UUID) -> Gated:
         async with self.sessions.begin() as session:
