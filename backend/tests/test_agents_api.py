@@ -507,7 +507,19 @@ def test_approving_a_step_does_not_touch_a_mission_that_is_running_or_that_a_per
 ) -> None:
     made = running(admin)
     mission = start(admin, made)
-    test_task = next(one for one in detail(admin, made, mission)["tasks"] if one["kind"] == "test")
+    deadline = time.monotonic() + 10
+    while not any(  # the first test is at work (its turn is held) before the steps appear
+        one["kind"] == "test" and one["status"] == "running"
+        for one in detail(admin, made, mission)["tasks"]
+    ):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    time.sleep(0.3)
+    test_task = next(
+        one
+        for one in detail(admin, made, mission)["tasks"]
+        if one["kind"] == "test" and one["status"] == "running"
+    )
     with psycopg.connect(connection_string(database_url), autocommit=True) as connection:
         for seq in (1, 2):
             connection.execute(
