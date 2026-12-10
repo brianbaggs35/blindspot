@@ -46,6 +46,7 @@ export const nmap: ToolSetting = {
     offer: null,
     path: "/usr/bin/nmap",
   },
+  install: [],
 };
 
 export const nuclei: ToolSetting = {
@@ -70,6 +71,23 @@ export const nuclei: ToolSetting = {
     offer: "docker",
     path: null,
   },
+  install: [
+    {
+      title: "Install Nuclei on this machine",
+      detail: "Use the package manager of the system.",
+      commands: [
+        { label: "Debian and Ubuntu", text: "sudo apt-get install -y nuclei" },
+        { label: "macOS (Homebrew)", text: "brew install nuclei" },
+      ],
+      link: "https://nuclei.projectdiscovery.io",
+    },
+    {
+      title: "Already installed somewhere else?",
+      detail: "Find where it is.",
+      commands: [],
+      link: null,
+    },
+  ],
 };
 
 export const builtin: ToolSetting = {

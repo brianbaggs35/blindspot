@@ -19,6 +19,7 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ### Added
 
+- A tool that cannot run now says how to fix it: on the Tools page a missing program, an unreachable Docker or a missing image gets a "How to get it working" box with the steps in order and a Copy button on every command (install commands for Debian and Ubuntu, Alpine and Wolfi and macOS, `command -v` to find an existing copy, `docker pull` for the image, and a link to the tool's page or Docker's install guide). Blindspot only shows the commands; it does not run them.
 - A live view of a pentest in progress: mission control has a Progress panel (how many tests are done, running, waiting for a person or failed, the findings so far, and what each working test is doing right now, in words), and the pentest's Agents card shows the same progress with a "Watch it live" button while a mission is going, refreshed every few seconds.
 
 ## [0.0.4] - 2026-12-10
