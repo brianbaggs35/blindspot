@@ -12,6 +12,7 @@ import { useAuthStore } from "../stores/auth";
 import MissionApprovals from "./mission/MissionApprovals.vue";
 import MissionCalls from "./mission/MissionCalls.vue";
 import MissionFeed from "./mission/MissionFeed.vue";
+import MissionNow from "./mission/MissionNow.vue";
 import MissionPlan from "./mission/MissionPlan.vue";
 import MissionStatus from "./mission/MissionStatus.vue";
 
@@ -108,6 +109,7 @@ const releasing = ref(false);
           :busy="busy"
           @act="control.act($event)"
         />
+        <MissionNow :mission="mission" :tasks="tasks" :steps="steps" />
         <MissionPlan :tasks="tasks" />
         <MissionCalls :steps="steps" :tasks="tasks" />
         <MissionFeed :events="feed" :live="link !== 'ended'" />
