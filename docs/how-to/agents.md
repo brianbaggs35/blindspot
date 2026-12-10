@@ -47,7 +47,8 @@ A step the policy answers `ask` for (active and intrusive tools by default) wait
 ## Pause, resume, cancel, restart
 
 - **Pause** takes effect before the next turn; the step in progress finishes. **Resume** carries on with the same plan and, if you give one, new caps.
-- **Cancel** ends the mission. What has not run is marked cancelled; what has run stays in the results.
+- **Cancel** (**Stop the agents** on the pentest's page) ends the mission now. A tool that is running is stopped, what has not run is marked cancelled and a step that was running or waiting for approval is marked interrupted; what has run stays in the results.
+- **The pentest's own Pause, Resume and Mark complete reach its agents.** Pausing the pentest pauses its mission ("The pentest was paused."), and resuming the pentest carries on only a mission that its own pause stopped, never one a person paused on purpose. Marking the pentest complete stops the mission as Cancel does.
 - After a restart, missions that were running carry on from the database. Nothing is repeated.
 
 ## Where the tools run

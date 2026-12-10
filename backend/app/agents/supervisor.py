@@ -44,6 +44,17 @@ class MissionSupervisor:
             self._again.discard(mission_id)
             self.launch(mission_id)
 
+    async def interrupt(self, mission_id: uuid.UUID) -> None:
+        """Stop one mission where it is, now: a tool that is running is stopped with it (a person
+        who cancels does not wait for a long scan to finish). What it was doing is left for the
+        caller to close, since this only ends the task."""
+        running = self._tasks.get(mission_id)
+        if running is None:
+            return
+        self._again.discard(mission_id)
+        running.cancel()
+        await asyncio.gather(running, return_exceptions=True)
+
     async def stop(self) -> None:
         """Stop every mission where it is. A step that was running is marked interrupted when the
         server starts again."""
