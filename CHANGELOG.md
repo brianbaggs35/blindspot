@@ -13,6 +13,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 - Explained why `sqlite-libs` is in the container image although Blindspot only uses PostgreSQL: Wolfi's Python and `libldap` (through curl and the PostgreSQL client) depend on it, so it cannot be removed without removing them ([the container guide](docs/how-to/container.md#why-sqlite-libs-is-installed)).
 - Dependencies brought up to date: Vue, Vue Router and the fonts on the frontend; FastAPI, uvicorn, SQLAlchemy, psycopg, cryptography 51, lxml, Pydantic AI, httpx2, Playwright, Ollama and more on the backend (and everything they pull in); schemathesis and Checkov in the tool pack. Vuetify stays on 4.3.x for now because 4.4's types do not accept an optional value under our strict TypeScript settings, and TypeScript stays on 6.
 
+### Added
+
+- A live view of a pentest in progress: mission control has a Progress panel (how many tests are done, running, waiting for a person or failed, the findings so far, and what each working test is doing right now, in words), and the pentest's Agents card shows the same progress with a "Watch it live" button while a mission is going, refreshed every few seconds.
+
 ## [0.0.4] - 2026-12-10
 
 The fourth version: the Docker tool runner and tool pack, the built-in analyzers, and the Ollama SDK.
@@ -22,8 +26,6 @@ The fourth version: the Docker tool runner and tool pack, the built-in analyzers
 - Ollama, local and cloud, now goes through the official `ollama` SDK, like Anthropic and OpenAI go through theirs: listing models and capabilities, and running agents and the chat (tool calls, thinking, streaming and token counts from `/api/chat`) instead of Ollama's OpenAI-compatible endpoint. The SDK never follows redirects and never sends a key the provider was not saved with.
 
 ### Added
-
-- A live view of a pentest in progress: mission control has a Progress panel (how many tests are done, running, waiting for a person or failed, the findings so far, and what each working test is doing right now, in words), and the pentest's Agents card shows the same progress with a "Watch it live" button while a mission is going, refreshed every few seconds.
 
 - Docker tool runner: with `BLINDSPOT_DOCKER_HOST` set to the Docker socket or a socket proxy, a tool can run in a container. Images come from a lock file by digest and are checked after each pull; every call to Docker and every container (not privileged, all capabilities dropped, non-root, read-only root file system, no host mounts or host network, memory, process and CPU limits) goes through an allow-list first; a run is killed on its time limit or output cap and its container is always removed. Pulls show their progress and a failure is said in words with what to do. See [Docker](docs/how-to/docker.md).
 - A tool pack for the Docker tool runner, built right into the `blindspot` image: recon (subfinder, dnsx, httpx, katana, tlsx, naabu), web (ffuf, dalfox, testssl.sh, wafw00f, commix, SSTImap, retire, graphw00f, schemathesis), OSINT (theHarvester), ysoserial and Checkov, each pinned to an upstream version or tag, with no capability the tool runner does not already grant. The runner still starts a fresh, throwaway container per tool call; it's just one image, not five. See [Docker](docs/how-to/docker.md#the-tool-pack).
