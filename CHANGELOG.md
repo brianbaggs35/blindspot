@@ -8,6 +8,7 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ### Changed
 
+- Every page now sits in the same padded, centred container: Agents, Agent Studio, Mission control and a pentest's Agents page had none, so their content touched the menu. A test fails if a page view is added without one, and Playwright checks the room around the content at six widths.
 - Explained why `sqlite-libs` is in the container image although Blindspot only uses PostgreSQL: Wolfi's Python and `libldap` (through curl and the PostgreSQL client) depend on it, so it cannot be removed without removing them ([the container guide](docs/how-to/container.md#why-sqlite-libs-is-installed)).
 - Dependencies brought up to date: Vue, Vue Router and the fonts on the frontend; FastAPI, uvicorn, SQLAlchemy, psycopg, cryptography 51, lxml, Pydantic AI, httpx2, Playwright, Ollama and more on the backend (and everything they pull in); schemathesis and Checkov in the tool pack. Vuetify stays on 4.3.x for now because 4.4's types do not accept an optional value under our strict TypeScript settings, and TypeScript stays on 6.
 

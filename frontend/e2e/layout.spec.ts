@@ -20,6 +20,30 @@ test.describe("layout", () => {
         });
       }
 
+      test("keeps its content clear of the menu and the window's edge", async ({ page }) => {
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 800 });
+          await openPage(page, entry);
+          await expect(page.locator(".bs-main")).toBeVisible();
+          const room = await page.evaluate(() => {
+            const main = document.querySelector(".bs-main");
+            const pageContent = main?.firstElementChild;
+            const first = pageContent?.firstElementChild;
+            if (!main || !pageContent || !first) return null;
+            return {
+              strays: main.querySelectorAll(":scope > :not(.v-container)").length,
+              left: first.getBoundingClientRect().left - main.getBoundingClientRect().left,
+              right: main.getBoundingClientRect().right - first.getBoundingClientRect().right,
+            };
+          });
+          // Pages with no content to measure (a bare page) have nothing to check.
+          if (room === null) continue;
+          expect(room.strays, `${String(width)}px: content outside a container`).toBe(0);
+          expect(room.left, `${String(width)}px: left room`).toBeGreaterThanOrEqual(16);
+          expect(room.right, `${String(width)}px: right room`).toBeGreaterThanOrEqual(16);
+        }
+      });
+
       test("stops animating when the system asks for reduced motion", async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await openPage(page, entry);
