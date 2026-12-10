@@ -312,14 +312,15 @@ async def cancel_mission(
     who: Admin,
     session: SessionDep,
 ) -> MissionOut:
-    """End the mission. What has not run is cancelled, what has run stays in the results."""
+    """End the mission now. A tool that is running is stopped, what has not run is cancelled and
+    what has run stays in the results."""
     runner = _runner(request)
     mission = await _mission(session, pentest_id, mission_id)
     if mission.status not in ("running", "paused", "stopped", "pending"):
         raise AppError(409, "not_cancellable", "This mission is already over or being cancelled")
     runner.engine.cancel(session, mission)
-    if not runner.active(mission.id):  # nothing is running it, so close it here
-        await runner.engine.finish_cancel(session, mission)
+    await runner.interrupt(mission.id)  # a tool that is running is stopped now, not at its end
+    await runner.engine.finish_cancel(session, mission)
     audit.record(session, request, "mission.cancel", actor=who.user, target=("mission", mission.id))
     return MissionOut.of(mission)
 

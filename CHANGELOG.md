@@ -8,6 +8,7 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ### Changed
 
+- Pausing a pentest now pauses its agents and marking it complete stops them (a running tool included); resuming it carries on only the missions its own pause stopped. Cancelling a mission stops a running tool at once instead of when it ends, and the steps that were running or waiting for approval are marked interrupted. The pentest page's Agents card has Pause, Resume and Stop buttons for an administrator.
 - Building the image no longer prints Maven's "problem was encountered while building the effective model" warnings for ysoserial's old dependencies: they look for the JDK 8 file `lib/tools.jar`, so an empty one is put in the ysoserial build stage only.
 - Every page now sits in the same padded, centred container: Agents, Agent Studio, Mission control and a pentest's Agents page had none, so their content touched the menu. A test fails if a page view is added without one, and Playwright checks the room around the content at six widths.
 - Explained why `sqlite-libs` is in the container image although Blindspot only uses PostgreSQL: Wolfi's Python and `libldap` (through curl and the PostgreSQL client) depend on it, so it cannot be removed without removing them ([the container guide](docs/how-to/container.md#why-sqlite-libs-is-installed)).
