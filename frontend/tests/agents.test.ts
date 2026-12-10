@@ -25,11 +25,11 @@ describe("agents helpers", () => {
       "Steps in a mission must be between 1 and 100000.",
     );
     expect(budgetProblem({ ...budget, steps_per_test: Number.NaN })).toContain("Steps in a test");
-    expect(budgetProblem({ ...budget, concurrency: 2.5 })).toBe(
-      "Tests at the same time must be a whole number.",
+    expect(budgetProblem({ ...budget, steps_per_test: 2.5 })).toBe(
+      "Steps in a test must be a whole number.",
     );
     expect(budgetProblem({ ...budget, cost_usd: 0.25 })).toBe("");
-    expect(BUDGET_FIELDS).toHaveLength(8);
+    expect(BUDGET_FIELDS).toHaveLength(7);
   });
 
   it("words rates, money and time", () => {

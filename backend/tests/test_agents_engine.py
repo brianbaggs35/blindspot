@@ -582,7 +582,9 @@ async def test_cancel_in_the_middle_ends_the_mission_and_cancels_what_has_not_ru
         }
     assert "cancelled" in statuses.values()
     assert "mission_cancelled" in await events_of(sessions, mission_id)
-    assert len(runner.ran) <= 1
+    # The turn that was being decided when the cancel came is the last thing that runs.
+    assert len(runner.ran) == 2
+    assert statuses[OTHER_TEST] == "cancelled"
 
 
 async def test_a_mission_that_was_cancelling_when_the_server_stopped_is_closed_on_the_next_run(
@@ -1221,7 +1223,10 @@ async def test_the_plan_is_stored_with_a_tree_of_tasks(
     mission = await mission_of(sessions, mission_id)
     assert mission.plan["runs"] > 0
     assert mission.plan["skipped"] > 0
-    assert {one["phase"] for one in mission.plan["phases"]} <= {0, 1, 2}
+    # Each category's phase is its place in the order they run: the methodology's own.
+    assert [one["phase"] for one in mission.plan["phases"]] == list(
+        range(len(mission.plan["phases"]))
+    )
     async with sessions() as session:
         commander = await session.scalar(select(MissionTask).where(MissionTask.kind == "commander"))
         assert commander is not None
@@ -1240,22 +1245,52 @@ async def test_the_plan_is_stored_with_a_tree_of_tasks(
         assert skipped.status == "skipped"
 
 
-async def test_categories_that_only_observe_run_before_the_ones_that_push(
+async def test_tests_run_in_the_checklists_order_whatever_their_risk(
     admin: TestClient, sessions: Sessions
 ) -> None:
-    engine, brain, _runner, mission_id, _made = await setup(
-        admin, sessions, {}, only=(HEADERS_TEST, SCAN_TEST, OTHER_TEST)
-    )
+    picked = ("WSTG-CLNT-07", OTHER_TEST, SCAN_TEST, "WSTG-INFO-01", HEADERS_TEST)
+    engine, brain, _runner, mission_id, _made = await setup(admin, sessions, {}, only=picked)
     await engine.run(mission_id)
-    order = [c.brief.test_id for c in brain.asked]
-    assert sorted(order) == sorted([HEADERS_TEST, SCAN_TEST, OTHER_TEST])
+    # CLNT-07 only observes and CONF-01 pushes, but the checklist puts configuration first.
+    assert [c.brief.test_id for c in brain.asked] == [
+        "WSTG-INFO-01",
+        SCAN_TEST,
+        HEADERS_TEST,
+        OTHER_TEST,
+        "WSTG-CLNT-07",
+    ]
     async with sessions() as session:
         rows = list(
             (await session.scalars(select(MissionTask).where(MissionTask.kind == "category"))).all()
         )
-        assert [r.phase for r in sorted(rows, key=lambda r: (r.phase, r.position))] == sorted(
-            r.phase for r in rows
-        )
+    ordered = sorted(rows, key=lambda r: (r.phase, r.position))
+    wanted = {"WSTG-INFO", "WSTG-CONF", "WSTG-CLNT"}
+    assert [r.ref for r in ordered if r.ref in wanted] == ["WSTG-INFO", "WSTG-CONF", "WSTG-CLNT"]
+
+
+async def test_a_test_starts_only_after_the_one_before_it_is_done(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    engine, brain, _runner, mission_id, _made = await setup(
+        admin, sessions, {}, only=(HEADERS_TEST, OTHER_TEST, SCAN_TEST)
+    )
+    open_now: set[str] = set()
+    overlapped: list[str] = []
+    original = brain.decide
+
+    async def decide(context: Any) -> Turn:
+        open_now.add(context.brief.test_id)
+        if len(open_now) > 1:
+            overlapped.append(context.brief.test_id)
+        await asyncio.sleep(0.02)
+        turn = await original(context)
+        open_now.discard(context.brief.test_id)
+        return turn
+
+    brain.decide = decide  # type: ignore[method-assign]
+    await engine.run(mission_id)
+    assert len(brain.asked) == 3
+    assert overlapped == []  # never two tests at the same time, even with room for more
 
 
 async def test_a_category_summary_counts_what_ran(admin: TestClient, sessions: Sessions) -> None:
@@ -1274,20 +1309,17 @@ async def test_a_category_summary_counts_what_ran(admin: TestClient, sessions: S
         assert category.outcome["findings"] == 0
 
 
-async def test_a_wait_in_one_test_does_not_stop_the_others_in_its_category(
+async def test_a_test_that_waits_for_a_person_holds_back_the_ones_after_it(
     admin: TestClient, sessions: Sessions
 ) -> None:
     engine, brain, _runner, mission_id, _made = await setup(
-        admin,
-        sessions,
-        {SCAN_TEST: [NMAP]},
-        only=(SCAN_TEST, HEADERS_TEST),
-        budget=Budget(concurrency=1),
+        admin, sessions, {SCAN_TEST: [NMAP]}, only=(SCAN_TEST, HEADERS_TEST)
     )
     await engine.run(mission_id)
     assert (await task_of(sessions, mission_id, SCAN_TEST)).status == "waiting"
-    assert (await task_of(sessions, mission_id, HEADERS_TEST)).status == "done"
-    assert {c.brief.test_id for c in brain.asked} == {SCAN_TEST, HEADERS_TEST}
+    # CONF-06 comes after CONF-01 on the checklist, so it does not start ahead of it.
+    assert (await task_of(sessions, mission_id, HEADERS_TEST)).status == "pending"
+    assert [c.brief.test_id for c in brain.asked] == [SCAN_TEST]
     assert (await mission_of(sessions, mission_id)).stop_reason == WAITING
 
 

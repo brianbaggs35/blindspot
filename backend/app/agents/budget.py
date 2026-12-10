@@ -15,7 +15,10 @@ class Budget(BaseModel):
     cost_usd: float = Field(default=25.0, ge=0, le=100_000)
     seconds: int = Field(default=6 * 3600, ge=10, le=14 * 24 * 3600)
     seconds_per_test: int = Field(default=900, ge=5, le=24 * 3600)
-    concurrency: int = Field(default=2, ge=1, le=16)
+    # Kept so older missions and clients still validate. Tests always run one at a time, in the
+    # checklist's order (what an early test finds is what the later ones start from), so this has
+    # no effect.
+    concurrency: int = Field(default=1, ge=1, le=16)
     # A finding at or above this severity is replayed by the verifier before it counts as
     # confirmed.
     verify_from: str = Field(default="medium", pattern=r"^(info|low|medium|high|critical)$")
