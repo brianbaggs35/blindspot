@@ -52,7 +52,11 @@ test.describe("mission control", () => {
       "850,000 of 1,000,000 (85%)",
     );
     await expect(page.getByRole("heading", { name: "Information gathering" })).toBeVisible();
-    await expect(page.getByText("WSTG-INFO-02")).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Tests in Information gathering" }).getByText("WSTG-INFO-02"),
+    ).toBeVisible();
+    await expect(page.locator("[data-test=headline]")).toContainText("1 of 2 tests done");
+    await expect(page.locator("[data-test=doing]")).toContainText("WSTG-INFO-02");
     await expect(page.getByRole("table")).toContainText("port_scan");
     await expect(page.locator("[data-test=approvals]")).toContainText(
       "Fingerprint the web server: port_scan",
