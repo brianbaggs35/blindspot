@@ -365,3 +365,25 @@ def test_deleting_a_custom_tool_takes_its_settings_with_it(admin: TestClient) ->
     # A custom tool that never had settings is deleted all the same.
     custom(admin)
     assert admin.delete("/api/tools/custom/x.echo").status_code == 204
+
+
+def test_a_tool_that_cannot_run_comes_with_steps_to_fix_it_and_one_that_runs_with_none(
+    admin: TestClient,
+) -> None:
+    machine(admin, {"nmap": "/usr/bin/nmap"})
+    assert tool(admin, "c.nmap")["install"] == []
+    assert tool(admin, "b.headers")["install"] == []
+    steps = tool(admin, "p.nuclei")["install"]
+    assert [one["title"] for one in steps] == [
+        "Install Docker, or start it",
+        "Install Nuclei on this machine",
+    ]
+    assert steps[0]["link"] == "https://docs.docker.com/engine/install/"
+    assert steps[0]["commands"] == [{"label": "Check that it answers", "text": "docker version"}]
+    machine(admin, {})
+    missing = tool(admin, "c.nmap")["install"]
+    assert missing[0]["commands"][0] == {
+        "label": "Debian and Ubuntu",
+        "text": "sudo apt-get install -y nmap",
+    }
+    assert missing[0]["link"] is None
