@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSION, PENTEST, mission, steps, tasks } from "../e2e/data/mission";
 import AgentsCard from "../src/views/pentests/AgentsCard.vue";
 import MissionNow from "../src/views/mission/MissionNow.vue";
-import { mockApi, mountWithApp } from "./helpers";
+import { dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -156,5 +156,127 @@ describe("the agents card on a pentest", () => {
     expect((await card()).text()).toContain("No agents have been deployed yet.");
     mockApi({ [`GET ${BASE}`]: { status: 500, json: { title: "Broke", detail: "no" } } });
     expect((await card()).text()).toContain("Could not load the missions");
+  });
+
+  describe("steering the agents from the pentest", () => {
+    function steerable(status: string, extra: Parameters<typeof mockApi>[0] = {}) {
+      return mockApi({
+        [`GET ${BASE}`]: { json: { missions: [{ ...mission, status }] } },
+        [`GET ${BASE}/${MISSION}`]: { json: { mission: { ...mission, status }, tasks } },
+        [`GET ${BASE}/${MISSION}/steps`]: { json: { steps } },
+        ...extra,
+      });
+    }
+
+    const labels = (wrapper: Awaited<ReturnType<typeof card>>) =>
+      wrapper.findAll("button").map((one) => one.text());
+
+    it("pauses a running mission and looks again", async () => {
+      const api = steerable("running", { [`POST ${BASE}/${MISSION}/pause`]: { json: mission } });
+      const wrapper = await card();
+      expect(labels(wrapper)).toContain("Pause the agents");
+      expect(labels(wrapper)).not.toContain("Resume the agents");
+      const before = api.calls.filter((one) => one.key === `GET ${BASE}`).length;
+      await wrapper
+        .findAll("button")
+        .find((one) => one.text() === "Pause the agents")
+        ?.trigger("click");
+      await flushPromises();
+      expect(api.calls.map((one) => one.key)).toContain(`POST ${BASE}/${MISSION}/pause`);
+      expect(api.calls.filter((one) => one.key === `GET ${BASE}`).length).toBe(before + 1);
+    });
+
+    it("resumes a paused mission, and one that stopped on a cap", async () => {
+      for (const status of ["paused", "stopped"]) {
+        const api = steerable(status, {
+          [`POST ${BASE}/${MISSION}/resume`]: { json: mission },
+        });
+        const wrapper = await card();
+        expect(labels(wrapper)).not.toContain("Pause the agents");
+        await wrapper
+          .findAll("button")
+          .find((one) => one.text() === "Resume the agents")
+          ?.trigger("click");
+        await flushPromises();
+        expect(api.calls.map((one) => one.key)).toContain(`POST ${BASE}/${MISSION}/resume`);
+      }
+    });
+
+    it("says why a mission could not be resumed", async () => {
+      steerable("paused", {
+        [`POST ${BASE}/${MISSION}/resume`]: {
+          status: 409,
+          json: { code: "pentest_not_running", title: "The pentest is not running" },
+        },
+      });
+      const wrapper = await card();
+      await wrapper
+        .findAll("button")
+        .find((one) => one.text() === "Resume the agents")
+        ?.trigger("click");
+      await flushPromises();
+      expect(wrapper.get("[role=alert]").text()).toContain("The pentest is not running");
+    });
+
+    it("asks before it stops the agents, then stops them", async () => {
+      const api = steerable("running", { [`POST ${BASE}/${MISSION}/cancel`]: { json: mission } });
+      const wrapper = await card();
+      await wrapper
+        .findAll("button")
+        .find((one) => one.text() === "Stop the agents")
+        ?.trigger("click");
+      await flushPromises();
+      expect(api.calls.map((one) => one.key)).not.toContain(`POST ${BASE}/${MISSION}/cancel`);
+      dialogButton("Stop the agents")?.click();
+      await flushPromises();
+      expect(api.calls.map((one) => one.key)).toContain(`POST ${BASE}/${MISSION}/cancel`);
+    });
+
+    it("keeps the dialog open and says so when stopping fails", async () => {
+      steerable("running", {
+        [`POST ${BASE}/${MISSION}/cancel`]: {
+          status: 409,
+          json: { code: "not_cancellable", title: "This mission is already over" },
+        },
+      });
+      const wrapper = await card();
+      await wrapper
+        .findAll("button")
+        .find((one) => one.text() === "Stop the agents")
+        ?.trigger("click");
+      await flushPromises();
+      dialogButton("Stop the agents")?.click();
+      await flushPromises();
+      expect(document.body.textContent).toContain("This mission is already over");
+    });
+
+    it("offers no stop to a mission that is already stopping", async () => {
+      steerable("cancelling");
+      expect(labels(await card())).not.toContain("Stop the agents");
+    });
+
+    it("gives a viewer the progress but no buttons", async () => {
+      steerable("running");
+      const mounted = await mountWithApp(AgentsCard, "/", { pentestId: PENTEST }, { user: viewer });
+      await flushPromises();
+      const names = mounted.wrapper.findAll("button").map((one) => one.text());
+      expect(names).not.toContain("Pause the agents");
+      expect(names).not.toContain("Stop the agents");
+      expect(mounted.wrapper.text()).toContain("Now: Fingerprint the web server");
+    });
+
+    it("looks again when the pentest is paused or completed", async () => {
+      const api = steerable("running");
+      const mounted = await mountWithApp(AgentsCard, "/", {
+        pentestId: PENTEST,
+        pentestStatus: "running",
+      });
+      await flushPromises();
+      const asked = () => api.calls.filter((one) => one.key === `GET ${BASE}`).length;
+      const before = asked();
+      await mounted.wrapper.setProps({ pentestStatus: "paused" });
+      await flushPromises();
+      expect(asked()).toBe(before + 1);
+    });
   });
 });
