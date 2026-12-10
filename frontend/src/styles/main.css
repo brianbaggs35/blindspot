@@ -79,6 +79,20 @@ pre,
   outline: none;
 }
 
+/* Every page sits in a container, so each has the same room around it and the same width: no
+   page touches the menu or the edge of the window, and none is narrower than the next. */
+.bs-main > .v-container:not(.bs-auth) {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 16px;
+}
+
+@media (min-width: 960px) {
+  .bs-main > .v-container:not(.bs-auth) {
+    padding: 32px;
+  }
+}
+
 .bs-page-header {
   display: flex;
   flex-wrap: wrap;

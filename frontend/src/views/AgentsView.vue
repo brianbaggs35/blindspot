@@ -61,78 +61,81 @@ watch(methodology, (next, before) => {
 </script>
 
 <template>
-  <PageHeader
-    title="Agents"
-    subtitle="The commander, a category agent for each category and a test agent for each test, with the caps and prompts they start from"
-  >
-    <template #actions>
-      <v-btn variant="tonal" :to="{ name: 'agent-studio' }">Open Agent Studio</v-btn>
-    </template>
-  </PageHeader>
+  <v-container>
+    <PageHeader
+      title="Agents"
+      subtitle="The commander, a category agent for each category and a test agent for each test, with the caps and prompts they start from"
+    >
+      <template #actions>
+        <v-btn variant="tonal" :to="{ name: 'agent-studio' }">Open Agent Studio</v-btn>
+      </template>
+    </PageHeader>
 
-  <v-alert
-    v-if="overview && !overview.runner_ready"
-    type="info"
-    variant="tonal"
-    class="mb-4"
-    title="No tool runner is connected yet"
-  >
-    Agents cannot run tools until one is, so a mission cannot start. Everything here can still be
-    set up.
-  </v-alert>
+    <v-alert
+      v-if="overview && !overview.runner_ready"
+      type="info"
+      variant="tonal"
+      class="mb-4"
+      title="No tool runner is connected yet"
+    >
+      Agents cannot run tools until one is, so a mission cannot start. Everything here can still be
+      set up.
+    </v-alert>
 
-  <v-tabs v-model="tab" class="mb-4" aria-label="Agents sections">
-    <v-tab value="agents">Agents</v-tab>
-    <v-tab value="defaults">Defaults and presets</v-tab>
-    <v-tab value="prompts">Prompts</v-tab>
-  </v-tabs>
+    <v-tabs v-model="tab" class="mb-4" aria-label="Agents sections">
+      <v-tab value="agents">Agents</v-tab>
+      <v-tab value="defaults">Defaults and presets</v-tab>
+      <v-tab value="prompts">Prompts</v-tab>
+    </v-tabs>
 
-  <StateView
-    :state="state"
-    title="Could not load the agents"
-    :message="failure"
-    action-label="Try again"
-    @action="load()"
-  >
-    <template v-if="overview && settings">
-      <v-sheet
-        v-if="tab === 'agents' && !overview.commander"
-        border
-        rounded="lg"
-        class="pa-6 text-center"
-      >
-        <p class="text-body-1">
-          No methodology is turned on, so there are no agents to show. Turn one on in Methodologies.
-        </p>
-      </v-sheet>
-      <div v-else-if="tab === 'agents' && overview.commander">
-        <v-select
-          v-model="methodology"
-          :items="overview.methodologies.map((one) => ({ title: one.name, value: one.id }))"
-          label="Methodology"
-          hide-details
-          density="comfortable"
-          class="bs-method mb-4"
+    <StateView
+      :state="state"
+      title="Could not load the agents"
+      :message="failure"
+      action-label="Try again"
+      @action="load()"
+    >
+      <template v-if="overview && settings">
+        <v-sheet
+          v-if="tab === 'agents' && !overview.commander"
+          border
+          rounded="lg"
+          class="pa-6 text-center"
+        >
+          <p class="text-body-1">
+            No methodology is turned on, so there are no agents to show. Turn one on in
+            Methodologies.
+          </p>
+        </v-sheet>
+        <div v-else-if="tab === 'agents' && overview.commander">
+          <v-select
+            v-model="methodology"
+            :items="overview.methodologies.map((one) => ({ title: one.name, value: one.id }))"
+            label="Methodology"
+            hide-details
+            density="comfortable"
+            class="bs-method mb-4"
+          />
+          <AgentCatalog :root="overview.commander" />
+        </div>
+        <AgentDefaults
+          v-else-if="tab === 'defaults'"
+          :settings="settings"
+          :can-edit="canEdit"
+          @saved="changed"
         />
-        <AgentCatalog :root="overview.commander" />
-      </div>
-      <AgentDefaults
-        v-else-if="tab === 'defaults'"
-        :settings="settings"
-        :can-edit="canEdit"
-        @saved="changed"
-      />
-      <PromptsPanel
-        v-else-if="tab === 'prompts'"
-        :prompts="settings.prompts"
-        :max-prompt="settings.max_prompt"
-        :can-edit="canEdit"
-        @changed="changed"
-      />
-    </template>
-  </StateView>
+        <PromptsPanel
+          v-else-if="tab === 'prompts'"
+          :prompts="settings.prompts"
+          :max-prompt="settings.max_prompt"
+          :can-edit="canEdit"
+          @changed="changed"
+        />
+      </template>
+    </StateView>
 
-  <v-snackbar v-model="noticeOpen" timeout="5000" role="status">{{ notice }}</v-snackbar>
+    <v-snackbar v-model="noticeOpen" timeout="5000" role="status">{{ notice }}</v-snackbar>
+  </v-container>
 </template>
 
 <style scoped>

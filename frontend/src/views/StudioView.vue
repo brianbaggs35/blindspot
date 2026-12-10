@@ -197,112 +197,114 @@ watch(methodology, (next, before) => {
 </script>
 
 <template>
-  <PageHeader
-    title="Agent Studio"
-    subtitle="See exactly what each agent is programmed with, where every setting comes from, and narrow it with a version you can roll back"
-  />
+  <v-container>
+    <PageHeader
+      title="Agent Studio"
+      subtitle="See exactly what each agent is programmed with, where every setting comes from, and narrow it with a version you can roll back"
+    />
 
-  <StateView
-    :state="state"
-    title="Could not load Agent Studio"
-    :message="failure"
-    action-label="Try again"
-    @action="load"
-  >
-    <v-sheet
-      v-if="overview && overview.commander === null"
-      border
-      rounded="lg"
-      class="pa-6 text-center"
+    <StateView
+      :state="state"
+      title="Could not load Agent Studio"
+      :message="failure"
+      action-label="Try again"
+      @action="load"
     >
-      <p class="text-body-1">
-        No methodology is turned on, so there are no agents to show. Turn one on in Methodologies.
-      </p>
-    </v-sheet>
-    <template v-else-if="overview">
-      <div class="bs-pickers mb-4">
-        <v-select
-          v-model="methodology"
-          :items="overview.methodologies.map((one) => ({ title: one.name, value: one.id }))"
-          label="Methodology"
-          hide-details
-          density="comfortable"
-        />
-        <v-autocomplete
-          v-model="picked"
-          :items="agents"
-          label="Agent"
-          hide-details
-          density="comfortable"
-          item-title="title"
-          item-value="value"
-        >
-        </v-autocomplete>
-        <v-select
-          v-model="pentest"
-          :items="pentests.map((one) => ({ title: one.name, value: one.id }))"
-          label="Pentest (optional)"
-          hint="Show the agent as this pentest would run it"
-          persistent-hint
-          clearable
-          density="comfortable"
-        />
-      </div>
-
-      <template v-if="agent">
-        <v-tabs v-model="tab" class="mb-4" aria-label="Agent Studio sections">
-          <v-tab value="programmed">Programmed with</v-tab>
-          <v-tab v-if="levels.length > 0" value="settings">Settings</v-tab>
-          <v-tab v-if="levels.length > 0" value="versions">Versions</v-tab>
-          <v-tab v-if="agent.kind === 'test'" value="dry-run">Dry run</v-tab>
-        </v-tabs>
-
-        <StudioProgrammed v-if="tab === 'programmed'" :agent="agent" />
-
-        <template v-else-if="tab === 'settings' || tab === 'versions'">
+      <v-sheet
+        v-if="overview && overview.commander === null"
+        border
+        rounded="lg"
+        class="pa-6 text-center"
+      >
+        <p class="text-body-1">
+          No methodology is turned on, so there are no agents to show. Turn one on in Methodologies.
+        </p>
+      </v-sheet>
+      <template v-else-if="overview">
+        <div class="bs-pickers mb-4">
           <v-select
-            v-model="level"
-            :items="levelItems"
-            label="Level"
-            hint="Where the setting applies. A pentest level needs a pentest above."
-            persistent-hint
+            v-model="methodology"
+            :items="overview.methodologies.map((one) => ({ title: one.name, value: one.id }))"
+            label="Methodology"
+            hide-details
             density="comfortable"
-            class="bs-level mb-4"
           />
-          <v-alert v-if="configFailure" type="error" variant="tonal" role="alert">
-            {{ configFailure }}
-          </v-alert>
-          <v-skeleton-loader v-else-if="config === null" type="paragraph, paragraph" />
-          <StudioSettings
-            v-else-if="tab === 'settings'"
+          <v-autocomplete
+            v-model="picked"
+            :items="agents"
+            label="Agent"
+            hide-details
+            density="comfortable"
+            item-title="title"
+            item-value="value"
+          >
+          </v-autocomplete>
+          <v-select
+            v-model="pentest"
+            :items="pentests.map((one) => ({ title: one.name, value: one.id }))"
+            label="Pentest (optional)"
+            hint="Show the agent as this pentest would run it"
+            persistent-hint
+            clearable
+            density="comfortable"
+          />
+        </div>
+
+        <template v-if="agent">
+          <v-tabs v-model="tab" class="mb-4" aria-label="Agent Studio sections">
+            <v-tab value="programmed">Programmed with</v-tab>
+            <v-tab v-if="levels.length > 0" value="settings">Settings</v-tab>
+            <v-tab v-if="levels.length > 0" value="versions">Versions</v-tab>
+            <v-tab v-if="agent.kind === 'test'" value="dry-run">Dry run</v-tab>
+          </v-tabs>
+
+          <StudioProgrammed v-if="tab === 'programmed'" :agent="agent" />
+
+          <template v-else-if="tab === 'settings' || tab === 'versions'">
+            <v-select
+              v-model="level"
+              :items="levelItems"
+              label="Level"
+              hint="Where the setting applies. A pentest level needs a pentest above."
+              persistent-hint
+              density="comfortable"
+              class="bs-level mb-4"
+            />
+            <v-alert v-if="configFailure" type="error" variant="tonal" role="alert">
+              {{ configFailure }}
+            </v-alert>
+            <v-skeleton-loader v-else-if="config === null" type="paragraph, paragraph" />
+            <StudioSettings
+              v-else-if="tab === 'settings'"
+              :agent="agent"
+              :config="config"
+              :level="level"
+              :methodology="methodology ?? ''"
+              :can-edit="canEdit"
+              @saved="changed"
+            />
+            <StudioVersions
+              v-else
+              :config="config"
+              :level="level"
+              :methodology="methodology ?? ''"
+              :can-edit="canEdit"
+              @saved="changed"
+            />
+          </template>
+
+          <StudioDryRun
+            v-else-if="tab === 'dry-run'"
             :agent="agent"
-            :config="config"
-            :level="level"
-            :methodology="methodology ?? ''"
-            :can-edit="canEdit"
-            @saved="changed"
-          />
-          <StudioVersions
-            v-else
-            :config="config"
-            :level="level"
-            :methodology="methodology ?? ''"
-            :can-edit="canEdit"
-            @saved="changed"
+            :pentests="pentests"
+            :pentest="pentest"
           />
         </template>
-
-        <StudioDryRun
-          v-else-if="tab === 'dry-run'"
-          :agent="agent"
-          :pentests="pentests"
-          :pentest="pentest"
-        />
       </template>
-    </template>
-  </StateView>
+    </StateView>
 
-  <v-snackbar v-model="noticeOpen" timeout="5000" role="status">{{ notice }}</v-snackbar>
+    <v-snackbar v-model="noticeOpen" timeout="5000" role="status">{{ notice }}</v-snackbar>
+  </v-container>
 </template>
 
 <style scoped>
