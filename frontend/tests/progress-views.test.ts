@@ -183,7 +183,7 @@ describe("the agents card on a pentest", () => {
         ?.trigger("click");
       await flushPromises();
       expect(api.calls.map((one) => one.key)).toContain(`POST ${BASE}/${MISSION}/pause`);
-      expect(api.calls.filter((one) => one.key === `GET ${BASE}`).length).toBe(before + 1);
+      expect(api.calls.filter((one) => one.key === `GET ${BASE}`)).toHaveLength(before + 1);
     });
 
     it("resumes a paused mission, and one that stopped on a cap", async () => {
