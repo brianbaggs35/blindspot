@@ -50,7 +50,7 @@ describe("the install help of a tool", () => {
     expect(writeText).toHaveBeenCalledWith("brew install nuclei");
     expect(copyButton(wrapper, "macOS (Homebrew)").text()).toBe("Copied");
     expect(copyButton(wrapper, "Debian and Ubuntu").text()).toBe("Copy");
-    expect(wrapper.find("[role=status]").exists()).toBe(false);
+    expect(wrapper.find("output").exists()).toBe(false);
   });
 
   it("tells the person to copy by hand when the browser refuses", async () => {
@@ -59,7 +59,7 @@ describe("the install help of a tool", () => {
     const wrapper = await help();
     await copyButton(wrapper, "Debian and Ubuntu").trigger("click");
     await flushPromises();
-    expect(wrapper.find("[role=status]").text()).toContain("copy it by hand");
+    expect(wrapper.find("output").text()).toContain("copy it by hand");
     expect(copyButton(wrapper, "Debian and Ubuntu").text()).toBe("Copy");
   });
 });

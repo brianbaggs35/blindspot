@@ -55,9 +55,9 @@ async function copy(text: string) {
         </div>
       </li>
     </ol>
-    <p v-if="failed" role="status" class="mt-2">
+    <output v-if="failed" class="d-block mt-2" aria-label="Copy result">
       Your browser would not copy it. Select the command and copy it by hand.
-    </p>
+    </output>
   </v-alert>
 </template>
 
