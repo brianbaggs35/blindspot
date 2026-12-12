@@ -29,7 +29,7 @@ ARG POSTGRES_VERSION=18.7
 
 # Tool pack versions (BLI-72, formerly BLI-28's 5 separate packs).
 ARG GO_PACKAGE=go-1.27
-ARG NODE_PACKAGE=nodejs-24
+ARG NODE_PACKAGE=nodejs-26
 ARG JDK_PACKAGE=openjdk-11
 ARG JRE_PACKAGE=openjdk-21-jre
 
@@ -55,10 +55,11 @@ ARG YSOSERIAL_VERSION=v0.0.6
 # ---- The web app ---------------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS web
 ARG APK_REFRESH=dev
+ARG NODE_PACKAGE
 # Wolfi keeps only the current version of each package, so versions cannot be pinned here; the
 # build is repeatable through the daily refresh and the digest-pinned base instead.
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache nodejs-24 npm
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$NODE_PACKAGE" npm
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund

@@ -13,6 +13,7 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 - Explained why `sqlite-libs` is in the container image although Blindspot only uses PostgreSQL: Wolfi's Python and `libldap` (through curl and the PostgreSQL client) depend on it, so it cannot be removed without removing them ([the container guide](docs/how-to/container.md#why-sqlite-libs-is-installed)).
 - Dependencies brought up to date: Vue, Vue Router and the fonts on the frontend; FastAPI, uvicorn, SQLAlchemy, psycopg, cryptography 51, lxml, Pydantic AI, httpx2, Playwright, Ollama and more on the backend (and everything they pull in); schemathesis and Checkov in the tool pack. Vuetify stays on 4.3.x for now because 4.4's types do not accept an optional value under our strict TypeScript settings, and TypeScript stays on 6.
 - The naabu build in the tool pack now uses `klauspost/compress` 1.20.2, which fixes CVE-2026-116591 (a denial of service through crafted zstd input) that Trivy started to report in 1.18.7.
+- The image now uses Node.js 26 (`nodejs-26`, 26.15.0) for the web build and the tools that need Node (retire) instead of Node.js 24: Node.js 24.22.3 has four HIGH CVEs (CVE-2026-143941, -143942, -143943 and -143948) whose fix, 24.24.0, is not yet in Wolfi, while Wolfi's Node.js 26.15.0 already has it. The build, the lint and all 993 frontend tests pass on Node.js 26.
 
 ### Added
 

@@ -200,7 +200,7 @@ Chainguard Wolfi base image. Package names and versions read from the Wolfi x86_
 | Web server | `nginx-mainline` | 1.31.9 |
 | Database | `postgresql-18` | 18.7 |
 | Runtime | `python-3.14` | 3.14.10 |
-| Frontend build stage | `nodejs-24` | 24.22.3 |
+| Frontend build stage | `nodejs-26` | 26.15.0 |
 | Process supervisor | `s6` | 2.15.1.1 |
 | Privilege dropping | `setpriv` | 2.42.4 |
 | Tools available as packages | `nmap` 7.94, `nuclei` 3.11.1, `sqlmap` 1.10, `semgrep` 1.165.0, `gitleaks` 8.30.1, `osv-scanner` 2.7.1, `trivy` 0.70.0, `docker-cli` 29.10.0 | |
