@@ -7,10 +7,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 
+from app.auth.audit_target import target_name
 from app.auth.deps import ADMIN
-from app.auth.schemas import AuditOut, AuditPage
-from app.db.models import AuditEvent
+from app.auth.schemas import AuditDetail, AuditOut, AuditPage
+from app.db.models import AuditEvent, User
 from app.db.session import SessionDep
+from app.errors import AppError
 
 router = APIRouter(prefix="/api/audit", tags=["audit"], dependencies=[Depends(ADMIN)])
 
@@ -44,4 +46,18 @@ async def list_events(
     return AuditPage(
         items=[AuditOut.model_validate(row) for row in page],
         next_before=page[-1].id if len(rows) > limit else None,
+    )
+
+
+@router.get("/{event_id}")
+async def read_event(event_id: uuid.UUID, session: SessionDep) -> AuditDetail:
+    """One event, with the current name of what it was about and the actor's current role."""
+    row = await session.get(AuditEvent, event_id)
+    if row is None:
+        raise AppError(404, "not_found", "There is no such event")
+    actor = await session.get(User, row.actor_id) if row.actor_id else None
+    return AuditDetail(
+        **AuditOut.model_validate(row).model_dump(),
+        target_name=await target_name(session, row.target_type, row.target_id),
+        actor_role=actor.role if actor else None,
     )

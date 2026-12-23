@@ -71,6 +71,12 @@ export interface AuditEvent {
   detail: Record<string, unknown> | null;
 }
 
+/** One event with what can be found out about it now. */
+export interface AuditDetail extends AuditEvent {
+  target_name: string | null;
+  actor_role: string | null;
+}
+
 export interface AuditPage {
   items: AuditEvent[];
   next_before: string | null;

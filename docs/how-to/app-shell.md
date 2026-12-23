@@ -110,10 +110,10 @@ See [Methodologies](methodologies.md#the-methodologies-page) for the steps.
 
 ## Users and the audit log (administrators)
 
-| Page      | Path     | What it does                                                                                                                               |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Users     | `/users` | List, add, edit (name, role, whether the account can sign in), reset a password, sign out everywhere, delete. Each risky step asks first   |
-| Audit log | `/audit` | The audit trail, newest first. Filter by action, outcome, username and the day to start from; "Show older events" pages with `next_before` |
+| Page      | Path     | What it does                                                                                                                                                                  |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Users     | `/users` | List, add, edit (name, role, whether the account can sign in), reset a password, sign out everywhere, delete. Each risky step asks first                                      |
+| Audit log | `/audit` | The audit trail, newest first. Filter by action, outcome, username and the day to start from; "Show older events" pages with `next_before`. Choosing an entry shows all of it |
 
 Both are `access: "admin"` routes: an administrator sees them in the menu and the command
 palette, a viewer sees neither and gets the "No access" page if they open the address. The API

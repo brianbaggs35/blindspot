@@ -401,6 +401,7 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("POST", "/api/users/{user_id}/sign-out"): "admin",
         ("DELETE", "/api/users/{user_id}"): "admin",
         ("GET", "/api/audit"): "admin",
+        ("GET", "/api/audit/{event_id}"): "admin",
     }
 
 

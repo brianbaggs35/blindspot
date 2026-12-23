@@ -25,6 +25,14 @@ test.describe("Audit log (administrator)", () => {
     await expect(added).toContainText("Added an account");
     await expect(added).toContainText("e2e-admin");
 
+    await added.click();
+    const dialog = page.getByRole("dialog", { name: "Added an account" });
+    await expect(dialog).toContainText(username);
+    await expect(dialog).toContainText("e2e-admin (now admin)");
+    await expect(dialog.getByRole("link", { name: "Open its page" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+
     await pickOption(page, page, "Action", "Deleted an account");
     await page.getByLabel("Username").fill("nobody-with-this-name");
     await page.getByRole("button", { name: "Apply filters" }).click();
