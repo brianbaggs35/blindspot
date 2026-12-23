@@ -755,6 +755,9 @@ async def test_a_mission_that_is_deleted_while_running_just_stops(
     admin: TestClient, sessions: Sessions
 ) -> None:
     class Deleting(Runner):
+        async def unavailable(self, tools: list[Any]) -> dict[str, str]:
+            return {}
+
         async def run(self, tool: Any, call: Any, scope: Any) -> Execution:
             async with sessions.begin() as session:
                 await session.execute(delete(Mission).where(Mission.id == mission_id))
@@ -800,6 +803,9 @@ async def test_cancelling_the_task_that_runs_a_mission_leaves_a_running_step_for
     started = asyncio.Event()
 
     class Stuck(Runner):
+        async def unavailable(self, tools: list[Any]) -> dict[str, str]:
+            return {}
+
         async def run(self, tool: Any, call: Any, scope: Any) -> Execution:
             started.set()
             await asyncio.sleep(60)
@@ -1248,12 +1254,12 @@ async def test_the_plan_is_stored_with_a_tree_of_tasks(
 async def test_tests_run_in_the_checklists_order_whatever_their_risk(
     admin: TestClient, sessions: Sessions
 ) -> None:
-    picked = ("WSTG-CLNT-07", OTHER_TEST, SCAN_TEST, "WSTG-INFO-01", HEADERS_TEST)
+    picked = ("WSTG-CLNT-07", OTHER_TEST, SCAN_TEST, "WSTG-INFO-02", HEADERS_TEST)
     engine, brain, _runner, mission_id, _made = await setup(admin, sessions, {}, only=picked)
     await engine.run(mission_id)
     # CLNT-07 only observes and CONF-01 pushes, but the checklist puts configuration first.
     assert [c.brief.test_id for c in brain.asked] == [
-        "WSTG-INFO-01",
+        "WSTG-INFO-02",
         SCAN_TEST,
         HEADERS_TEST,
         OTHER_TEST,
@@ -1341,11 +1347,11 @@ async def test_a_mission_works_in_the_order_set_for_the_methodology(
     }
     assert admin.put("/api/methodologies/wstg/order", json=order).status_code == 200
     engine, brain, _runner, mission_id, _made = await setup(
-        admin, sessions, {}, only=(HEADERS_TEST, OTHER_TEST, "WSTG-INFO-01")
+        admin, sessions, {}, only=(HEADERS_TEST, OTHER_TEST, "WSTG-INFO-02")
     )
     await engine.run(mission_id)
     assert [context.brief.test_id for context in brain.asked] == [
         OTHER_TEST,
         HEADERS_TEST,
-        "WSTG-INFO-01",
+        "WSTG-INFO-02",
     ]

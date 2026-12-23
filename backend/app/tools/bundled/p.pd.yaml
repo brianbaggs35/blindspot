@@ -13,6 +13,7 @@ argv:
   - -json
   - -silent
   - -no-color
+  - -disable-update-check
   - -title
   - -status-code
   - -web-server

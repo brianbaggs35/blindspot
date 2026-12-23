@@ -329,6 +329,7 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("GET", "/api/pentests/{pentest_id}/missions/{mission_id}/events"): "user",
         ("POST", "/api/pentests/{pentest_id}/missions/{mission_id}/pause"): "admin",
         ("POST", "/api/pentests/{pentest_id}/missions/{mission_id}/resume"): "admin",
+        ("POST", "/api/pentests/{pentest_id}/missions/{mission_id}/review/approve"): "admin",
         ("POST", "/api/pentests/{pentest_id}/missions/{mission_id}/cancel"): "admin",
         (
             "POST",

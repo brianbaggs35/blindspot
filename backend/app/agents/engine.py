@@ -8,6 +8,9 @@ What it guarantees, and where:
   step that was running when the server stopped is marked interrupted (`recover`).
 * Step, token, cost and time caps, the kill switch, pause and cancel are read from the database
   before every step (`_gate`).
+* When the mission asks for reviews, the next category does not start until a person has approved
+  the one that just ran (`_close_category`, and `_run` for every way back in).
+* A test is only offered the tools that can run here; with none, it is blocked without a model call.
 * A finding is replayed by a verifier before it counts as confirmed, and a model can raise a
   test's verdict but never lower one the evidence set (`_conclude`).
 """
@@ -25,6 +28,7 @@ from typing import cast
 import structlog
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from app.agents.budget import Budget, Spent, mission_exhausted, task_exhausted
 from app.agents.context import make_context
@@ -91,6 +95,9 @@ ROLE = AgentRole.TEST_AGENT.value
 SEVERITIES = (Severity.INFO, Severity.LOW, Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL)
 MAX_OUTCOME_FINDINGS = 50
 WAITING = "Waiting for a person to approve a step."
+REVIEW_WAITING = "waiting"
+REVIEW_APPROVED = "approved"
+NOT_BUILT = "Blindspot does not have this tool yet."
 ASKS_EVERY_STEP = "This agent is set in Agent Studio to ask a person before every step."
 # What a run is held to if the scope could not be read: nothing at all. `authorize` refuses such a
 # call first, so this only says that the fallback is closed rather than open.
@@ -123,6 +130,7 @@ class Gate(Enum):
     PAUSE = "pause"  # a person paused it, or it waits for one
     CANCEL = "cancel"
     STOP = "stop"  # a cap or the kill switch
+    REVIEW = "review"  # a category is done and a person looks at it before the next starts
 
 
 @dataclass(frozen=True)
@@ -143,6 +151,8 @@ class Assignment:
     registry: Registry
     base_seconds: float
     started: float
+    # The tools of the test that cannot run here, and why.
+    unavailable: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -192,7 +202,7 @@ class MissionEngine:
 
     # ------------------------------------------------------------------ making a mission
 
-    async def create(  # what the person chose to start the mission with
+    async def create(  # noqa: PLR0913  # what the person chose to start the mission with
         self,
         session: AsyncSession,
         pentest: Pentest,
@@ -202,6 +212,7 @@ class MissionEngine:
         prompts: dict[str, int] | None = None,
         max_risk: RiskClass | None = None,
         only: frozenset[str] | None = None,
+        review: bool = False,
     ) -> Mission:
         """Plan a mission for the pentest and store it, ready to run."""
         plan, limit = await plan_for(session, pentest, max_risk=max_risk, only=only)
@@ -219,6 +230,7 @@ class MissionEngine:
                 "runs": runs,
                 "skipped": skipped,
                 "max_risk": limit.value,
+                "review": review,
             },
             prompts=prompts or {},
             started_at=self.now(),
@@ -236,6 +248,7 @@ class MissionEngine:
                 f"Planned {runs} tests in {len(plan)} categories; {skipped} will not run. "
                 "The categories and their tests run one after the other in the checklist's order, "
                 "so each test starts from what the ones before it found."
+                + (" A person reviews each category before the next one starts." if review else "")
             ),
         )
         session.add(commander)
@@ -336,6 +349,12 @@ class MissionEngine:
             self._segments[mission_id] = (self.clock(), spent_of(mission.spent).seconds)
         while True:
             async with self.sessions.begin() as session:
+                held = await review_waiting(session, mission_id)
+                if held is not None:
+                    mission = await required(session, Mission, mission_id)
+                    self._save_seconds(mission)
+                    self.pause(session, mission, review_reason(held, await _next_up(session, held)))
+                    return
                 category = await session.scalar(
                     select(MissionTask)
                     .where(
@@ -365,6 +384,8 @@ class MissionEngine:
                 await self.finish_cancel(session, mission)
             elif gated.gate is Gate.PAUSE and gated.reason == WAITING:
                 self.pause(session, mission, WAITING)
+            elif gated.gate is Gate.REVIEW:
+                self.pause(session, mission, gated.reason)
             elif gated.gate is Gate.STOP and mission.status == "running":
                 mission.status = "stopped"
                 mission.stop_reason = gated.reason
@@ -486,6 +507,16 @@ class MissionEngine:
                 + f". {findings} findings."
             )
             emit(session, mission_id, "category_done", category_id, counts=counts)
+            mission = await required(session, Mission, mission_id)
+            after = await _next_up(session, category)
+            if mission.plan.get("review") and ran and after is not None:
+                category.outcome = {
+                    "counts": counts,
+                    "findings": findings,
+                    "review": REVIEW_WAITING,
+                }
+                emit(session, mission_id, "review_needed", category_id, category=category.ref)
+                return Gated(Gate.REVIEW, review_reason(category, after))
         return Gated(Gate.GO)
 
     # ------------------------------------------------------------------ one test
@@ -518,21 +549,45 @@ class MissionEngine:
             budget = Budget.model_validate(mission.budget)
             layers = await layers_of(session, keys_for(category.id, test.id, pentest.id))
             config = resolve(list(test.playbook.tools), budget, layers)
-            run = Assignment(
-                mission_id=mission_id,
-                task_id=task_id,
-                test=test,
-                budget=config.budget(budget),
-                config=config,
-                registry=await self.registry(session),
-                base_seconds=spent_of(task.spent).seconds,
-                started=started,
-            )
+            registry = await self.registry(session)
+            base_seconds = spent_of(task.spent).seconds
             task.status = "running"
             emit(session, mission_id, "test_started", task_id, test=task.ref)
+        run = Assignment(
+            mission_id=mission_id,
+            task_id=task_id,
+            test=test,
+            budget=config.budget(budget),
+            config=config,
+            registry=registry,
+            base_seconds=base_seconds,
+            started=started,
+            unavailable=await self._unavailable(registry, config.tools),
+        )
+        if config.tools and len(run.unavailable) == len(set(config.tools)):
+            return await self._block_without_tools(run)
         while (ended := await self._advance(run)) is None:
             continue
         return ended
+
+    async def _unavailable(self, registry: Registry, names: Iterable[str]) -> dict[str, str]:
+        """Which of these tools cannot run here, and why."""
+        wanted = {name: registry.get(name) for name in names}
+        problems = await self.executor.unavailable([one for one in wanted.values() if one])
+        missing = {name: NOT_BUILT for name, tool in wanted.items() if tool is None}
+        return {**problems, **missing}
+
+    async def _block_without_tools(self, run: Assignment) -> Gated:
+        """A test none of whose tools can run is said to be blocked, and why, without asking a
+        model that would have nothing to look with."""
+        gated = await self._gate(run.mission_id)
+        if gated.gate is not Gate.GO:
+            await self._park(run.task_id)
+            return gated
+        why = " ".join(f"{name}: {problem}" for name, problem in sorted(run.unavailable.items()))
+        summary = f"None of this test's tools can run here. {why}"
+        await self._conclude(run, Finish(status="blocked", summary=summary[:2000]))
+        return Gated(Gate.GO)
 
     async def _advance(self, run: Assignment) -> Gated | None:
         """One turn of the test agent's loop. Returns how the test ended, or None to go on."""
@@ -627,7 +682,9 @@ class MissionEngine:
             pentest=pentest,
             test=test,
             max_risk=mission.plan.get("max_risk", pentest.rules["max_risk"]),
-            tools=explained(run.registry, run.config.tools),
+            tools=explained(
+                run.registry, [one for one in run.config.tools if one not in run.unavailable]
+            ),
             history=history,
             facts=facts,
             steps_left=run.budget.steps_per_test - spent.steps,
@@ -730,6 +787,10 @@ class MissionEngine:
         tool = run.registry.get(tool_id)
         if tool is None or tool_id not in run.config.tools:
             return Checked(None, None, None, f"{tool_id} is not a tool this test may use.")
+        if tool_id in run.unavailable:
+            return Checked(
+                None, None, None, f"{tool_id} cannot run here. {run.unavailable[tool_id]}"
+            )
         if problem := source_problem(pentest, tool):
             return Checked(tool, None, None, problem)
         try:
@@ -999,13 +1060,52 @@ class MissionEngine:
                 HistoryItem(one.seq, one.tool, one.status, await account_of(session, one))
                 for one in again
             ]
-        verdict = await self.brain.verify(str(run.mission_id), finding, original, replayed)
+        try:
+            verdict = await self.brain.verify(str(run.mission_id), finding, original, replayed)
+        except Exception:  # the finding is kept, as one nobody checked
+            log.exception("verify_failed", task=str(run.task_id))
+            return "unverified"
         await self._pay(run.mission_id, run.task_id, verdict.spend)
         return "confirmed" if verdict.confirmed else "unconfirmed"
 
 
 def _scope_of(pentest: Pentest) -> CompiledScope:
     return compile_stored_scope(pentest.scope) or NOTHING_IN_SCOPE
+
+
+async def review_waiting(session: AsyncSession, mission_id: uuid.UUID) -> MissionTask | None:
+    """The category of this mission that waits for a person to look at it, if one does."""
+    return await session.scalar(
+        select(MissionTask).where(
+            MissionTask.mission_id == mission_id,
+            MissionTask.kind == "category",
+            MissionTask.outcome["review"].astext == REVIEW_WAITING,
+        )
+    )
+
+
+async def _next_up(session: AsyncSession, category: MissionTask) -> MissionTask | None:
+    """The first category still to come that has a test to run."""
+    test = aliased(MissionTask)
+    return await session.scalar(
+        select(MissionTask)
+        .where(
+            MissionTask.mission_id == category.mission_id,
+            MissionTask.kind == "category",
+            MissionTask.status.in_(("pending", "running")),
+            select(test.id)
+            .where(test.parent_id == MissionTask.id, test.status == "pending")
+            .exists(),
+        )
+        .order_by(MissionTask.phase, MissionTask.position)
+        .limit(1)
+    )
+
+
+def review_reason(category: MissionTask, after: MissionTask | None) -> str:
+    """What a mission waiting for a review says."""
+    then = f" before {after.ref} starts" if after is not None else ""
+    return f"Review the results of {category.ref}{then}."
 
 
 def explained(registry: Registry, names: Iterable[str]) -> dict[str, str]:
