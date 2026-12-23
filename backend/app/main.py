@@ -1,6 +1,7 @@
 """The application factory."""
 
 import asyncio
+import time
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -105,6 +106,7 @@ def create_app() -> FastAPI:
     chosen = settings.setup_code.get_secret_value() if settings.setup_code else None
     app.state.setup_gate = SetupGate(chosen)
     app.state.acme_jobs = JobBoard()
+    app.state.started = time.monotonic()
     # The last one added runs first: the request id is made before anything can refuse a request.
     app.middleware("http")(csrf_guard)
     app.middleware("http")(add_request_id)
