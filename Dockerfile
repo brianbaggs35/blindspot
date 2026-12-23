@@ -23,8 +23,8 @@ ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e
 # older, so a base image or repository that falls behind fails the build instead of shipping an
 # old Python, nginx or PostgreSQL. CI uses the same Python and PostgreSQL, and
 # .github/scripts/check-runtime-versions.sh checks they agree and that the running container has them.
-ARG PYTHON_VERSION=3.14.10
-ARG NGINX_VERSION=1.31.10
+ARG PYTHON_VERSION=3.14.11
+ARG NGINX_VERSION=1.31.11
 ARG POSTGRES_VERSION=18.7
 
 # Tool pack versions (BLI-72, formerly BLI-28's 5 separate packs).
@@ -35,21 +35,21 @@ ARG JRE_PACKAGE=openjdk-21-jre
 
 ARG SUBFINDER_VERSION=v2.17.0
 ARG DNSX_VERSION=v1.3.1
-ARG HTTPX_VERSION=v1.12.0
-ARG KATANA_VERSION=v1.8.0
-ARG TLSX_VERSION=v1.5.1
-ARG NAABU_VERSION=v2.7.0
+ARG HTTPX_VERSION=v1.13.1
+ARG KATANA_VERSION=v1.9.0
+ARG TLSX_VERSION=v1.5.4
+ARG NAABU_VERSION=v2.8.0
 ARG FFUF_VERSION=v2.3.0
 ARG DALFOX_VERSION=v2.13.1
 ARG TESTSSL_VERSION=v3.2.5
 ARG WAFW00F_VERSION=2.4.2
-ARG SCHEMATHESIS_VERSION=4.35.3
-ARG RETIRE_VERSION=6.1.2
+ARG SCHEMATHESIS_VERSION=4.36.5
+ARG RETIRE_VERSION=6.1.3
 ARG COMMIX_VERSION=v4.1
 ARG SSTIMAP_VERSION=v1.4
 ARG GRAPHW00F_VERSION=1.2.1
 ARG THEHARVESTER_VERSION=4.11.1
-ARG CHECKOV_VERSION=3.4.14
+ARG CHECKOV_VERSION=3.4.16
 ARG YSOSERIAL_VERSION=v0.0.6
 
 # ---- The web app ---------------------------------------------------------------------------
@@ -321,7 +321,7 @@ RUN uv venv --python python3 /opt/venvs/web-tools && \
 # already-patched release (commix and graphw00f use all five through ordinary, stable HTTP APIs,
 # nothing that needs them pinned any tighter than that).
 RUN VIRTUAL_ENV=/opt/venvs/web-tools uv pip install --no-cache --no-build \
-    "argparse==1.4.0" "mechanize==0.4.11" "html5lib==1.1" "requests==2.34.2" "urllib3==2.8.0"
+    "argparse==1.4.0" "mechanize==0.4.11" "html5lib==1.1" "requests==2.34.2" "urllib3==2.8.1"
 
 # ---- The image that runs ------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
