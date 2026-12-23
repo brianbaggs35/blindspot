@@ -2,6 +2,7 @@
 import { mdiCheck } from "@mdi/js";
 import { computed } from "vue";
 import type { MissionTask } from "../../api/types";
+import { statusWord } from "../../missionControl";
 
 // A category is finished and the mission waits for a person to look at what it found before the
 // next one starts. Approving carries on; cancelling the mission is the way to say no.
@@ -14,13 +15,12 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ approve: [] }>();
 
+// What an agent may conclude; anything else is where the task itself got to.
 const WORDS: Record<string, string> = {
   passed: "Passed",
   finding: "Finding",
   blocked: "Blocked",
   not_applicable: "Not applicable",
-  skipped: "Skipped",
-  failed: "Failed",
 };
 const COLORS: Record<string, string> = { passed: "success", finding: "warning", failed: "error" };
 
@@ -71,7 +71,7 @@ const findings = computed(() => {
         <li v-for="{ test, result } in tests" :key="test.id">
           <strong>{{ test.ref }}</strong> {{ test.name }}
           <v-chip size="x-small" variant="tonal" class="ml-1" :color="COLORS[result] ?? 'default'">
-            {{ WORDS[result] ?? result }}
+            {{ WORDS[result] ?? statusWord(result) }}
           </v-chip>
           <p v-if="test.summary" class="text-body-2 text-medium-emphasis">{{ test.summary }}</p>
         </li>

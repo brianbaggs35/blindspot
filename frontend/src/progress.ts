@@ -94,11 +94,18 @@ export function nowDoing(tasks: MissionTask[], steps: MissionStep[]): Doing[] {
 }
 
 /** The one line that says where the mission stands, for a person glancing at it. */
-export function headline(status: string, progress: Progress, doing: Doing[]): string {
+export function headline(
+  status: string,
+  progress: Progress,
+  doing: Doing[],
+  review: string | null = null,
+): string {
   const of = `${String(progress.done)} of ${String(progress.total)} tests done`;
   switch (status) {
     case "paused":
-      return `Paused. ${of}. Nothing runs until it is resumed.`;
+      return review === null
+        ? `Paused. ${of}. Nothing runs until it is resumed.`
+        : `Paused. ${of}. Review ${review} to carry on.`;
     case "stopped":
       return `Stopped. ${of}. Resume it to carry on.`;
     case "cancelling":
