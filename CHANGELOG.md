@@ -15,10 +15,18 @@ The fifth version.
 - A Status page in the menu says whether each part of the installation works (API, database, disk, agents, AI providers, tool launcher, Docker, tools, CVE data and certificate) and lists the versions it runs. See [The status page](docs/how-to/status.md).
 - Administrators can set the order the agents work in, category by category and test by test, with _Execution order_ on the Methodologies page. It starts as the checklist's own order. See [Agents and missions](docs/how-to/agents.md#order).
 - A running pentest with no agents says so and offers to deploy them, and a mission that stopped says why.
+- Reviewing a methodology update shows every value that changes, before and after, with a summary and a warning when it would go back to an earlier version.
+- The tools of a test are picked from a list and put in the order the agent uses them.
+
+### Changed
+
+- The WSTG tool map names the tools Blindspot has: `o.zap`, `o.wapiti`, `b.websocket` and `b.oracle` replace ids that matched nothing. Apply the update on the Methodologies page to use them.
 
 ### Fixed
 
 - Pentests can run. The server had no agents or tool runner of its own, so deploying was refused and nothing happened.
+- A playbook replaced on the Methodologies page is what the agents now work from; missions used the original.
+- Checking the published WSTG checklist no longer reports an update only because the day changed.
 
 ### Security
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import { api, describe } from "../../api/client";
 import type { Methodology, UpdateCheck } from "../../api/types";
-import { isEmptyDiff } from "../../methodologies";
+import UpdateDiff from "./UpdateDiff.vue";
 
 // Looking for an update changes nothing: it shows what would change. Applying names the exact
 // update that was shown, so something different is never applied.
@@ -20,19 +20,6 @@ watch(open, (isOpen) => {
   source.value = "origin";
   checked.value = null;
   failure.value = "";
-});
-
-// What an update adds, removes or changes, as lists of names.
-const parts = computed(() => {
-  const diff = checked.value?.diff;
-  if (!diff) return [];
-  return [
-    { title: "Tests added", items: diff.added },
-    { title: "Tests removed", items: diff.removed },
-    { title: "Categories added", items: diff.categories_added },
-    { title: "Categories removed", items: diff.categories_removed },
-    { title: "Details changed", items: diff.details_changed },
-  ];
 });
 
 async function check() {
@@ -62,6 +49,7 @@ async function apply() {
       {
         source: source.value,
         candidate_hash: checked.value.candidate_hash,
+        current_hash: checked.value.current_hash,
       },
     );
     open.value = false;
@@ -77,12 +65,13 @@ async function apply() {
 <template>
   <v-dialog
     v-model="open"
-    max-width="640"
+    max-width="960"
     scrollable
     :persistent="busy"
     :aria-label="`Update ${methodology.name}`"
   >
-    <v-card :title="`Update ${methodology.name}`">
+    <v-card>
+      <v-card-title class="text-wrap">Update {{ methodology.name }}</v-card-title>
       <v-card-text>
         <v-alert v-if="failure" type="error" variant="tonal" class="mb-4" role="alert">
           {{ failure }}
@@ -107,32 +96,7 @@ async function apply() {
           <p v-if="!checked.changed" class="text-body-1">
             Nothing to update: this is already the latest.
           </p>
-          <template v-else>
-            <p class="text-body-1 mb-2">
-              {{ checked.candidate_label }} would change the following.
-            </p>
-            <p v-if="isEmptyDiff(checked.diff)" class="text-body-2">
-              Only the order or wording inside the methodology differs.
-            </p>
-            <template v-for="part in parts" :key="part.title">
-              <section v-if="part.items.length > 0" class="mb-2">
-                <h2 class="text-subtitle-2">{{ part.title }} ({{ part.items.length }})</h2>
-                <p class="text-body-2">{{ part.items.join(", ") }}</p>
-              </section>
-            </template>
-            <section v-if="checked.diff.changed.length > 0" class="mb-2">
-              <h2 class="text-subtitle-2">Tests changed ({{ checked.diff.changed.length }})</h2>
-              <ul class="ps-6 text-body-2">
-                <li v-for="one in checked.diff.changed" :key="one.id">
-                  {{ one.id }}: {{ one.fields.join(", ") }}
-                </li>
-              </ul>
-            </section>
-            <p class="text-body-2 mt-3">
-              Playbooks you changed stay as you wrote them. Applying adds a new version; the old one
-              is kept.
-            </p>
-          </template>
+          <UpdateDiff v-else :check="checked" />
         </div>
       </v-card-text>
       <v-card-actions>

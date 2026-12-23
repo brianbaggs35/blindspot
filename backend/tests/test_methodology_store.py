@@ -10,9 +10,10 @@ from tests.methodology_helpers import PLAYBOOK
 
 from app.methodology.build import Draft, PackError, ToolsFile, assemble, describe, parse
 from app.methodology.defaults import GENERIC, generated_playbook, template_for
+from app.methodology.diff import CategoryChange, TestDiff, Value, diff_specs, is_older
 from app.methodology.packs import bundled
 from app.methodology.spec import MethodologySpec, Playbook, RiskClass, hash_of, slug
-from app.methodology.store import SpecDiff, diff_specs, with_overrides
+from app.methodology.store import with_overrides
 
 
 def wstg() -> MethodologySpec:
@@ -55,16 +56,45 @@ def test_slug_makes_a_tag_from_a_title() -> None:
     assert slug("Client-side") == "client-side"
 
 
+def changes_of(item: TestDiff | CategoryChange) -> dict[str, tuple[Value, Value]]:
+    return {one.field: (one.before, one.after) for one in item.changes}
+
+
 def test_a_diff_of_a_methodology_with_itself_is_empty() -> None:
     assert diff_specs(wstg(), wstg()).is_empty
 
 
-def test_a_diff_lists_added_removed_and_changed_tests_and_details() -> None:
+def test_a_diff_gives_the_value_before_and_after_of_everything_that_differs() -> None:
+    def change(document: dict[str, Any]) -> None:
+        tests = document["categories"][0]["tests"]
+        tests[1]["objectives"] = ["A different objective"]
+        tests[2]["playbook"]["summary"] = "A different summary"
+        tests[2]["playbook"]["tools"] = ["b.http"]
+        tests[2]["playbook"]["manual_review"] = True
+        document["categories"][0]["name"] = "Recon"
+        document["license"] = "Another"
+
+    diff = diff_specs(wstg(), edited(wstg(), change))
+    old = wstg().categories[0].tests
+    changed = {item.id: changes_of(item) for item in diff.changed}
+
+    assert changed["WSTG-INFO-02"] == {"objectives": (old[1].objectives, ["A different objective"])}
+    assert changed["WSTG-INFO-03"] == {
+        "playbook.summary": (old[2].playbook.summary, "A different summary"),
+        "playbook.tools": (old[2].playbook.tools, ["b.http"]),
+        "playbook.manual_review": ("No", "Yes"),
+    }
+    assert [(item.id, changes_of(item)) for item in diff.categories_changed] == [
+        ("WSTG-INFO", {"name": ("Information Gathering", "Recon")})
+    ]
+    assert [(one.field, one.after) for one in diff.details] == [("license", "Another")]
+    assert (diff.added, diff.removed, diff.category_order, diff.test_order) == ([], [], None, [])
+
+
+def test_a_diff_lists_what_is_added_and_removed_with_all_it_says() -> None:
     def change(document: dict[str, Any]) -> None:
         tests = document["categories"][0]["tests"]
         tests.pop(0)
-        tests[0]["objectives"] = ["A different objective"]
-        tests[1]["playbook"]["summary"] = "A different summary"
         added = copy.deepcopy(tests[2])
         added["id"] = "WSTG-INFO-10"
         tests.append(added)
@@ -72,22 +102,57 @@ def test_a_diff_lists_added_removed_and_changed_tests_and_details() -> None:
         document["categories"].append(
             {"id": "WSTG-NEW", "name": "New", "tests": [{**added, "id": "WSTG-NEW-01"}]}
         )
-        document["version"] = "snapshot later"
-        document["license"] = "Another"
 
     diff = diff_specs(wstg(), edited(wstg(), change))
-    assert diff.removed[0] == "WSTG-INFO-01"
-    assert "WSTG-WASM-01" in diff.removed
-    assert diff.added == ["WSTG-INFO-10", "WSTG-NEW-01"]
-    assert {(item.id, tuple(item.fields)) for item in diff.changed} == {
-        ("WSTG-INFO-02", ("objectives",)),
-        ("WSTG-INFO-03", ("playbook",)),
-    }
-    assert diff.categories_added == ["WSTG-NEW"]
-    assert diff.categories_removed == ["WSTG-WASM"]
-    assert diff.details_changed == ["version", "license"]
+    first = wstg().categories[0].tests[0]
+
+    assert diff.removed[0].id == "WSTG-INFO-01"
+    assert diff.removed[0].category == "WSTG-INFO"
+    gone = changes_of(diff.removed[0])
+    assert gone["name"] == (first.name, None)
+    assert gone["playbook.instructions"] == (first.playbook.instructions, None)
+    assert [item.id for item in diff.added] == ["WSTG-INFO-10", "WSTG-NEW-01"]
+    assert changes_of(diff.added[1])["playbook.summary"][0] is None
+    assert "requires" not in changes_of(diff.added[1]), "nothing to show for an empty value"
+    assert [(one.id, one.tests) for one in diff.categories_added] == [("WSTG-NEW", 1)]
+    assert [one.id for one in diff.categories_removed] == ["WSTG-WASM"]
     assert not diff.is_empty
-    assert SpecDiff(details_changed=["name"]).is_empty is False
+
+
+def test_a_diff_shows_a_change_of_order() -> None:
+    def change(document: dict[str, Any]) -> None:
+        document["categories"][0]["tests"].reverse()
+        document["categories"][0], document["categories"][1] = (
+            document["categories"][1],
+            document["categories"][0],
+        )
+
+    diff = diff_specs(wstg(), edited(wstg(), change))
+    info = [test.id for test in wstg().categories[0].tests]
+
+    assert diff.category_order is not None
+    assert diff.category_order.after == [
+        "WSTG-CONF",
+        "WSTG-INFO",
+        *[category.id for category in wstg().categories[2:]],
+    ]
+    assert [(one.field, one.before, one.after) for one in diff.test_order] == [
+        ("WSTG-INFO", info, info[::-1])
+    ]
+    assert diff.changed == []
+
+
+@pytest.mark.parametrize(
+    ("candidate", "current", "older"),
+    [
+        ("snapshot 2026-01-01", "snapshot 2026-02-01", True),
+        ("snapshot 2026-02-01", "snapshot 2026-02-01", False),
+        ("1.0", "snapshot 2026-02-01", False),
+        ("snapshot 2026-01-01", "snapshot later", False),
+    ],
+)
+def test_only_dated_labels_can_be_older(candidate: str, current: str, older: bool) -> None:
+    assert is_older(candidate, current) is older
 
 
 def test_overrides_replace_a_playbook_and_leave_the_stored_snapshot_alone() -> None:
@@ -169,3 +234,19 @@ def test_a_stored_methodology_with_a_repeated_id_is_not_accepted() -> None:
     spec = wstg()
     with pytest.raises(ValidationError, match="WSTG-INFO-01 appears twice"):
         edited(spec, repeat)
+
+
+def test_a_replaced_playbook_can_raise_a_tests_risk_and_never_lowers_it() -> None:
+    spec = wstg()
+    calm = Playbook.model_validate(PLAYBOOK)
+    pushy = Playbook.model_validate(PLAYBOOK | {"intrusive_steps": ["Change a record"]})
+    safe = next(test for test in spec.tests() if test.risk_class is RiskClass.SAFE)
+    loud = next(test for test in spec.tests() if test.risk_class is RiskClass.INTRUSIVE)
+
+    merged = with_overrides(spec, {safe.id: pushy, loud.id: calm})
+
+    raised, kept = merged.find(safe.id), merged.find(loud.id)
+    assert raised is not None
+    assert raised[1].risk_class is RiskClass.INTRUSIVE
+    assert kept is not None
+    assert kept[1].risk_class is RiskClass.INTRUSIVE

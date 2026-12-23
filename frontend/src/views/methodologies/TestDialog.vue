@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import { api, describe } from "../../api/client";
 import type { TestDetail } from "../../api/types";
 import { RISKS, SOURCES } from "../../methodologies";
+import { useToolRegistry } from "../../toolRegistry";
 import PlaybookDialog from "./PlaybookDialog.vue";
 
 // One test: what it is for, and the playbook its agent is given.
@@ -15,6 +16,7 @@ const detail = ref<TestDetail | null>(null);
 const failure = ref("");
 const busy = ref(false);
 const editing = ref(false);
+const { loadTools, missing, toolTitle } = useToolRegistry();
 
 let latest = 0;
 async function load() {
@@ -38,6 +40,7 @@ watch(
     if (!isOpen) return;
     detail.value = null;
     void load();
+    void loadTools();
   },
   { immediate: true },
 );
@@ -130,15 +133,18 @@ const heading = computed(() =>
           <p class="mb-2">{{ detail.test.playbook.summary }}</p>
           <pre class="playbook-text mb-4">{{ detail.test.playbook.instructions }}</pre>
 
-          <h2 class="text-subtitle-1 mb-1">Tools</h2>
-          <div class="d-flex flex-wrap ga-2 mb-4">
-            <v-chip v-for="tool in detail.test.playbook.tools" :key="tool" size="small" label>
-              {{ tool }}
-            </v-chip>
-            <span v-if="detail.test.playbook.tools.length === 0" class="text-medium-emphasis">
-              None: this test is done by the agent with the browser and the HTTP client.
-            </span>
-          </div>
+          <h2 class="text-subtitle-1 mb-1">Tools, in the order they are used</h2>
+          <ol v-if="detail.test.playbook.tools.length > 0" class="mb-4 ps-6">
+            <li v-for="tool in detail.test.playbook.tools" :key="tool">
+              {{ toolTitle(tool) }}
+              <v-chip v-if="missing(tool)" size="x-small" color="warning" class="ms-1">
+                Not available
+              </v-chip>
+            </li>
+          </ol>
+          <p v-else class="text-medium-emphasis mb-4">
+            None: this test is done by the agent with the browser and the HTTP client.
+          </p>
 
           <template v-for="step in steps" :key="step.title">
             <h2 class="text-subtitle-1 mb-1">{{ step.title }}</h2>

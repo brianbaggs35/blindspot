@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,11 @@ UPSTREAM_HOST = "raw.githubusercontent.com"
 
 def upstream_document() -> dict[str, Any]:
     return json.loads((BUNDLED / "wstg" / "checklist.json").read_text())
+
+
+def approval(checked: dict[str, Any]) -> dict[str, str]:
+    """What applying the update that was looked at takes."""
+    return {name: checked[name] for name in ("source", "candidate_hash", "current_hash")}
 
 
 def no_methodologies() -> list[MethodologySpec]:
@@ -189,6 +195,12 @@ def test_looking_for_an_update_changes_nothing_and_says_when_there_is_none(
     assert checked["changed"] is False
     assert checked["current_hash"] == checked["candidate_hash"]
     assert checked["diff"]["added"] == []
+    assert (checked["location"], checked["current_number"], checked["current_source"]) == (
+        "the copy that ships with this release",
+        1,
+        "bundled",
+    )
+    assert (checked["restores"], checked["older"], checked["pentests"]) == (None, False, 0)
     assert len(admin.get("/api/methodologies/wstg/versions").json()) == 1
 
 
@@ -210,27 +222,38 @@ def test_an_upstream_update_shows_its_diff_and_is_applied_only_when_confirmed(
     checked = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
     assert asked == [WSTG_UPSTREAM]
     assert checked["changed"] is True
-    assert checked["diff"]["added"] == ["WSTG-INFO-10"]
-    assert checked["diff"]["changed"] == [
-        {"id": "WSTG-INFO-01", "fields": ["objectives", "playbook"]}
-    ]
+    assert [item["id"] for item in checked["diff"]["added"]] == ["WSTG-INFO-10"]
+    (first,) = checked["diff"]["changed"]
+    assert first["id"] == "WSTG-INFO-01"
+    objectives = next(one for one in first["changes"] if one["field"] == "objectives")
+    assert objectives["after"] == ["Changed upstream"]
+    assert checked["location"] == WSTG_UPSTREAM
+    assert (checked["current_tests"], checked["candidate_tests"]) == (133, 134)
     assert checked["candidate_label"].startswith("snapshot 20")
     assert admin.get("/api/methodologies").json()[0]["tests"] == 133, "looking changes nothing"
 
     wrong = admin.post(
         "/api/methodologies/wstg/updates",
-        json={"source": "upstream", "candidate_hash": "0" * 64},
+        json={
+            "source": "upstream",
+            "candidate_hash": "0" * 64,
+            "current_hash": checked["current_hash"],
+        },
     )
     assert wrong.status_code == 409
     assert wrong.json()["code"] == "candidate_changed"
     assert admin.get("/api/methodologies").json()[0]["tests"] == 133
 
-    body = {"source": "upstream", "candidate_hash": checked["candidate_hash"]}
+    body = approval(checked)
     applied = admin.post("/api/methodologies/wstg/updates", json=body)
     assert applied.status_code == 200, applied.text
     assert (applied.json()["tests"], applied.json()["version_number"]) == (134, 2)
-    # Applying the same update again changes nothing.
-    again = admin.post("/api/methodologies/wstg/updates", json=body)
+    # What was reviewed was against version 1, which is no longer in use.
+    stale = admin.post("/api/methodologies/wstg/updates", json=body)
+    assert (stale.status_code, stale.json()["code"]) == (409, "current_changed")
+    # Looking again finds nothing new, and applying that changes nothing.
+    now = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
+    again = admin.post("/api/methodologies/wstg/updates", json=approval(now))
     assert again.json()["version_number"] == 2
     versions = admin.get("/api/methodologies/wstg/versions").json()
     assert [(v["number"], v["source"], v["tests"]) for v in versions] == [
@@ -247,10 +270,70 @@ def test_a_playbook_changed_by_hand_survives_an_update(admin: TestClient) -> Non
     document["categories"]["Information Gathering"]["tests"][0]["name"] = "Renamed"
     serve_json(admin, document)
     checked = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
-    body = {"source": "upstream", "candidate_hash": checked["candidate_hash"]}
-    assert admin.post("/api/methodologies/wstg/updates", json=body).status_code == 200
+    assert [item["own_playbook"] for item in checked["diff"]["changed"]] == [True]
+    assert admin.post("/api/methodologies/wstg/updates", json=approval(checked)).status_code == 200
     kept = admin.get("/api/methodologies/wstg/tests/WSTG-INFO-01").json()["test"]
     assert (kept["name"], kept["playbook_source"]) == ("Renamed", "custom")
+
+
+def test_the_day_alone_is_not_an_update_and_midnight_does_not_refuse_one(
+    admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    serve_json(admin, upstream_document())
+    same = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
+    assert (same["changed"], same["candidate_label"]) == (False, same["current_label"])
+
+    document = upstream_document()
+    document["categories"]["Information Gathering"]["tests"][0]["name"] = "Renamed"
+    serve_json(admin, document)
+    monkeypatch.setattr(routes, "utc_now", lambda: datetime(2031, 1, 1, tzinfo=UTC))
+    checked = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
+    monkeypatch.setattr(routes, "utc_now", lambda: datetime(2031, 1, 2, tzinfo=UTC))
+    applied = admin.post("/api/methodologies/wstg/updates", json=approval(checked))
+    assert applied.json()["version_label"] == "snapshot 2031-01-02", applied.text
+
+
+def test_going_back_to_an_older_version_is_said_so(admin: TestClient) -> None:
+    document = upstream_document()
+    document["categories"]["Information Gathering"]["tests"][0]["name"] = "Renamed"
+    serve_json(admin, document)
+    checked = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
+    admin.post("/api/methodologies/wstg/updates", json=approval(checked))
+
+    back = admin.get("/api/methodologies/wstg/updates").json()
+
+    assert (back["changed"], back["restores"], back["older"]) == (True, 1, True)
+    applied = admin.post("/api/methodologies/wstg/updates", json=approval(back))
+    assert applied.json()["version_number"] == 3, applied.text
+
+
+def test_a_change_that_is_not_an_earlier_version_restores_nothing(admin: TestClient) -> None:
+    for name in ("Renamed", "Renamed again"):
+        document = upstream_document()
+        document["categories"]["Information Gathering"]["tests"][0]["name"] = name
+        serve_json(admin, document)
+        checked = admin.get("/api/methodologies/wstg/updates?source=upstream").json()
+        assert checked["restores"] is None
+        admin.post("/api/methodologies/wstg/updates", json=approval(checked))
+
+
+@pytest.mark.parametrize(
+    ("tools", "code"),
+    [(["b.http", "b.nothing"], "unknown_tool"), (["b.http", "b.http"], "tool_twice")],
+)
+def test_a_playbook_names_tools_that_are_there_once_each(
+    admin: TestClient, tools: list[str], code: str
+) -> None:
+    path = "/api/methodologies/wstg/tests/WSTG-INFO-01/playbook"
+    answer = admin.put(path, json=PLAYBOOK | {"tools": tools})
+    assert (answer.status_code, answer.json()["code"]) == (422, code)
+
+
+def test_the_tools_of_a_playbook_keep_the_order_given(admin: TestClient) -> None:
+    path = "/api/methodologies/wstg/tests/WSTG-INFO-01/playbook"
+    admin.put(path, json=PLAYBOOK | {"tools": ["c.nmap", "b.http"]})
+    shown = admin.get("/api/methodologies/wstg/tests/WSTG-INFO-01").json()
+    assert shown["test"]["playbook"]["tools"] == ["c.nmap", "b.http"]
 
 
 @pytest.mark.parametrize(
@@ -334,8 +417,7 @@ def test_a_pack_that_changed_is_reported_then_applied_after_its_diff(
     assert checked["source"] == "origin"
     assert checked["changed"] is True
     assert [item["id"] for item in checked["diff"]["changed"]] == ["PTES-RECON-02"]
-    body = {"candidate_hash": checked["candidate_hash"]}
-    applied = admin.post("/api/methodologies/ptes/updates", json=body).json()
+    applied = admin.post("/api/methodologies/ptes/updates", json=approval(checked)).json()
     assert applied["version_number"] == 2
     versions = admin.get("/api/methodologies/ptes/versions").json()
     assert versions[0]["source"] == "folder"
@@ -352,8 +434,12 @@ def test_a_pack_that_is_broken_on_disk_cannot_be_checked_or_applied(
     answer = admin.get("/api/methodologies/ptes/updates")
     assert (answer.status_code, answer.json()["code"]) == (422, "pack_invalid")
     assert "tools.yaml has no entry for" in answer.json()["title"]
-    sent = admin.post("/api/methodologies/ptes/updates", json={"candidate_hash": "a" * 64})
-    assert sent.status_code == 422
+    current = admin.get("/api/methodologies/ptes/versions").json()[0]["content_hash"]
+    sent = admin.post(
+        "/api/methodologies/ptes/updates",
+        json={"candidate_hash": "a" * 64, "current_hash": current},
+    )
+    assert (sent.status_code, sent.json()["code"]) == (422, "pack_invalid")
 
 
 def test_only_wstg_has_an_upstream(admin: TestClient, tmp_path: Path) -> None:
@@ -376,7 +462,8 @@ def test_a_release_that_stops_shipping_a_methodology_says_so(
 
 def test_the_candidate_hash_must_look_like_a_hash(admin: TestClient) -> None:
     for bad in ("short", "G" * 64, "A" * 64):
-        answer = admin.post("/api/methodologies/wstg/updates", json={"candidate_hash": bad})
+        body = {"candidate_hash": bad, "current_hash": "a" * 64}
+        answer = admin.post("/api/methodologies/wstg/updates", json=body)
         assert answer.status_code == 422
 
 

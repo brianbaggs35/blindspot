@@ -41,14 +41,21 @@ steps its playbook lists, whichever is higher.
 - A snapshot is identified by a SHA-256 of its content. Importing the same content again changes
   nothing.
 - **Updates are never silent.** On the Methodologies page, an administrator asks for an update and
-  sees the diff first: tests added, removed and changed (and which fields), categories added or
-  removed, and details that changed. Applying names the exact content that was reviewed; if what is
-  on offer has changed since, nothing is applied and the diff is shown again.
+  reviews it first: which version is in use and where the update was read from, a summary, and then
+  every value that changes, before and after (tools and their order, playbook text, objectives,
+  names and the order of categories and tests). New and removed tests show everything they say.
+  The review says when the update would go back to an earlier version. Applying names the exact
+  content that was reviewed and the version it was compared with; if either has changed since,
+  nothing is applied.
   - WSTG has two sources: the copy shipped with the app, and the upstream checklist
     (`raw.githubusercontent.com`, fixed in the code, no redirects followed, 2 MB at most).
   - A pack folder has one source: the folder.
-- An administrator can **replace a test's playbook**. The original stays in the snapshot and comes
-  back if the change is removed, and a change survives updates.
+  - An upstream checklist is labelled with the day it was fetched. A new day alone is not an
+    update.
+- An administrator can **replace a test's playbook**, including its tools and the order they are
+  used in. The original stays in the snapshot and comes back if the change is removed, and a change
+  survives updates. Agents work from the replaced playbook. One that lists more intrusive steps
+  raises the test's risk.
 - A methodology can be turned off so it cannot be chosen for a new pentest.
 
 ## Adding a methodology
@@ -141,15 +148,17 @@ do. Everyone signed in can read it. Only administrators see the buttons that cha
    its tools, the steps by risk class, the evidence it must bring back, and when it passes,
    reports a finding or does not apply.
 4. **Change a playbook (administrators).** _Edit the playbook_ replaces what the agent is told.
+   Choose the tools from the list and move them into the order the agent should use them. A tool
+   the methodology names that Blindspot does not have is marked _Not available_.
    The original is kept: _Put the original back_ returns it. Lists take one entry per line.
    A playbook that is not valid is refused with the reason, and what was typed stays.
 5. **Turn a methodology on or off (administrators).** The switch decides whether it is offered
    for new pentests.
 6. **Read the packs folder (administrators).** Picks up packs added to
    `<data dir>/methodologies` and reports packs it skipped, with the reason for each.
-7. **Check for updates (administrators).** Shows what an update would change before anything
-   changes. Applying names the exact update that was shown, so a different one is never applied;
-   playbooks changed here stay as written and the old version is kept.
+7. **Check for updates (administrators).** Shows every value an update would change, before and
+   after, before anything changes. Applying names the exact update that was shown, so a different
+   one is never applied; playbooks changed here stay as written and the old version is kept.
 8. **Set the execution order.** _Execution order_ lists the categories, and the tests of each, in
    the order the agents work in. It starts as the checklist's own order. Everyone signed in can
    read it; administrators move a category or a test up or down and save, or go back to the
@@ -182,6 +191,9 @@ Anyone signed in can read. Everything that changes anything needs an administrat
 | `pack_invalid`      | 422    | The update is not a valid methodology; the title says what is wrong |
 | `no_upstream`       | 422    | Only WSTG has an upstream                                           |
 | `invalid_order`     | 422    | The order names a category or test that is not there, or one twice  |
+| `current_changed`   | 409    | The version in use changed since the update was reviewed            |
+| `unknown_tool`      | 422    | A playbook names a tool nobody has heard of                         |
+| `tool_twice`        | 422    | A playbook lists a tool twice                                       |
 | `candidate_changed` | 409    | What is on offer changed since it was reviewed                      |
 | `upstream_failed`   | 502    | The upstream could not be reached, or sent something unexpected     |
 
