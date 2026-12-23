@@ -34,6 +34,7 @@ argv:
 version: { args: [--version], pattern: "([0-9]+\\.[0-9]+(?:\\.[0-9]+)*)" }
 timeout_s: 1800
 max_output_mb: 10
+parsers: [sqlmap_text]
 homepage: https://sqlmap.org
 explain: "Tests whether a web address lets an attacker run their own database commands (SQL injection), and shows the proof."
 could_go_wrong: "Sends many odd requests, can slow or crash a weak database and may write to it through a vulnerable page. Risk 3 and stacked queries are never used."

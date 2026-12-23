@@ -26,6 +26,7 @@ from app.agents.ports import (
     Verification,
 )
 from app.db.models import Mission, MissionStep, MissionTask, Pentest
+from app.pentests.scope import CompiledScope
 from app.tools.argv import Call
 from app.tools.parsers.schema import Issue, Severity, Technology, ToolResult
 from app.tools.registry import Tool
@@ -125,7 +126,10 @@ class Runner:
         default_factory=list[tuple[str, tuple[str, ...]]]
     )
 
-    async def run(self, tool: Tool, call: Call) -> Execution:
+    scopes: list[CompiledScope] = field(default_factory=list[CompiledScope])
+
+    async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution:
+        self.scopes.append(scope)
         self.ran.append((tool.manifest.id, call.targets))
         answer = (
             self.answers.pop(0)

@@ -11,6 +11,7 @@ from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from app.pentests.scope import CompiledScope
 from app.tools.argv import Call
 from app.tools.parsers.schema import Severity, ToolResult
 from app.tools.registry import Tool
@@ -175,6 +176,7 @@ class Execution:
 
 
 class Executor(Protocol):
-    """Runs one authorized call. It is only ever given a call the engine has checked."""
+    """Runs one authorized call. It is only ever given a call the engine has checked, with the
+    pentest's scope, which a tool that follows links or redirects is held to while it runs."""
 
-    async def run(self, tool: Tool, call: Call) -> Execution: ...
+    async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution: ...
