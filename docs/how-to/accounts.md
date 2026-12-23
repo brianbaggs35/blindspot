@@ -99,6 +99,13 @@ add their own events. Administrators read it with `GET /api/audit`, newest first
 `action`, `outcome`, `actor` and `since`, and paged with `before` (the previous page's
 `next_before`).
 
+Choosing an entry on the Audit log page shows everything about it: the outcome, the exact time,
+who did it and the role that account has now (or that it has since been removed), the account id,
+the address, the whole browser string, what it was about by name with a link to its page, the
+action code, the event id, every recorded detail in full and the record as JSON. It comes from
+`GET /api/audit/{id}`, which adds `target_name` and `actor_role` to the listed fields; both are
+`null` when the thing or the account is gone.
+
 ## API
 
 | Route                                                      | Who       | What                                                                                                      |
@@ -121,6 +128,7 @@ add their own events. Administrators read it with `GET /api/audit`, newest first
 | `POST /api/users/{id}/password`                            | admin     | Set a new password                                                                                        |
 | `POST /api/users/{id}/sign-out`                            | admin     | Sign the account out everywhere                                                                           |
 | `GET /api/audit`                                           | admin     | The audit trail                                                                                           |
+| `GET /api/audit/{id}`                                      | admin     | One entry, with the name of what it was about and the account's role now                                  |
 | `GET /api/terms`, `POST /api/terms/accept`                 | signed in | Read and accept the [terms of use](terms.md)                                                              |
 
 An administrator cannot change the role or status of, or delete, their own account, so there is

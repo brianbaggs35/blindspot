@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { api, describe } from "../api/client";
 import type { AuditEvent, AuditPage } from "../api/types";
 import { AUDIT_ACTIONS, actionLabel, auditQuery, detailText, NO_FILTERS } from "../audit";
+import AuditEventDialog from "./audit/AuditEventDialog.vue";
 import PageHeader from "../components/PageHeader.vue";
 import StateView from "../components/StateView.vue";
 import { browserName, formatWhen } from "../format";
@@ -14,6 +15,13 @@ const state = ref<"loading" | "error" | "ready">("loading");
 const failure = ref("");
 const loadingMore = ref(false);
 const filters = reactive({ ...NO_FILTERS });
+const opened = ref<AuditEvent | null>(null);
+const showing = ref(false);
+
+function open(event: AuditEvent) {
+  opened.value = event;
+  showing.value = true;
+}
 
 const actionItems = [
   { title: "Any action", value: "" },
@@ -83,7 +91,7 @@ onMounted(load);
   <v-container>
     <PageHeader
       title="Audit log"
-      subtitle="Who did what, newest first. Entries cannot be changed or deleted here."
+      subtitle="Who did what, newest first. Choose an entry to see all of it. Entries cannot be changed or deleted here."
     />
 
     <v-card border class="mb-4">
@@ -126,6 +134,7 @@ onMounted(load);
             :key="event.id"
             :prepend-icon="mdiHistory"
             :title="actionLabel(event.action)"
+            @click="open(event)"
           >
             <v-list-item-subtitle>{{ line(event) }}</v-list-item-subtitle>
             <v-list-item-subtitle v-if="detailText(event.detail)">
@@ -153,5 +162,7 @@ onMounted(load);
         >
       </div>
     </StateView>
+
+    <AuditEventDialog v-if="opened" v-model="showing" :event="opened" />
   </v-container>
 </template>
