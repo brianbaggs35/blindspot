@@ -126,4 +126,10 @@ describe("headline", () => {
   ] as [string, typeof one, string][])("%s", (status, doing, words) => {
     expect(headline(status, progress, doing)).toBe(words);
   });
+
+  it("says which category to review when a mission is held for it", () => {
+    expect(headline("paused", progress, [], "WSTG-INFO")).toBe(
+      "Paused. 4 of 10 tests done. Review WSTG-INFO to carry on.",
+    );
+  });
 });

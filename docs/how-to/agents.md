@@ -11,13 +11,13 @@ A **mission** is one run of the agents over a pentest. This page covers how a mi
 | Test agents       | Work one test: ask for a tool, read what came back, ask again or finish with a verdict, findings and facts.   | A model          |
 | Verifier          | Replays the request behind a finding and checks the result before the finding counts.                         | A model and code |
 
-The model for test agents and the verifier is the one set for the **test-agent** role in the AI provider settings. If none is set, the mission stops with a clear message and carries on when one is chosen and the mission is resumed.
+The model for test agents and the verifier is the one set for the **test-agent** role in the AI provider settings. If none is set, the mission stops with a clear message and carries on when one is chosen and the mission is resumed. The same happens when the provider cannot be reached or refuses the call (a wrong key, no credit, a rate limit, a model it does not have), so one broken setting never marks test after test as blocked. A request the provider cannot take (status 400, 413 or 422) costs only its own test. A finding the verifier could not check is kept and marked unverified.
 
 ## What a model can and cannot do
 
 A model answers with one of two typed shapes: a tool request (`tool`, `values`, `why`) or a finish (`status`, `summary`, `findings`, `facts`). The shapes have no field for permission, scope or risk, and unknown fields are refused. The engine does the rest, on every request, whatever the model said:
 
-1. The tool must be one the test's playbook names and one that is installed. Values must fit the tool's manifest (types, ranges, no unknown parameters).
+1. The tool must be one the test's playbook names and one that can run here. A model is only offered those; a test none of whose tools can run is marked blocked, with the reason for each, without asking a model. Values must fit the tool's manifest (types, ranges, no unknown parameters).
 2. The scope guard looks up every target address by address, and the permission policy decides `auto`, `ask` or `deny` for this role, tool and pentest. A kill switch and a pentest that is not running stop everything. A model's words never change these.
 3. Only then does the step run, once. A step is written before it runs. A step that was running when the server stopped is marked **interrupted** on the next start and is never run again by the engine; the agent can ask for it again, visibly.
 4. Tool output reaches the model only as a short account of the result (counts and titles), wrapped and escaped as data. The instructions tell the model to treat it as data, and nothing depends on it doing so.
@@ -43,6 +43,10 @@ A refused request still costs a step, so an agent cannot loop on refusals.
 ## Order
 
 A pentest's checklist is done in order. By default the categories run one after the other as the methodology lists them (for WSTG: information gathering first), and each category's tests run one at a time in their listed order. An administrator can set another order for a methodology with _Execution order_ on the [Methodologies page](methodologies.md); it applies to missions deployed afterwards. The order matters because what an early test learns (pages, technologies, accounts, parameters) is what the later tests start from, through the facts the agents keep. Nothing is reordered by risk, and no test starts before the one ahead of it is done. A test that waits for a person to approve a step holds back the tests after it too; the mission pauses with "Waiting for a person to approve a step." and carries on, in the same order, after the answer. Tests the pentest's limit or the target rules out are skipped and the order carries on past them. `concurrency` is still accepted so older missions and clients keep working, and does nothing.
+
+## Reviews between categories
+
+A mission pauses after each category until a person has looked at what it found. _Pause for my review after each category_ in the deploy dialog is on unless it is switched off, and the API's `review` field is `true` unless it says otherwise. The mission says "Review the results of WSTG-INFO before WSTG-CONF starts." and its page shows that category's tests, how each ended and a link to the findings, with **Approve and continue**. Nothing from the next category runs before that, and a plain resume is refused (`409 review_waiting`). Cancelling the mission is the way to say no. The last category is not held, and neither is one where nothing ran.
 
 ## Approval
 
@@ -79,6 +83,7 @@ Routes are under `/api/pentests/{id}/missions`. Everyone signed in may read; ste
 | `GET /missions/{mid}/events`                            | The log after a cursor (`after`, `limit`); ask again with `next_after` to follow it live                    |
 | `POST /missions/{mid}/pause`                            | Pause                                                                                                       |
 | `POST /missions/{mid}/resume`                           | Resume, with optional new `budget`                                                                          |
+| `POST /missions/{mid}/review/approve`                   | Accept the results of the category that waits; the mission then carries on                                  |
 | `POST /missions/{mid}/cancel`                           | Cancel                                                                                                      |
 | `POST /missions/{mid}/steps/{sid}/approve` and `…/deny` | Answer a step that waits                                                                                    |
 
@@ -97,7 +102,7 @@ Starting, pausing, resuming, cancelling and every approval are written to the au
 
 Whatever the techniques, an agent also gives each fact it learns a kind (a login path, a session scheme, a framework, a role, an endpoint, a WAF or other). A fact shown to another agent says its kind, how sure the agent was and which test learned it.
 
-On a pentest, **Agents** (`/pentests/{id}/agents`, linked from the pentest page) deploys and follows missions. _Deploy agents_ asks for a preset and, if wanted, categories or single tests; then the caps (they start from the preset); then shows a review of what would happen (how many tests run and are skipped and why, how many are safe, active and intrusive, the tools, the most it may spend, and every target in scope) and asks for a confirmation that the scope is authorized. The server refuses a start that is not confirmed. A mission shows its tests, the steps waiting for approval (approve or deny), its log, its spend against its caps, and pause, resume and cancel.
+On a pentest, **Agents** (`/pentests/{id}/agents`, linked from the pentest page) deploys and follows missions. _Deploy agents_ asks for a preset and, if wanted, categories or single tests; then the caps (they start from the preset); then shows a review of what would happen (how many tests run and are skipped and why, how many are safe, active and intrusive, the tools, the most it may spend, and every target in scope) and asks for a confirmation that the scope is authorized. The server refuses a start that is not confirmed. A mission shows its tests, the steps waiting for approval (approve or deny), its log, its spend against its caps, and pause, resume, cancel and the review of a finished category.
 
 ## Scoring a mission on a known target
 

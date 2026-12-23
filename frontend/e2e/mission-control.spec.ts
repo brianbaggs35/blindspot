@@ -118,4 +118,43 @@ test.describe("mission control", () => {
       });
     }
   }
+
+  for (const theme of themes) {
+    test(`shows a finished category to review and carries on once approved, ${theme} theme`, async ({
+      page,
+    }) => {
+      await fake(page);
+      let waiting = true;
+      const held = tasks.map((one) =>
+        one.kind === "category"
+          ? { ...one, status: "done", outcome: { findings: 0, review: "waiting" } }
+          : one,
+      );
+      await page.route(BASE, (route) =>
+        route.fulfill({
+          json: waiting
+            ? { mission: { ...mission, status: "paused", review: "WSTG-INFO" }, tasks: held }
+            : { mission, tasks },
+        }),
+      );
+      await page.route(`${BASE}/review/approve`, (route) => {
+        waiting = false;
+        return route.fulfill({ json: mission });
+      });
+      await useTheme(page, theme);
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto(PAGE);
+      const review = page.locator("[data-test=review]");
+      await expect(review).toContainText("Review WSTG-INFO");
+      await expect(review).toContainText("0 findings from 2 tests.");
+      await expect(page.locator("[data-test=headline]")).toContainText(
+        "Review WSTG-INFO to carry on",
+      );
+      await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+      expect(await violationsOf(page)).toEqual([]);
+      const approve = review.getByRole("button", { name: "Approve and continue" });
+      await approve.click();
+      await expect(review).toHaveCount(0);
+    });
+  }
 });

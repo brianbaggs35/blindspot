@@ -6,6 +6,7 @@ One page for one mission, kept up to date as it works: **Agents → a mission �
 
 - **Status.** The mission's status, and whether the page is **Live**, **Reconnecting…**, **Paused while this tab is hidden** or **Finished**. The connection is written, so a person knows whether what they see is current.
 - **What it has used.** Steps, tokens, cost and time against each cap of the mission, as a bar and in words (`850,000 of 1,000,000 (85%)`). A bar turns amber from 80% and red at 100%.
+- **Review.** When a category is finished and the mission waits for you: its tests, how each ended and what the agent concluded, a link to the findings, and **Approve and continue**. See [Reviews between categories](agents.md#reviews-between-categories).
 - **Waiting for you.** The steps that need a person: the test, the tool and its arguments. An administrator can **Approve** or **Deny** each one. A step still has to pass the scope guard and the permission policy again right before it runs, so saying yes here never skips them.
 - **Plan.** What the commander said, then each category and each test with its status, tokens and cost.
 - **Tool calls.** Every tool an agent asked for, newest first (the latest 100 are drawn): the test, the tool and its arguments, the status, and what the checks said.

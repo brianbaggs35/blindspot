@@ -11,7 +11,9 @@ const props = defineProps<{ mission: Mission; tasks: MissionTask[]; steps: Missi
 
 const progress = computed(() => progressOf(props.tasks));
 const doing = computed(() => nowDoing(props.tasks, props.steps));
-const line = computed(() => headline(props.mission.status, progress.value, doing.value));
+const line = computed(() =>
+  headline(props.mission.status, progress.value, doing.value, props.mission.review),
+);
 const moving = computed(() => isMoving(props.mission.status));
 </script>
 
