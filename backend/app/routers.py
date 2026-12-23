@@ -26,6 +26,7 @@ from app.results.routes import router as results_router
 from app.setup.routes import router as certificates_router
 from app.setup.routes import setup_router
 from app.source.routes import router as source_router
+from app.status.routes import router as status_router
 from app.studio.routes import router as studio_router
 from app.terms.routes import router as terms_router
 from app.tools.policy_routes import router as tool_policy_router
@@ -36,6 +37,7 @@ from app.usage.routes import router as usage_router
 ROUTERS: list[APIRouter] = [
     health_router,
     dashboard_router,
+    status_router,
     chat_router,
     live_router,
     usage_router,

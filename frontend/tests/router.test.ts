@@ -52,6 +52,7 @@ describe("router", () => {
       "/tools",
       "/users",
       "/audit",
+      "/status",
       "/account",
       "/forbidden",
       "/:pathMatch(.*)*",

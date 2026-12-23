@@ -10,6 +10,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The fifth version.
 
+### Added
+
+- A Status page in the menu says whether each part of the installation works (API, database, disk, agents, AI providers, tool launcher, Docker, tools, CVE data and certificate) and lists the versions it runs. See [The status page](docs/how-to/status.md).
+
 ### Security
 
 - A newer Chainguard base image, for the glibc fixes (CVE-2026-136270 and CVE-2026-146838), and `golang.org/x/net` 0.64.0 in the Go tools of the tool pack (CVE-2026-97044).
