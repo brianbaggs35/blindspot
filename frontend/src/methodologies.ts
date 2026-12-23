@@ -1,4 +1,10 @@
-import type { PlaybookSource, RiskClass, SpecDiff, TestSummary } from "./api/types";
+import type {
+  PlaybookSource,
+  RiskClass,
+  SpecDiff,
+  TestSummary,
+  OrderedCategory,
+} from "./api/types";
 
 export const RISKS: Record<RiskClass, { label: string; hint: string; color: string }> = {
   safe: {
@@ -66,4 +72,19 @@ export function isEmptyDiff(diff: SpecDiff): boolean {
       diff.details_changed.length ===
     0
   );
+}
+
+/** A copy of the list with the item at `at` moved `by` places. */
+export function moved<T>(items: T[], at: number, by: number): T[] {
+  const next = [...items];
+  next.splice(at + by, 0, ...next.splice(at, 1));
+  return next;
+}
+
+/** What the order endpoint takes for the categories as they are listed. */
+export function orderBody(categories: OrderedCategory[]) {
+  return {
+    categories: categories.map((one) => one.id),
+    tests: Object.fromEntries(categories.map((one) => [one.id, one.tests.map((test) => test.id)])),
+  };
 }

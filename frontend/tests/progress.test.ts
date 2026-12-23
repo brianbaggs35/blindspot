@@ -117,7 +117,7 @@ describe("headline", () => {
 
   it.each([
     ["paused", [], "Paused. 4 of 10 tests done. Nothing runs until it is resumed."],
-    ["stopped", [], "Stopped on a limit. 4 of 10 tests done. Resume it to carry on."],
+    ["stopped", [], "Stopped. 4 of 10 tests done. Resume it to carry on."],
     ["cancelling", [], "Stopping. 4 of 10 tests done."],
     ["pending", [], "Getting ready to start."],
     ["running", [], "4 of 10 tests done. Choosing the next test."],

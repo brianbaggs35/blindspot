@@ -197,6 +197,18 @@ export interface MethodologyDetail extends Methodology {
   category_list: MethodologyCategory[];
 }
 
+export interface OrderedCategory {
+  id: string;
+  name: string;
+  tests: { id: string; name: string }[];
+}
+
+/** The categories and tests in the order the agents work through them. */
+export interface ExecutionOrder {
+  changed: boolean;
+  categories: OrderedCategory[];
+}
+
 export interface Playbook {
   summary: string;
   instructions: string;

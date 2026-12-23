@@ -13,6 +13,12 @@ The fifth version.
 ### Added
 
 - A Status page in the menu says whether each part of the installation works (API, database, disk, agents, AI providers, tool launcher, Docker, tools, CVE data and certificate) and lists the versions it runs. See [The status page](docs/how-to/status.md).
+- Administrators can set the order the agents work in, category by category and test by test, with _Execution order_ on the Methodologies page. It starts as the checklist's own order. See [Agents and missions](docs/how-to/agents.md#order).
+- A running pentest with no agents says so and offers to deploy them, and a mission that stopped says why.
+
+### Fixed
+
+- Pentests can run. The server had no agents or tool runner of its own, so deploying was refused and nothing happened.
 
 ### Security
 

@@ -42,7 +42,7 @@ A refused request still costs a step, so an agent cannot loop on refusals.
 
 ## Order
 
-A pentest's checklist is done in order. The categories run one after the other as the methodology lists them (for WSTG: information gathering first), and each category's tests run one at a time in their listed order, because what an early test learns (pages, technologies, accounts, parameters) is what the later tests start from, through the facts the agents keep. Nothing is reordered by risk, and no test starts before the one ahead of it is done. A test that waits for a person to approve a step holds back the tests after it too; the mission pauses with "Waiting for a person to approve a step." and carries on, in the same order, after the answer. Tests the pentest's limit or the target rules out are skipped and the order carries on past them. `concurrency` is still accepted so older missions and clients keep working, and does nothing.
+A pentest's checklist is done in order. By default the categories run one after the other as the methodology lists them (for WSTG: information gathering first), and each category's tests run one at a time in their listed order. An administrator can set another order for a methodology with _Execution order_ on the [Methodologies page](methodologies.md); it applies to missions deployed afterwards. The order matters because what an early test learns (pages, technologies, accounts, parameters) is what the later tests start from, through the facts the agents keep. Nothing is reordered by risk, and no test starts before the one ahead of it is done. A test that waits for a person to approve a step holds back the tests after it too; the mission pauses with "Waiting for a person to approve a step." and carries on, in the same order, after the answer. Tests the pentest's limit or the target rules out are skipped and the order carries on past them. `concurrency` is still accepted so older missions and clients keep working, and does nothing.
 
 ## Approval
 
@@ -57,7 +57,9 @@ A step the policy answers `ask` for (active and intrusive tools by default) wait
 
 ## Where the tools run
 
-The engine hands each checked call to an **executor**. The runner that executes tools (a separate ticket) is the executor; until one is connected to the server, `POST /missions` answers `409 no_runner` and nothing can start. The engine itself is tested with a recording executor.
+The engine hands each checked call to an **executor**, which runs it on [the local runner or in Docker](tools.md), or in the app itself for a built-in analyzer, and keeps the output as evidence. The server starts its agents as soon as the database is ready. An installation with neither a tool launcher nor Docker has nothing to run tools on: `POST /missions` answers `409 no_runner` and nothing can start.
+
+Starting a pentest does not start its agents: deploy them from the pentest's page. A running pentest with no mission says so there, with a button for administrators that opens the deploy dialog.
 
 ## What is kept
 
@@ -107,4 +109,4 @@ See [Agent Studio](agent-studio.md): what each agent is programmed with, and nar
 
 ## Not yet
 
-Planning and re-planning inside a test, playbook skills, chaining of findings, probing that adapts to what a target answered, a run of the agents against the five applications in CI, a vector index of facts, live streaming of the event log (the cursor API serves the page, which looks again every few seconds), and the tool runner (BLI-55: until one is connected the review works and the start is refused). A thinking setting for a model, custom agents, and a launch estimate of cost beyond the caps are later work. The model and provider of each role are chosen in the AI providers settings.
+Planning and re-planning inside a test, playbook skills, chaining of findings, probing that adapts to what a target answered, a run of the agents against the five applications in CI, a vector index of facts, and live streaming of the event log (the cursor API serves the page, which looks again every few seconds). A thinking setting for a model, custom agents, and a launch estimate of cost beyond the caps are later work. The model and provider of each role are chosen in the AI providers settings.

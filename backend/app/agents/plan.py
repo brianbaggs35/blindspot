@@ -1,11 +1,12 @@
 """The commander's plan: which tests run, in what order, and why some do not.
 
 This is code, not a model: the skips follow from the methodology, what the target shows, what a
-person has already recorded, and the most intrusive thing the pentest allows. The order is always
-the checklist's own: the methodology's categories one after the other, and each category's tests
-one after the other, because what an early test learns (the pages found, the technologies, the
-accounts) is what the later ones are given to work from. Nothing is reordered by risk and nothing
-runs ahead of a test that comes before it.
+person has already recorded, and the most intrusive thing the pentest allows. The order is the one
+the methodology is given in (`app.methodology.order`: the checklist's own unless an administrator
+set another): the categories one after the other, and each category's tests one after the other,
+because what an early test learns (the pages found, the technologies, the accounts) is what the
+later ones are given to work from. Nothing is reordered by risk and nothing runs ahead of a test
+that comes before it.
 """
 
 from collections import Counter

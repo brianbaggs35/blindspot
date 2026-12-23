@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiFolderRefresh, mdiMagnify, mdiUpdate } from "@mdi/js";
+import { mdiFolderRefresh, mdiMagnify, mdiSortNumericAscending, mdiUpdate } from "@mdi/js";
 import { computed, onMounted, ref, watch } from "vue";
 import { api, describe } from "../api/client";
 import type { Methodology, MethodologyDetail, ReloadResult, RiskClass } from "../api/types";
@@ -7,6 +7,7 @@ import PageHeader from "../components/PageHeader.vue";
 import StateView from "../components/StateView.vue";
 import { matching, RISKS, SOURCES } from "../methodologies";
 import { useAuthStore } from "../stores/auth";
+import OrderDialog from "./methodologies/OrderDialog.vue";
 import TestDialog from "./methodologies/TestDialog.vue";
 import UpdatesDialog from "./methodologies/UpdatesDialog.vue";
 
@@ -71,6 +72,7 @@ function openTest(id: string) {
   testOpen.value = true;
 }
 
+const orderOpen = ref(false);
 const updatesOpen = ref(false);
 async function applied(next: Methodology) {
   await load(true);
@@ -122,6 +124,13 @@ onMounted(() => load());
       subtitle="What each test checks, and exactly what its agent is told to do."
     >
       <template #actions>
+        <v-btn
+          :prepend-icon="mdiSortNumericAscending"
+          :disabled="detail === null"
+          @click="orderOpen = true"
+        >
+          Execution order
+        </v-btn>
         <template v-if="canEdit">
           <v-btn :prepend-icon="mdiFolderRefresh" :loading="busy" @click="reload">
             Read packs folder
@@ -263,6 +272,14 @@ onMounted(() => load());
       :test-id="testId"
       :can-edit="canEdit"
       @changed="load(true)"
+    />
+    <OrderDialog
+      v-if="detail"
+      v-model="orderOpen"
+      :methodology-id="detail.id"
+      :name="detail.name"
+      :can-edit="canEdit"
+      @saved="tell"
     />
     <UpdatesDialog v-if="detail" v-model="updatesOpen" :methodology="detail" @applied="applied" />
     <v-snackbar v-model="noticeOpen" :timeout="6000">{{ notice }}</v-snackbar>

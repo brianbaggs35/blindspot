@@ -392,3 +392,65 @@ def test_the_upstream_address_and_client_are_fixed(admin: TestClient) -> None:
     assert WSTG_UPSTREAM.startswith(f"https://{UPSTREAM_HOST}/OWASP/wstg/")
     assert get_http_client_factory() is not None
     assert PLAYBOOK
+
+
+def test_the_order_starts_as_the_checklists_own(admin: TestClient) -> None:
+    listed = admin.get("/api/methodologies/wstg/order").json()
+    outline = admin.get("/api/methodologies/wstg").json()["category_list"]
+    assert listed["changed"] is False
+    assert [one["id"] for one in listed["categories"]] == [one["id"] for one in outline]
+    assert listed["categories"][0]["tests"][0]["id"] == outline[0]["tests"][0]["id"]
+
+
+def test_an_order_is_saved_shown_and_put_back(admin: TestClient, database_url: str) -> None:
+    path = "/api/methodologies/wstg/order"
+    first, second = [one["id"] for one in admin.get(path).json()["categories"][:2]]
+    tests = [one["id"] for one in admin.get(path).json()["categories"][0]["tests"]]
+    changed = admin.put(path, json={"categories": [second], "tests": {first: [tests[1]]}})
+    assert changed.status_code == 200, changed.text
+    shown = admin.get(path).json()
+    assert shown == changed.json()
+    assert shown["changed"] is True
+    assert [one["id"] for one in shown["categories"][:2]] == [second, first]
+    assert [one["id"] for one in shown["categories"][1]["tests"][:2]] == [tests[1], tests[0]]
+    # The checklist itself is as it was.
+    outline = admin.get("/api/methodologies/wstg").json()["category_list"]
+    assert outline[0]["id"] == first
+    # Saying the checklist's own order, or nothing, goes back to it.
+    assert admin.put(path, json={"categories": [first, second]}).json()["changed"] is False
+    assert admin.put(path, json={}).json()["changed"] is False
+    with psycopg.connect(connection_string(database_url)) as connection:
+        assert connection.execute("SELECT count(*) FROM methodology_order").fetchone() == (0,)
+        actions = [
+            row[0]
+            for row in connection.execute(
+                "SELECT action FROM audit_event WHERE action LIKE 'methodology.order.%' ORDER BY id"
+            )
+        ]
+    assert actions == ["methodology.order.change"] + ["methodology.order.reset"] * 2
+
+
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        ({"categories": ["WSTG-NOPE"]}, "no category WSTG-NOPE"),
+        ({"categories": ["WSTG-INFO", "WSTG-INFO"]}, "listed twice"),
+        ({"tests": {"WSTG-NOPE": []}}, "no category WSTG-NOPE"),
+        ({"categories": ["WSTG-NOPE"], "tests": {"WSTG-INFO": []}}, "no category WSTG-NOPE"),
+        ({"tests": {"WSTG-INFO": ["WSTG-CONF-01"]}}, "no test WSTG-CONF-01"),
+    ],
+)
+def test_an_order_that_names_what_is_not_there_is_refused(
+    admin: TestClient, body: dict[str, Any], said: str
+) -> None:
+    answer = admin.put("/api/methodologies/wstg/order", json=body)
+    assert answer.status_code == 422
+    assert said in answer.text
+    assert admin.get("/api/methodologies/wstg/order").json()["changed"] is False
+
+
+def test_a_viewer_reads_the_order_and_cannot_set_it(admin: TestClient) -> None:
+    add_account(admin, "val")
+    viewer = another_browser(admin, "val")
+    assert viewer.get("/api/methodologies/wstg/order").status_code == 200
+    assert viewer.put("/api/methodologies/wstg/order", json={}).status_code == 403
