@@ -17,7 +17,7 @@
 # Run:    see compose.yaml (or .github/scripts/run-container.sh for the hardened flags)
 
 # The base image is pinned by digest; Dependabot's docker updates keep the digest current.
-ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
+ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
 
 # The lowest versions the image may be built with (BLI-60). `apk add` refuses to install anything
 # older, so a base image or repository that falls behind fails the build instead of shipping an
