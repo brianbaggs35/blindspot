@@ -17,6 +17,7 @@ The fifth version.
 - A running pentest with no agents says so and offers to deploy them, and a mission that stopped says why.
 - Reviewing a methodology update shows every value that changes, before and after, with a summary and a warning when it would go back to an earlier version.
 - The tools of a test are picked from a list and put in the order the agent uses them.
+- Choosing an entry in the audit log opens everything about it: the full details, who did it and their role now, the address and browser, what it was about by name with a link to its page, and the record as JSON.
 
 ### Changed
 
@@ -24,6 +25,7 @@ The fifth version.
 
 ### Fixed
 
+- Every action in the audit log has words; several showed only their code.
 - Pentests can run. The server had no agents or tool runner of its own, so deploying was refused and nothing happened.
 - A playbook replaced on the Methodologies page is what the agents now work from; missions used the original.
 - Checking the published WSTG checklist no longer reports an update only because the day changed.

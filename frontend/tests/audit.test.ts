@@ -1,6 +1,14 @@
 import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { actionLabel, auditQuery, detailText, NO_FILTERS } from "../src/audit";
+import {
+  actionLabel,
+  auditQuery,
+  detailText,
+  NO_FILTERS,
+  targetPage,
+  valueText,
+} from "../src/audit";
+import AuditEventDialog from "../src/views/audit/AuditEventDialog.vue";
 import AuditView from "../src/views/AuditView.vue";
 import { mockApi, mountWithApp } from "./helpers";
 
@@ -45,6 +53,25 @@ describe("audit helpers", () => {
   it("writes an event's detail on one line", () => {
     expect(detailText(null)).toBe("");
     expect(detailText({ role: "admin", changes: { a: 1 } })).toBe('role: admin, changes: {"a":1}');
+  });
+
+  it("writes a detail value as text, or as readable JSON", () => {
+    expect(valueText("admin")).toBe("admin");
+    expect(valueText(3)).toBe("3");
+    expect(valueText({ a: 1 })).toBe('{\n  "a": 1\n}');
+  });
+
+  it.each([
+    ["pentest", "p-1", "/pentests/p-1"],
+    ["pentest", null, null],
+    ["methodology", "m-1", "/methodologies"],
+    ["user", "u-1", "/users"],
+    ["provider", "pr-1", "/ai-providers"],
+    ["tool", "o.nmap", "/tools"],
+    ["finding", "f-1", null],
+    [null, null, null],
+  ])("links the page of a %s (%s)", (target_type, target_id, page) => {
+    expect(targetPage(event("e", { target_type, target_id }))).toBe(page);
   });
 });
 
@@ -259,5 +286,133 @@ describe("AuditView", () => {
     await flushPromises();
     expect(wrapper.findAll(".v-list-item")).toHaveLength(1);
     expect(wrapper.text()).not.toContain("late failure");
+  });
+});
+
+describe("an audit event's details", () => {
+  const list = (items: object[]) => ({ json: { items, next_before: null } });
+  const dialogText = () => document.querySelector(".v-overlay--active")?.textContent ?? "";
+
+  async function choose(items: object[], answers: Parameters<typeof mockApi>[0]) {
+    const api = mockApi({ "GET /api/audit?limit=50": list(items), ...answers });
+    const mounted = await mountWithApp(AuditView, "/audit");
+    await flushPromises();
+    await mounted.wrapper.get(".v-list-item").trigger("click");
+    await flushPromises();
+    return { ...mounted, api };
+  }
+
+  it("shows everything recorded, what it was about by name, and links its page", async () => {
+    const chosen = event("e-9", {
+      action: "pentest.update",
+      target_type: "pentest",
+      target_id: "p-1",
+      detail: { name: "Shop", changes: { scope: ["a.example"] } },
+    });
+    const { wrapper } = await choose([chosen], {
+      "GET /api/audit/e-9": {
+        json: { ...chosen, target_name: "Shop front", actor_role: "admin" },
+      },
+    });
+    const text = dialogText();
+    expect(text).toContain("Succeeded");
+    expect(text).toContain("2026-11-21T10:00:00Z");
+    expect(text).toContain("ada (now admin)");
+    expect(text).toContain("203.0.113.5");
+    expect(text).toContain("Chrome on Linux");
+    expect(text).toContain("Mozilla/5.0");
+    expect(text).toContain("Shop front");
+    expect(text).toContain("pentest.update");
+    expect(text).toContain('"scope"');
+    expect(text).toContain('"target_name": "Shop front"');
+    const link = document.querySelector<HTMLAnchorElement>(".v-overlay--active a");
+    expect(link?.getAttribute("href")).toBe("/pentests/p-1");
+    wrapper.unmount();
+  });
+
+  it("says what was not recorded, and when the account is gone", async () => {
+    const chosen = event("e-9", {
+      outcome: "failure",
+      ip_address: null,
+      user_agent: null,
+      target_type: "passkey",
+      target_id: "k-1",
+    });
+    const { wrapper } = await choose([chosen], {
+      "GET /api/audit/e-9": { json: { ...chosen, target_name: null, actor_role: null } },
+    });
+    const text = dialogText();
+    expect(text).toContain("Failed");
+    expect(text).toContain("ada (account since removed)");
+    expect(text).toContain("Not recorded");
+    expect(text).toContain("Nothing more was recorded.");
+    expect(document.querySelector(".v-overlay--active a")).toBeNull();
+    wrapper.unmount();
+  });
+
+  it("keeps what the list had when the rest cannot be fetched", async () => {
+    const chosen = event("e-9", { actor_id: null, actor_name: null });
+    const { wrapper } = await choose([chosen], {
+      "GET /api/audit/e-9": { status: 500, json: { detail: { message: "Database is down" } } },
+    });
+    const text = dialogText();
+    expect(text).toContain("What the list already had is shown.");
+    expect(text).toContain("Nobody signed in");
+    expect(text).toContain("None");
+    wrapper.unmount();
+  });
+
+  it("closes, and fetches again when another entry is chosen", async () => {
+    const first = event("e-1");
+    const second = event("e-2", { actor_name: "bob" });
+    const found = (of: object) => ({ json: { ...of, target_name: null, actor_role: "viewer" } });
+    const { wrapper, api } = await choose([first, second], {
+      "GET /api/audit/e-1": found(first),
+      "GET /api/audit/e-2": found(second),
+    });
+    const dialog = wrapper.getComponent(AuditEventDialog);
+    const close = [...document.querySelectorAll<HTMLButtonElement>(".v-overlay--active button")];
+    close.find((button) => button.textContent.trim() === "Close")?.click();
+    await flushPromises();
+    expect(dialog.props("modelValue")).toBe(false);
+    await wrapper.findAll(".v-list-item")[1]?.trigger("click");
+    await flushPromises();
+    expect(dialog.props("modelValue")).toBe(true);
+    expect(dialogText()).toContain("bob (now viewer)");
+    expect(api.calls.map((call) => call.key)).toContain("GET /api/audit/e-2");
+    wrapper.unmount();
+  });
+
+  it.each([
+    ["answer", { status: 200, body: { target_name: "Old name", actor_role: "admin" } }],
+    ["failure", { status: 500, body: { detail: { message: "Old failure" } } }],
+  ])("drops a late %s for an entry chosen before", async (_kind, late) => {
+    const pending = new Map<string, (value: Response) => void>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) => new Promise<Response>((resolve) => pending.set(input, resolve))),
+    );
+    const respond = (body: object, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
+    const first = event("e-1", { target_type: "user", target_id: "u-1" });
+    const second = event("e-2", { target_type: "user", target_id: "u-2" });
+    const { wrapper } = await mountWithApp(AuditView, "/audit");
+    pending.get("/api/audit?limit=50")?.(respond({ items: [first, second], next_before: null }));
+    await flushPromises();
+    const rows = wrapper.findAll(".v-list-item");
+    await rows[0]?.trigger("click");
+    await rows[1]?.trigger("click");
+    pending.get("/api/audit/e-2")?.(
+      respond({ ...second, target_name: "New name", actor_role: "admin" }),
+    );
+    await flushPromises();
+    pending.get("/api/audit/e-1")?.(respond({ ...first, ...late.body }, late.status));
+    await flushPromises();
+    expect(dialogText()).toContain("New name");
+    expect(dialogText()).not.toContain("Old");
+    wrapper.unmount();
   });
 });

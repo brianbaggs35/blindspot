@@ -149,6 +149,15 @@ class AuditOut(BaseModel):
     detail: dict[str, Any] | None
 
 
+class AuditDetail(AuditOut):
+    """One event with what can be found out about it now."""
+
+    # The current name of what it was about; None when that has no name or is gone.
+    target_name: str | None
+    # The role the account has now; None when nobody was signed in or the account is gone.
+    actor_role: str | None
+
+
 class AuditPage(BaseModel):
     """A page of the audit trail, newest first."""
 
