@@ -28,6 +28,7 @@ from tests.test_pentest_gate import move
 from app.agents.engine import MissionEngine, review_waiting
 from app.agents.ports import FindingIn, Finish, ToolRequest
 from app.errors import AppError
+from app.tools.parsers.schema import Severity
 from app.tools.registry import Tool
 
 Sessions = async_sessionmaker[AsyncSession]
@@ -117,7 +118,9 @@ def test_the_review_is_approved_from_the_api(admin: TestClient) -> None:
         plain = admin.post(f"{url}/resume", json={})
         assert (plain.status_code, plain.json()["code"]) == (409, "review_waiting")
         tasks = detail(admin, made, mission)["tasks"]
-        waiting = [t["ref"] for t in tasks if (t["outcome"] or {}).get("review") == "waiting"]
+        waiting = [
+            t["ref"] for t in tasks if t["outcome"] and t["outcome"].get("review") == "waiting"
+        ]
         assert waiting == ["WSTG-INFO"]
         assert detail(admin, made, mission)["mission"]["review"] == "WSTG-INFO"
         listed = admin.get(base(made)).json()["missions"]
@@ -237,7 +240,7 @@ async def test_a_finding_the_verifier_cannot_check_is_kept_as_unverified(
     admin: TestClient, sessions: Sessions
 ) -> None:
     made = running_pentest(admin)
-    found = FindingIn(title="No HSTS", severity="high", detail="Missing.", evidence=[1])
+    found = FindingIn(title="No HSTS", severity=Severity.HIGH, detail="Missing.", evidence=[1])
     ask = ToolRequest(tool="b.headers", values={"url": "https://shop.example.com"}, why="look")
     scripted = ScriptedBrain(
         {SECOND: [ask, Finish(status="finding", summary="No HSTS.", findings=[found])]},
