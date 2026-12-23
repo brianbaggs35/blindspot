@@ -27,12 +27,19 @@ Object.defineProperty(window, "visualViewport", {
 // Whatever a test mounts is taken down after it, so one test never sees another's dialogs.
 enableAutoUnmount(afterEach);
 
+// Vuetify tells the screen's size from width queries, so those answer for the window's width,
+// which a test sets. Every other query (the colour theme, reduced motion) does not match.
+function matchesWidth(query: string): boolean {
+  const width = /^\(min-width: (\d+)px\)$/.exec(query)?.[1];
+  return width !== undefined && window.innerWidth >= Number(width);
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal(
     "matchMedia",
     vi.fn().mockImplementation((query: string) => ({
-      matches: false,
+      matches: matchesWidth(query),
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
