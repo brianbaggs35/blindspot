@@ -91,7 +91,8 @@ def base(made: dict[str, Any], tail: str = "") -> str:
 
 
 def start(admin: TestClient, made: dict[str, Any], **body: Any) -> dict[str, Any]:
-    answer = admin.post(base(made), json={"confirmed": True, **body})
+    # Straight through every category unless a test asks for the reviews a mission has by default.
+    answer = admin.post(base(made), json={"confirmed": True, "review": False, **body})
     assert answer.status_code == 201, answer.text
     return answer.json()
 
@@ -298,6 +299,9 @@ class Stuck:
     def __init__(self) -> None:
         self.began = threading.Event()
         self.ended_by: list[str] = []
+
+    async def unavailable(self, tools: list[Tool]) -> dict[str, str]:
+        return {}
 
     async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution:
         self.began.set()

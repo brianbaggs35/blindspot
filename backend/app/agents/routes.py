@@ -8,13 +8,13 @@ again before it runs.
 """
 
 import uuid
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, BackgroundTasks, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.engine import WAITING, plan_for
+from app.agents.engine import REVIEW_APPROVED, WAITING, plan_for, review_waiting
 from app.agents.plan import summarize
 from app.agents.schemas import (
     EventOut,
@@ -138,6 +138,8 @@ async def start_mission(
 ) -> MissionOut:
     """Plan the pentest's tests and start the agents on them."""
     runner = _runner(request)
+    # The row is held until the mission is stored, so two starts at once cannot both find none.
+    await session.execute(select(Pentest.id).where(Pentest.id == pentest_id).with_for_update())
     pentest = await _startable(session, pentest_id)
     if not body.confirmed:
         raise AppError(
@@ -165,6 +167,7 @@ async def start_mission(
         prompts=preview.prompts,
         max_risk=preview.max_risk,
         only=frozenset(body.only) if body.only else None,
+        review=body.review,
     )
     audit.record(
         session,
@@ -295,10 +298,52 @@ async def resume_mission(
         raise AppError(409, "not_resumable", "This mission is not paused or stopped")
     if pentest.status != PentestStatus.RUNNING.value:
         raise AppError(409, "pentest_not_running", "The pentest is not running")
+    if await review_waiting(session, mission.id) is not None:
+        raise AppError(
+            409,
+            "review_waiting",
+            "A category waits for your review",
+            "Approve its results to carry on, or cancel the mission.",
+        )
     if body.budget is not None:
         mission.budget = body.budget.model_dump()
     runner.engine.resume(session, mission)
     audit.record(session, request, "mission.resume", actor=who.user, target=("mission", mission.id))
+    background.add_task(runner.launch_after_response, mission.id)
+    return MissionOut.of(mission)
+
+
+@router.post("/pentests/{pentest_id}/missions/{mission_id}/review/approve")
+async def approve_review(
+    pentest_id: uuid.UUID,
+    mission_id: uuid.UUID,
+    *,
+    request: Request,
+    background: BackgroundTasks,
+    who: Admin,
+    session: SessionDep,
+) -> MissionOut:
+    """Accept the results of the category that waits, and let the next one start."""
+    runner = _runner(request)
+    pentest = await find(session, pentest_id)
+    ensure_editable(pentest)
+    mission = await _mission(session, pentest_id, mission_id)
+    category = await review_waiting(session, mission.id)
+    if category is None or mission.status != "paused":
+        raise AppError(409, "no_review", "No category is waiting for a review")
+    if pentest.status != PentestStatus.RUNNING.value:
+        raise AppError(409, "pentest_not_running", "The pentest is not running")
+    category.outcome = {**cast("dict[str, Any]", category.outcome), "review": REVIEW_APPROVED}
+    emit(session, mission.id, "review_approved", category.id, by=who.user.username)
+    runner.engine.resume(session, mission)
+    audit.record(
+        session,
+        request,
+        "mission.review_approve",
+        actor=who.user,
+        target=("mission", mission.id),
+        detail={"category": category.ref},
+    )
     background.add_task(runner.launch_after_response, mission.id)
     return MissionOut.of(mission)
 

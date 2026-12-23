@@ -56,6 +56,9 @@ class Scanner(Runner):
     calls: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
     issues: list[Issue] = field(default_factory=list[Issue])
 
+    async def unavailable(self, tools: list[Tool]) -> dict[str, str]:
+        return {}
+
     async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution:
         self.calls.append(call.argv)
         result = ToolResult(tool=tool.manifest.id, parser="semgrep_json", issues=self.issues)

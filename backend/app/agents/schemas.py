@@ -22,6 +22,8 @@ class StartIn(BaseModel):
     preset: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z-]{1,31}$")] | None = None
     budget: Budget | None = None
     max_risk: RiskClass | None = None
+    # Stop after each category until a person approves its results.
+    review: bool = True
     # Category and test ids to run. Empty means the whole methodology.
     only: list[Pick] = Field(default_factory=list[Pick], max_length=300)
     # The person has read the scope and confirms it is authorized. Required to start, not to look.

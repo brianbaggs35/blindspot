@@ -180,3 +180,7 @@ class Executor(Protocol):
     pentest's scope, which a tool that follows links or redirects is held to while it runs."""
 
     async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution: ...
+
+    async def unavailable(self, tools: list[Tool]) -> dict[str, str]:
+        """Of these tools, the ones that cannot run here, each with why."""
+        ...

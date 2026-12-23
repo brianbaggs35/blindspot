@@ -9,6 +9,7 @@ into the one result shape. Either way the answer is an `Execution`: a result, or
 import asyncio
 import time
 from collections.abc import Callable
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -36,11 +37,13 @@ from app.tools.runner.model import (
 from app.tools.settings import (
     Limits,
     Probe,
+    Resolution,
     Where,
     image_of,
     limits_of,
     resolve,
     run_mode,
+    settings_by_tool,
 )
 
 MEGABYTE = 1024 * 1024
@@ -84,16 +87,12 @@ class ToolExecutor:
             mode = await run_mode(session)
         # Looking for Docker talks to its socket, so it is kept off the event loop.
         found = await asyncio.to_thread(resolve, manifest, setting, mode, self.probe)
-        if found.mode is None:
-            return _failed(found.problem)
+        if problem := self._why_not(manifest, found):
+            return _failed(problem)
         limits = limits_of(manifest, setting)
         if found.mode is Where.BUILTIN:
             return await self._builtin(manifest, call, scope, limits)
-        runner = self.local if found.mode is Where.LOCAL else self.docker
-        if runner is None:
-            return _failed(NO_RUNNER)
-        if found.mode is Where.DOCKER and manifest.reads_source():
-            return _failed(NO_SOURCE_IN_DOCKER)
+        runner = cast("Runner", self.local if found.mode is Where.LOCAL else self.docker)
         # The launcher is given the program's full path; a container looks the name up itself.
         argv = (found.path, *call.argv[1:]) if found.path else call.argv
         image = image_of(manifest, setting) if found.mode is Where.DOCKER else None
@@ -102,6 +101,34 @@ class ToolExecutor:
         except RunnerError as error:
             return _failed(str(error))
         return _read(manifest, ran, limits)
+
+    async def unavailable(self, tools: list[Tool]) -> dict[str, str]:
+        async with self.sessions() as session:
+            settings = await settings_by_tool(session)
+            mode = await run_mode(session)
+
+        def check() -> dict[str, str]:
+            problems: dict[str, str] = {}
+            for tool in tools:
+                manifest = tool.manifest
+                found = resolve(manifest, settings.get(manifest.id), mode, self.probe)
+                if problem := self._why_not(manifest, found):
+                    problems[manifest.id] = problem
+            return problems
+
+        return await asyncio.to_thread(check)
+
+    def _why_not(self, manifest: Manifest, found: Resolution) -> str | None:
+        """Why this tool cannot run here, or None when it can."""
+        if found.mode is None:
+            return found.problem
+        if found.mode is Where.BUILTIN:
+            return None
+        if (self.local if found.mode is Where.LOCAL else self.docker) is None:
+            return NO_RUNNER
+        if found.mode is Where.DOCKER and manifest.reads_source():
+            return NO_SOURCE_IN_DOCKER
+        return None
 
     async def _builtin(
         self, manifest: Manifest, call: Call, scope: CompiledScope, limits: Limits
