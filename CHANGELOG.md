@@ -18,6 +18,7 @@ The fifth version.
 - Reviewing a methodology update shows every value that changes, before and after, with a summary and a warning when it would go back to an earlier version.
 - The tools of a test are picked from a list and put in the order the agent uses them.
 - Choosing an entry in the audit log opens everything about it: the full details, who did it and their role now, the address and browser, what it was about by name with a link to its page, and the record as JSON.
+- A mission pauses after each category until you have looked at its results and approved them. It is on unless you switch it off when deploying. See [Reviews between categories](docs/how-to/agents.md#reviews-between-categories).
 
 ### Changed
 
@@ -27,6 +28,10 @@ The fifth version.
 ### Fixed
 
 - Every action in the audit log has words; several showed only their code.
+- Agents are only offered tools that can run, and a test with none is marked blocked with the reason instead of spending model calls on it.
+- A mission stops with a clear message when the AI provider cannot be reached or refuses its calls, instead of marking every test blocked. A finding that could not be verified is kept as unverified instead of losing the test.
+- Two deployments started at once cannot both create a mission.
+- httpx no longer looks for its own update while it tests a target.
 - Pentests can run. The server had no agents or tool runner of its own, so deploying was refused and nothing happened.
 - A playbook replaced on the Methodologies page is what the agents now work from; missions used the original.
 - Checking the published WSTG checklist no longer reports an update only because the day changed.
