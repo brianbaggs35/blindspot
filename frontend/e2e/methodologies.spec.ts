@@ -61,9 +61,20 @@ test.describe("Methodologies (administrator)", () => {
     const editor = page.getByRole("dialog").last();
     await expect(editor).toContainText("Edit the playbook");
     await editor.getByLabel("Summary").fill(summary);
+    // A tool is added and moved to the front: the agent uses them in the order shown.
+    await editor.getByRole("combobox", { name: "Add a tool" }).fill("Nmap");
+    await page.getByRole("option", { name: "Nmap (c.nmap)" }).click();
+    const tools = editor.getByRole("group", { name: "Tools, in the order the agent uses them" });
+    const count = await tools.getByRole("listitem").count();
+    for (let moves = 1; moves < count; moves += 1) {
+      await editor.getByRole("button", { name: "Move c.nmap earlier" }).click();
+    }
+    await expect(tools.getByRole("listitem").first()).toContainText("Nmap (c.nmap)");
     await editor.getByRole("button", { name: "Save playbook" }).click();
     await expect(first).toContainText(summary);
     await expect(first).toContainText("Changed here");
+    const used = first.getByRole("heading", { name: "Tools, in the order they are used" });
+    await expect(used.locator("+ ol > li").first()).toContainText("Nmap (c.nmap)");
 
     await first.getByRole("button", { name: "Put the original back" }).click();
     await expect(first).not.toContainText(summary);

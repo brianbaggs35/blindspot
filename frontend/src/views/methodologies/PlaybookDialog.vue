@@ -3,6 +3,8 @@ import { ref, watch } from "vue";
 import { api, describe } from "../../api/client";
 import type { Playbook, TestDetail } from "../../api/types";
 import { joinLines, lines } from "../../methodologies";
+import { useToolRegistry } from "../../toolRegistry";
+import ToolPicker from "./ToolPicker.vue";
 
 // Replaces a test's playbook. Lists are typed one per line.
 const props = defineProps<{ methodologyId: string; testId: string; playbook: Playbook }>();
@@ -22,11 +24,13 @@ const failureText = ref("");
 const notApplicable = ref("");
 const busy = ref(false);
 const failure = ref("");
+const { tools: registry, toolsFailure, loadTools, missing, toolTitle } = useToolRegistry();
 
 watch(open, (isOpen) => {
   if (!isOpen) return;
   const from = props.playbook;
   failure.value = "";
+  void loadTools();
   summary.value = from.summary;
   instructions.value = from.instructions;
   tools.value = [...from.tools];
@@ -92,15 +96,14 @@ async function save() {
           </p>
           <v-text-field v-model="summary" label="Summary" counter="600" />
           <v-textarea v-model="instructions" label="Instructions to the agent" auto-grow rows="6" />
-          <v-combobox
+          <v-alert v-if="toolsFailure" type="warning" variant="tonal" class="mb-4">
+            {{ toolsFailure }}
+          </v-alert>
+          <ToolPicker
             v-model="tools"
-            label="Tools"
-            multiple
-            chips
-            closable-chips
-            hint="Tool ids such as b.http or c.nmap"
-            persistent-hint
-            class="mb-4"
+            :tools="registry"
+            :missing="missing"
+            :tool-title="toolTitle"
           />
           <v-switch
             v-model="manualReview"

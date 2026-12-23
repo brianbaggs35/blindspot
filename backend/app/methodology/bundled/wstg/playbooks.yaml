@@ -168,7 +168,7 @@ WSTG-INJT-01:
 
     Stop at the smallest proof, usually a harmless dialog-free marker action. Never steal
     cookies, data or sessions, and never send a payload that persists.
-  tools: [p.dalfox, b.browser, p.wapiti, p.zap, b.oast]
+  tools: [p.dalfox, b.browser, o.wapiti, o.zap, b.oast]
   safe_steps:
     - List every input that is reflected in a response
     - Send a unique harmless marker and record the context it lands in
@@ -200,7 +200,7 @@ WSTG-INJT-04:
        using test data where there is some. Never modify or delete data.
 
     Time-based probes must be short and are never repeated in a loop.
-  tools: [c.sqlmap, p.wapiti, p.zap, c.nuclei, b.http]
+  tools: [c.sqlmap, o.wapiti, o.zap, c.nuclei, b.http]
   safe_steps:
     - List every input that could reach a database
   active_steps:

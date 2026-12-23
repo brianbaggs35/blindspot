@@ -1,87 +1,18 @@
-"""Keeping methodologies in the database: versioned snapshots, what changed between two of them,
-and the playbooks an administrator replaced."""
+"""Keeping methodologies in the database: versioned snapshots and the playbooks an administrator
+replaced."""
 
 import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
-from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Methodology, MethodologyVersion, PlaybookOverride
-from app.methodology.spec import MethodologySpec, Playbook, Test
+from app.methodology.build import at_least, risk_of_steps
+from app.methodology.spec import MethodologySpec, Playbook
 
 Origin = Literal["bundled", "folder"]
-
-# What `diff` compares in a test. The playbook is compared as a whole.
-_TEST_FIELDS = (
-    "name",
-    "reference",
-    "objectives",
-    "tags",
-    "risk_class",
-    "requires",
-    "approach",
-    "playbook",
-)
-_META_FIELDS = ("name", "version", "source_url", "license", "upstream_url")
-
-
-class TestChange(BaseModel):
-    """A test that is in both snapshots but differs."""
-
-    __test__ = False
-
-    id: str
-    fields: list[str]
-
-
-class SpecDiff(BaseModel):
-    """What differs between the snapshot in use and another."""
-
-    added: list[str] = []
-    removed: list[str] = []
-    changed: list[TestChange] = []
-    categories_added: list[str] = []
-    categories_removed: list[str] = []
-    details_changed: list[str] = []
-
-    @property
-    def is_empty(self) -> bool:
-        return not (
-            self.added
-            or self.removed
-            or self.changed
-            or self.categories_added
-            or self.categories_removed
-            or self.details_changed
-        )
-
-
-def diff_specs(old: MethodologySpec, new: MethodologySpec) -> SpecDiff:
-    """Compare two snapshots, test by test."""
-    before = {test.id: test for test in old.tests()}
-    after = {test.id: test for test in new.tests()}
-    changed: list[TestChange] = []
-    for test_id in sorted(before.keys() & after.keys()):
-        fields = _differing_fields(before[test_id], after[test_id])
-        if fields:
-            changed.append(TestChange(id=test_id, fields=fields))
-    old_categories = {category.id for category in old.categories}
-    new_categories = {category.id for category in new.categories}
-    return SpecDiff(
-        added=sorted(after.keys() - before.keys()),
-        removed=sorted(before.keys() - after.keys()),
-        changed=changed,
-        categories_added=sorted(new_categories - old_categories),
-        categories_removed=sorted(old_categories - new_categories),
-        details_changed=[name for name in _META_FIELDS if getattr(old, name) != getattr(new, name)],
-    )
-
-
-def _differing_fields(old: Test, new: Test) -> list[str]:
-    return [name for name in _TEST_FIELDS if getattr(old, name) != getattr(new, name)]
 
 
 @dataclass
@@ -168,10 +99,12 @@ async def overrides(session: AsyncSession, methodology_id: str) -> dict[str, Pla
 
 
 def with_overrides(spec: MethodologySpec, changed: dict[str, Playbook]) -> MethodologySpec:
-    """A copy of the methodology with the replaced playbooks in place."""
+    """A copy of the methodology with the replaced playbooks in place. A replaced playbook that
+    lists more intrusive steps raises the test's risk; it never lowers it."""
     merged = spec.model_copy(deep=True)
     for test in merged.tests():
         playbook = changed.get(test.id)
         if playbook is not None:
             test.playbook, test.playbook_source = playbook, "custom"
+            test.risk_class = at_least(test.risk_class, risk_of_steps(playbook))
     return merged

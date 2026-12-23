@@ -33,7 +33,7 @@ tests:
     manual_review: false
     approach: "Forms, parameters, headers, cookies, API calls seen in the browser"
   WSTG-INFO-07:
-    tools: [b.browser, b.spider, p.zap]
+    tools: [b.browser, b.spider, o.zap]
     risk: intrusive
     manual_review: false
     approach: "Authenticated and unauthenticated crawl, state graph of pages and flows"
@@ -53,7 +53,7 @@ tests:
     manual_review: false
     approach: "Exposed services, management ports, server config"
   WSTG-CONF-02:
-    tools: [c.nuclei, b.http, p.wapiti, o.nikto, o.checkov]
+    tools: [c.nuclei, b.http, o.wapiti, o.nikto, o.checkov]
     risk: intrusive
     manual_review: false
     approach: "Default pages, debug endpoints, known misconfigs (templates)"
@@ -288,7 +288,7 @@ tests:
     manual_review: false
     approach: "Parallel logins and token behavior"
   WSTG-INJT-01:
-    tools: [p.dalfox, b.browser, p.wapiti, p.zap, b.oast]
+    tools: [p.dalfox, b.browser, o.wapiti, o.zap, b.oast]
     risk: intrusive
     manual_review: false
     approach: "Reflection context analysis, then browser-verified payloads"
@@ -303,7 +303,7 @@ tests:
     manual_review: false
     approach: "Duplicate-parameter handling"
   WSTG-INJT-04:
-    tools: [c.sqlmap, p.wapiti, p.zap, c.nuclei, b.http]
+    tools: [c.sqlmap, o.wapiti, o.zap, c.nuclei, b.http]
     risk: intrusive
     manual_review: false
     approach: "Detection first; exploitation levels need approval"
@@ -398,7 +398,7 @@ tests:
     manual_review: false
     approach: "Format detection, canary payloads only"
   WSTG-INJT-23:
-    tools: [b.redirect]
+    tools: [b.redirect, b.http]
     risk: active
     manual_review: false
     approach: "Open redirect"
@@ -433,7 +433,7 @@ tests:
     manual_review: false
     approach: "Protocols, ciphers, certs, known attacks"
   WSTG-CRYP-02:
-    tools: [b.padding]
+    tools: [b.oracle]
     risk: active
     manual_review: false
     approach: "Detection-only oracle check"
@@ -543,7 +543,7 @@ tests:
     manual_review: false
     approach: "Frame-ancestors/X-Frame-Options, framed-page proof screenshot"
   WSTG-CLNT-09:
-    tools: [b.ws, b.browser]
+    tools: [b.websocket, b.browser]
     risk: active
     manual_review: false
     approach: "Origin, auth, message injection"
@@ -598,7 +598,7 @@ tests:
     manual_review: false
     approach: "Host validation against rebinding"
   WSTG-CLNT-20:
-    tools: [b.ws]
+    tools: [b.websocket]
     risk: active
     manual_review: false
     approach: "SSE auth, CORS, event injection"

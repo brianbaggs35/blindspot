@@ -22,7 +22,7 @@ from app.db.models import AgentConfig, Methodology, Pentest, User
 from app.db.session import SessionDep
 from app.errors import AppError, problem
 from app.methodology.spec import Category, Test
-from app.pentests.checklist import snapshot
+from app.pentests.checklist import effective_snapshot
 from app.pentests.service import find
 from app.studio import inspect as view
 from app.studio.config import MAX_NOTE, Change, Problem, StudioConfig, diff_of, parse
@@ -201,7 +201,7 @@ async def _located(
     """The category and the test of an agent, in the methodology a pentest is pinned to or the one
     asked for."""
     if pentest_id is not None:
-        spec = await snapshot(session, await find(session, pentest_id))
+        spec = await effective_snapshot(session, await find(session, pentest_id))
     else:
         chosen = methodology or await session.scalar(
             select(Methodology.id).where(Methodology.enabled.is_(True)).order_by(Methodology.name)
@@ -229,7 +229,7 @@ async def read_agent(  # what picks the agent, in the query
         return _plain("commander", "commander", "Mission Commander", view.COMMANDER_ABOUT)
     if kind == "category":
         spec = (
-            await snapshot(session, await find(session, pentest))
+            await effective_snapshot(session, await find(session, pentest))
             if pentest
             else await spec_of(session, methodology or "wstg")
         )
@@ -439,7 +439,7 @@ async def compare_versions(  # the target and the two versions
 async def dry_run(body: DryRunIn, _who: SignedIn, session: SessionDep) -> view.DryRunOut:
     """The first request a test agent would send on this pentest, built without calling a model."""
     pentest: Pentest = await find(session, body.pentest_id)
-    found = (await snapshot(session, pentest)).find(body.test_id)
+    found = (await effective_snapshot(session, pentest)).find(body.test_id)
     if found is None:
         raise AppError(404, "no_such_agent", "This pentest's methodology has no such test")
     category, test = found

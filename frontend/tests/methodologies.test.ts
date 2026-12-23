@@ -3,20 +3,34 @@ import { describe, expect, it, vi } from "vitest";
 import { VDialog } from "vuetify/components";
 import type {
   ExecutionOrder,
+  FieldChange,
   Methodology,
   MethodologyDetail,
   Playbook,
   SpecDiff,
   TestDetail,
+  TestDiff,
   TestSummary,
+  ToolSummary,
   UpdateCheck,
 } from "../src/api/types";
 import StateView from "../src/components/StateView.vue";
-import { isEmptyDiff, joinLines, lines, matching, moved, orderBody } from "../src/methodologies";
+import {
+  fieldLabel,
+  joinLines,
+  lines,
+  markedItems,
+  matching,
+  moved,
+  orderBody,
+  summaryLines,
+} from "../src/methodologies";
 import MethodologiesView from "../src/views/MethodologiesView.vue";
 import OrderDialog from "../src/views/methodologies/OrderDialog.vue";
 import PlaybookDialog from "../src/views/methodologies/PlaybookDialog.vue";
 import TestDialog from "../src/views/methodologies/TestDialog.vue";
+import ToolPicker from "../src/views/methodologies/ToolPicker.vue";
+import UpdateDiff from "../src/views/methodologies/UpdateDiff.vue";
 import UpdatesDialog from "../src/views/methodologies/UpdatesDialog.vue";
 import { dialogButton, dialogName, mockApi, mountWithApp, viewer } from "./helpers";
 
@@ -153,31 +167,103 @@ function testDetail(changes: Partial<TestDetail["test"]> = {}): TestDetail {
 }
 
 const noDiff: SpecDiff = {
+  details: [],
+  categories_added: [],
+  categories_removed: [],
+  categories_changed: [],
   added: [],
   removed: [],
   changed: [],
-  categories_added: [],
-  categories_removed: [],
-  details_changed: [],
+  category_order: null,
+  test_order: [],
+};
+
+function testDiff(id: string, changes: FieldChange[], own = false): TestDiff {
+  return { id, name: `Test ${id}`, category: "WSTG-INFO", changes, own_playbook: own };
+}
+
+const fullDiff: SpecDiff = {
+  details: [{ field: "license", before: "CC BY-SA 4.0", after: "CC0" }],
+  categories_added: [{ id: "WSTG-NEW", name: "New things", tests: 2 }],
+  categories_removed: [{ id: "WSTG-OLD", name: "Old things", tests: 1 }],
+  categories_changed: [
+    {
+      id: "WSTG-INFO",
+      name: "Recon",
+      changes: [{ field: "name", before: "Information Gathering", after: "Recon" }],
+    },
+  ],
+  added: [testDiff("WSTG-INFO-99", [{ field: "name", before: null, after: "A new test" }])],
+  removed: [
+    testDiff("WSTG-INFO-98", [
+      { field: "name", before: "An old test", after: null },
+      { field: "playbook.tools", before: ["c.nmap"], after: null },
+    ]),
+  ],
+  changed: [
+    testDiff(
+      "WSTG-INFO-02",
+      [
+        { field: "playbook.tools", before: ["p.zap", "b.http"], after: ["o.zap", "b.http"] },
+        { field: "approach", before: null, after: "Look closely" },
+        { field: "objectives", before: ["Find it"], after: [] },
+      ],
+      true,
+    ),
+  ],
+  category_order: {
+    field: "categories",
+    before: ["WSTG-INFO", "WSTG-CONF"],
+    after: ["WSTG-CONF", "WSTG-INFO"],
+  },
+  test_order: [{ field: "WSTG-INFO", before: ["a", "b"], after: ["b", "a"] }],
 };
 
 function update(changes: Partial<UpdateCheck> = {}): UpdateCheck {
   return {
     source: "origin",
+    location: "the copy that ships with this release",
     current_hash: "a".repeat(64),
+    current_label: "snapshot 2026-11-23",
+    current_number: 1,
+    current_source: "bundled",
+    current_tests: 133,
     candidate_hash: "b".repeat(64),
     candidate_label: "snapshot 2026-12-01",
+    candidate_tests: 134,
     changed: true,
-    diff: {
-      added: ["WSTG-INFO-99"],
-      removed: ["WSTG-INFO-98"],
-      changed: [{ id: "WSTG-INFO-02", fields: ["name", "objectives"] }],
-      categories_added: ["WSTG-NEW"],
-      categories_removed: ["WSTG-OLD"],
-      details_changed: ["license"],
-    },
+    restores: null,
+    older: false,
+    pentests: 3,
+    diff: fullDiff,
     ...changes,
   };
+}
+
+const registry: ToolSummary[] = [
+  { id: "b.http", name: "Web request", risk: "passive", explain: "Asks for a page." },
+  { id: "c.nmap", name: "Nmap", risk: "active", explain: "Looks for ports." },
+  { id: "o.zap", name: "OWASP ZAP", risk: "intrusive", explain: "Scans." },
+];
+const TOOLS_HANDLER: Handlers = { "GET /api/tools": { json: registry } };
+
+interface PendingAnswer {
+  resolve: (response: Response) => void;
+  reject: (error: Error) => void;
+}
+
+/** `fetch` that holds back every answer but the tool list, to choose the order they arrive in. */
+function holdingBack(waiting: PendingAnswer[]) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: string) =>
+      input === "/api/tools"
+        ? Promise.resolve(new Response("[]", { headers: { "Content-Type": "application/json" } }))
+        : new Promise<Response>((resolve, reject) => {
+            waiting.push({ resolve, reject });
+          }),
+    ),
+  );
 }
 
 function handlers(extra: Handlers = {}, list: Methodology[] = [wstg]): Handlers {
@@ -266,12 +352,30 @@ describe("methodology helpers", () => {
     expect(matching(tests, { text: "nmap", risks: ["safe"] })).toEqual([]);
   });
 
-  it("knows an update that changes nothing", () => {
-    expect(isEmptyDiff(noDiff)).toBe(true);
-    for (const key of Object.keys(noDiff) as (keyof SpecDiff)[]) {
-      const one = { ...noDiff, [key]: key === "changed" ? [{ id: "x", fields: [] }] : ["x"] };
-      expect(isEmptyDiff(one)).toBe(false);
-    }
+  it("sums an update up in a line for each kind of change", () => {
+    expect(summaryLines(noDiff)).toEqual([]);
+    expect(summaryLines(fullDiff)).toEqual([
+      "1 test added",
+      "1 test removed",
+      "1 test changed: Tools, in order (1), Approach (1), Objectives (1)",
+      "1 category added",
+      "1 category removed",
+      "1 category renamed",
+      "The categories change order",
+      "Tests change order in 1 category",
+      "Details changed: Licence",
+    ]);
+    const two = { ...noDiff, added: [...fullDiff.added, ...fullDiff.added] };
+    expect(summaryLines(two)).toEqual(["2 tests added"]);
+  });
+
+  it("names fields in words and marks what only one side has", () => {
+    expect(fieldLabel("playbook.success")).toBe("Passed when");
+    expect(fieldLabel("WSTG-INFO")).toBe("Order of tests in WSTG-INFO");
+    expect(markedItems(["a", "b"], ["b"])).toEqual([
+      { text: "a", marked: true },
+      { text: "b", marked: false },
+    ]);
   });
 });
 
@@ -612,7 +716,7 @@ describe("the parts of the page that need no data", () => {
       methodology: wstg,
     });
     expect((test.wrapper.vm as unknown as { steps: unknown[] }).steps).toEqual([]);
-    expect((updates.wrapper.vm as unknown as { parts: unknown[] }).parts).toEqual([]);
+    expect(updates.wrapper.findComponent(UpdateDiff).exists()).toBe(false);
   });
 });
 
@@ -623,6 +727,7 @@ describe("TestDialog", () => {
     extra: Handlers = {},
   ) {
     const api = mockApi({
+      ...TOOLS_HANDLER,
       "GET /api/methodologies/wstg/tests/WSTG-INFO-01": { json: testDetail(changes) },
       ...extra,
     });
@@ -746,16 +851,8 @@ describe("TestDialog", () => {
   });
 
   it("ignores a load that arrives after a newer one", async () => {
-    const waiting: ((response: Response) => void)[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            waiting.push(resolve);
-          }),
-      ),
-    );
+    const waiting: PendingAnswer[] = [];
+    holdingBack(waiting);
     const { wrapper } = await mountWithApp(TestDialog, "/methodologies", {
       modelValue: false,
       methodologyId: "wstg",
@@ -767,7 +864,7 @@ describe("TestDialog", () => {
     await wrapper.setProps({ modelValue: true });
     await flushPromises();
     const reply = async (index: number, name: string) => {
-      waiting.at(index)?.(
+      waiting.at(index)?.resolve(
         new Response(JSON.stringify(testDetail({ name })), {
           headers: { "Content-Type": "application/json" },
         }),
@@ -781,16 +878,8 @@ describe("TestDialog", () => {
   });
 
   it("ignores a failure that arrives after a newer load", async () => {
-    const waiting: { resolve: (response: Response) => void; reject: (error: Error) => void }[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve, reject) => {
-            waiting.push({ resolve, reject });
-          }),
-      ),
-    );
+    const waiting: PendingAnswer[] = [];
+    holdingBack(waiting);
     const { wrapper } = await mountWithApp(TestDialog, "/methodologies", {
       modelValue: false,
       methodologyId: "wstg",
@@ -828,13 +917,13 @@ describe("TestDialog", () => {
 });
 
 describe("PlaybookDialog", () => {
-  async function editor(extra: Handlers = {}) {
-    const api = mockApi(extra);
+  async function editor(extra: Handlers = {}, from: Playbook = playbook) {
+    const api = mockApi({ ...TOOLS_HANDLER, ...extra });
     const mounted = await mountWithApp(PlaybookDialog, "/methodologies", {
       modelValue: false,
       methodologyId: "wstg",
       testId: "WSTG-INFO-01",
-      playbook,
+      playbook: from,
     });
     await mounted.wrapper.setProps({ modelValue: true });
     await flushPromises();
@@ -885,10 +974,7 @@ describe("PlaybookDialog", () => {
       input.dispatchEvent(new Event("input"));
     }
     emitFrom(wrapper.getComponent({ name: "VSwitch" }), "update:modelValue", true);
-    emitFrom(wrapper.getComponent({ name: "VCombobox" }), "update:modelValue", [
-      "b.http",
-      "c.nmap",
-    ]);
+    wrapper.getComponent(ToolPicker).vm.$emit("update:modelValue", ["b.http", "c.nmap"]);
     await flushPromises();
     await submit();
     expect(
@@ -909,6 +995,44 @@ describe("PlaybookDialog", () => {
     });
     expect(wrapper.emitted("saved")).toHaveLength(1);
     expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([false]);
+  });
+
+  function chosen() {
+    return [...document.querySelectorAll(".bs-tool-name")].map((one) =>
+      one.textContent.replace(/\s+/g, " ").trim(),
+    );
+  }
+
+  async function choose(label: string) {
+    document.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.click();
+    await flushPromises();
+  }
+
+  it("adds, orders and removes the tools of a test", async () => {
+    const { wrapper } = await editor({}, { ...playbook, tools: ["b.http", "x.gone"] });
+    expect(chosen()).toEqual(["Web request (b.http)", "x.gone Not available"]);
+    const adder = wrapper.getComponent({ name: "VAutocomplete" });
+    expect(adder.props("items")).toEqual([
+      { value: "c.nmap", title: "Nmap (c.nmap)" },
+      { value: "o.zap", title: "OWASP ZAP (o.zap)" },
+    ]);
+    emitFrom(adder, "update:modelValue", "c.nmap");
+    emitFrom(adder, "update:modelValue", null);
+    await flushPromises();
+    await choose("Move c.nmap earlier");
+    await choose("Move b.http later");
+    expect(chosen()).toEqual(["Nmap (c.nmap)", "Web request (b.http)", "x.gone Not available"]);
+    await choose("Remove x.gone");
+    expect(chosen()).toEqual(["Nmap (c.nmap)", "Web request (b.http)"]);
+    await choose("Remove c.nmap");
+    await choose("Remove b.http");
+    expect(document.body.textContent).toContain("No tool chosen.");
+  });
+
+  it("says when the tools cannot be listed, and calls none of them missing", async () => {
+    await editor({ "GET /api/tools": { status: 500, json: { title: "Broken" } } });
+    expect(alertText()).toContain("The list of tools could not be read. Broken");
+    expect(chosen()).toEqual(["b.http"]);
   });
 
   it("keeps the dialog open and says why a save was refused", async () => {
@@ -977,49 +1101,93 @@ describe("UpdatesDialog", () => {
     expect(document.body.textContent).not.toContain("The latest checklist published by OWASP");
   });
 
-  it("shows what an update would change", async () => {
-    await updates(wstg, {
-      "GET /api/methodologies/wstg/updates?source=origin": { json: update() },
+  async function review(changes: Partial<UpdateCheck> = {}) {
+    const mounted = await updates(wstg, {
+      "GET /api/methodologies/wstg/updates?source=origin": { json: update(changes) },
     });
     await press("Check for an update");
-    const text = document.body.textContent;
-    expect(text).toContain("snapshot 2026-12-01 would change the following.");
-    expect(text).toContain("Tests added (1)");
-    expect(text).toContain("WSTG-INFO-99");
-    expect(text).toContain("Tests removed (1)");
+    return mounted;
+  }
+
+  async function open(id: string) {
+    const title = [...document.querySelectorAll<HTMLElement>(".v-expansion-panel-title")].find(
+      (one) => one.textContent.includes(id),
+    );
+    title?.click();
+    await flushPromises();
+  }
+
+  it("says what is in use, what is on offer and what applying it does", async () => {
+    await review();
+    const text = document.body.textContent.replace(/\s+/g, " ");
+    expect(text).toContain(
+      "Version 1, snapshot 2026-11-23, 133 tests, from the copy shipped with Blindspot",
+    );
+    expect(text).toContain(
+      "Version 2, snapshot 2026-12-01, 134 tests, read from the copy that ships with this release",
+    );
+    expect(text).toContain("1 test changed: Tools, in order (1)");
+    expect(text).toContain("Playbooks you wrote stay as you wrote them (1 of the tests above).");
+    expect(text).toContain("pentests already created (3) keep the one they started with.");
     expect(text).toContain("Categories added (1)");
-    expect(text).toContain("Categories removed (1)");
-    expect(text).toContain("Details changed (1)");
-    expect(text).toContain("Tests changed (1)");
-    expect(text).toContain("WSTG-INFO-02: name, objectives");
-    expect(text).toContain("Playbooks you changed stay as you wrote them.");
-    expect(text).not.toContain("Only the order or wording");
+    expect(text).toContain("WSTG-NEW New things (2 tests)");
+    expect(text).toContain("WSTG-OLD Old things (1 tests)");
+    expect(text).toContain("Categories changed");
+    expect(text).toContain("Order of categories");
+    expect(text).toContain("Order of tests in WSTG-INFO");
+    expect(text).not.toContain("goes back to that version");
     expect(dialogButton("Apply this update")).toBeDefined();
   });
 
-  it("leaves out the parts of an update that change nothing", async () => {
-    await updates(wstg, {
-      "GET /api/methodologies/wstg/updates?source=origin": {
-        json: update({ diff: { ...noDiff, added: ["WSTG-INFO-99"] } }),
-      },
-    });
-    await press("Check for an update");
-    const text = document.body.textContent;
-    expect(text).toContain("Tests added (1)");
-    expect(text).not.toContain("Tests removed");
-    expect(text).not.toContain("Tests changed");
+  it("shows each changed value before and after, marked where they differ", async () => {
+    await review();
+    await open("WSTG-INFO-02");
+    const panel = document.querySelector(".v-expansion-panel-text");
+    expect(panel).not.toBeNull();
+    const sides = (title: string) =>
+      [...document.querySelectorAll(`.v-expansion-panel-text [data-side="${title}"]`)].map((one) =>
+        one.textContent.replace(/\s+/g, ""),
+      );
+    expect(sides("Now")).toEqual(["Now−p.zapb.http", "NowNotset", "Now−Findit"]);
+    expect(sides("After the update")).toEqual([
+      "Aftertheupdate+o.zapb.http",
+      "AftertheupdateLookclosely",
+      "AftertheupdateNone",
+    ]);
+    expect(panel?.textContent).toContain("You wrote this test's playbook.");
   });
 
-  it("says when only the wording differs", async () => {
-    await updates(wstg, {
-      "GET /api/methodologies/wstg/updates?source=origin": {
-        json: update({ diff: noDiff }),
-      },
-    });
-    await press("Check for an update");
-    expect(document.body.textContent).toContain(
-      "Only the order or wording inside the methodology differs.",
-    );
+  it("shows what a new test says and what a removed one said", async () => {
+    await review();
+    await open("WSTG-INFO-99");
+    expect(document.body.textContent).toContain("A new test");
+    expect(document.querySelector('[data-side="Added"]')).not.toBeNull();
+    await open("WSTG-INFO-98");
+    expect(document.querySelector('[data-side="Removed"]')?.textContent).toContain("An old test");
+  });
+
+  it("leaves out the parts of an update that change nothing", async () => {
+    await review({ diff: { ...noDiff, added: fullDiff.added } });
+    const text = document.body.textContent;
+    expect(text).toContain("Tests added (1)");
+    for (const absent of ["Tests removed", "Tests changed", "Categories", "Details", "Order of"]) {
+      expect(text).not.toContain(absent);
+    }
+  });
+
+  it("orders only the tests when the categories keep their order", async () => {
+    await review({ diff: { ...noDiff, test_order: fullDiff.test_order } });
+    expect(document.body.textContent).toContain("Order of tests in WSTG-INFO");
+    expect(document.body.textContent).not.toContain("Order of categories");
+  });
+
+  it.each([
+    [{ restores: 1, older: true }, "This says the same as version 1."],
+    [{ older: true }, "This is dated before the version in use."],
+  ])("warns when applying would go back", async (changes, warning) => {
+    await review({ ...changes, current_source: "elsewhere" });
+    expect(document.body.textContent).toContain(warning);
+    expect(document.body.textContent).toContain("from elsewhere");
   });
 
   it("says when there is nothing to update", async () => {
@@ -1041,15 +1209,15 @@ describe("UpdatesDialog", () => {
       },
     });
     await press("Check for an update");
-    expect(document.body.textContent).toContain("would change the following");
+    expect(document.body.textContent).toContain("What applying it does");
     emitFrom(wrapper.getComponent({ name: "VRadioGroup" }), "update:modelValue", "upstream");
     await flushPromises();
-    expect(document.body.textContent).not.toContain("would change the following");
+    expect(document.body.textContent).not.toContain("What applying it does");
     await press("Check for an update");
     expect(
       calls.some((call) => call.key === "GET /api/methodologies/wstg/updates?source=upstream"),
     ).toBe(true);
-    expect(document.body.textContent).toContain("upstream today would change the following");
+    expect(document.body.textContent).toContain("upstream today");
   });
 
   it("applies the update that was shown, and no other", async () => {
@@ -1063,6 +1231,7 @@ describe("UpdatesDialog", () => {
       {
         source: "origin",
         candidate_hash: "b".repeat(64),
+        current_hash: "a".repeat(64),
       },
     );
     expect(wrapper.emitted("applied")).toEqual([[{ ...wstg, version_number: 2 }]]);
@@ -1100,11 +1269,11 @@ describe("UpdatesDialog", () => {
       "GET /api/methodologies/wstg/updates?source=origin": { json: update() },
     });
     await press("Check for an update");
-    expect(document.body.textContent).toContain("would change the following");
+    expect(document.body.textContent).toContain("What applying it does");
     await wrapper.setProps({ modelValue: false });
     await wrapper.setProps({ modelValue: true });
     await flushPromises();
-    expect(document.body.textContent).not.toContain("would change the following");
+    expect(document.body.textContent).not.toContain("What applying it does");
   });
 
   it("does nothing when asked to apply before a check", async () => {

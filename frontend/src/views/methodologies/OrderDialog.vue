@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { mdiArrowDown, mdiArrowUp, mdiChevronDown, mdiChevronUp } from "@mdi/js";
+import { mdiChevronDown, mdiChevronUp } from "@mdi/js";
 import { computed, ref, watch } from "vue";
 import { api, describe } from "../../api/client";
 import type { ExecutionOrder, OrderedCategory } from "../../api/types";
+import MoveButtons from "../../components/MoveButtons.vue";
 import { moved, orderBody } from "../../methodologies";
 
 // The order the agents work through a methodology. It starts as the checklist's own; an
@@ -111,24 +112,14 @@ function reset() {
           <li v-for="(category, at) in categories" :key="category.id">
             <div class="bs-order-row">
               <span class="bs-order-name">{{ category.id }} {{ category.name }}</span>
-              <template v-if="canEdit">
-                <v-btn
-                  :icon="mdiArrowUp"
-                  size="small"
-                  variant="text"
-                  :disabled="busy || at === 0"
-                  :aria-label="`Move ${category.name} earlier`"
-                  @click="moveCategory(at, -1)"
-                />
-                <v-btn
-                  :icon="mdiArrowDown"
-                  size="small"
-                  variant="text"
-                  :disabled="busy || at === categories.length - 1"
-                  :aria-label="`Move ${category.name} later`"
-                  @click="moveCategory(at, 1)"
-                />
-              </template>
+              <MoveButtons
+                v-if="canEdit"
+                :label="category.name"
+                :first="at === 0"
+                :last="at === categories.length - 1"
+                :disabled="busy"
+                @move="(by) => moveCategory(at, by)"
+              />
               <v-btn
                 :icon="shown === category.id ? mdiChevronUp : mdiChevronDown"
                 size="small"
@@ -142,24 +133,15 @@ function reset() {
               <li v-for="(test, place) in category.tests" :key="test.id">
                 <div class="bs-order-row">
                   <span class="bs-order-name text-body-2">{{ test.id }} {{ test.name }}</span>
-                  <template v-if="canEdit">
-                    <v-btn
-                      :icon="mdiArrowUp"
-                      size="x-small"
-                      variant="text"
-                      :disabled="busy || place === 0"
-                      :aria-label="`Move ${test.name} earlier`"
-                      @click="moveTest(category, place, -1)"
-                    />
-                    <v-btn
-                      :icon="mdiArrowDown"
-                      size="x-small"
-                      variant="text"
-                      :disabled="busy || place === category.tests.length - 1"
-                      :aria-label="`Move ${test.name} later`"
-                      @click="moveTest(category, place, 1)"
-                    />
-                  </template>
+                  <MoveButtons
+                    v-if="canEdit"
+                    :label="test.name"
+                    :first="place === 0"
+                    :last="place === category.tests.length - 1"
+                    :disabled="busy"
+                    size="x-small"
+                    @move="(by) => moveTest(category, place, by)"
+                  />
                 </div>
               </li>
             </ol>
