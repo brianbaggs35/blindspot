@@ -20,6 +20,7 @@ from app.agents.ports import Execution, ReadRequest, ToolRequest
 from app.agents.settings import save_techniques
 from app.agents.techniques import Techniques
 from app.config import get_settings
+from app.pentests.scope import CompiledScope
 from app.source.ai import MAX_PLACES, code_notes, consent_given
 from app.tools.argv import Call
 from app.tools.parsers.schema import CodeLocation, Issue, Severity, ToolResult
@@ -55,7 +56,7 @@ class Scanner(Runner):
     calls: list[tuple[str, ...]] = field(default_factory=list[tuple[str, ...]])
     issues: list[Issue] = field(default_factory=list[Issue])
 
-    async def run(self, tool: Tool, call: Call) -> Execution:
+    async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution:
         self.calls.append(call.argv)
         result = ToolResult(tool=tool.manifest.id, parser="semgrep_json", issues=self.issues)
         return Execution(result, "raw output", 0, 5)

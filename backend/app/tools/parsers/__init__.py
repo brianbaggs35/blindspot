@@ -17,6 +17,7 @@ from app.tools.parsers.nuclei import parse_nuclei_jsonl
 from app.tools.parsers.osv import parse_osv_json
 from app.tools.parsers.schema import ToolResult
 from app.tools.parsers.semgrep import parse_semgrep_json
+from app.tools.parsers.sqlmap import parse_sqlmap_text
 from app.tools.parsers.syft import parse_syft_json
 from app.tools.parsers.testssl import parse_testssl_json
 from app.tools.parsers.trivy import parse_trivy_json
@@ -45,6 +46,7 @@ PARSERS: dict[str, Parser] = {
     "syft_json": parse_syft_json,
     "grype_json": parse_grype_json,
     "checkov_json": parse_checkov_json,
+    "sqlmap_text": parse_sqlmap_text,
 }
 
 

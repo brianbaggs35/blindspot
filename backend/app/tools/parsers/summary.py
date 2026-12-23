@@ -8,6 +8,9 @@ from app.tools.parsers.schema import Severity, ToolResult
 
 _ORDER = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
 NOTHING_TO_REPORT = "The tool ran and found nothing to report."
+# The parser name of a result whose output nothing reads (a tool with no parser).
+UNREAD = "none"
+NOT_READ = "The tool ran. Its output cannot be summarized, so read the raw output."
 
 
 def _count(number: int, one: str, many: str | None = None) -> str:
@@ -46,5 +49,5 @@ def summarize(result: ToolResult) -> list[str]:
     if result.truncated:
         lines.append("The output was long, so only the first part is shown.")
     if not lines:
-        lines.append(NOTHING_TO_REPORT)
+        lines.append(NOT_READ if result.parser == UNREAD else NOTHING_TO_REPORT)
     return lines

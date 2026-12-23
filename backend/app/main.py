@@ -5,11 +5,13 @@ import time
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import cast
 
 import structlog
 from fastapi import FastAPI, Request, Response
 
+from app.agents.startup import build_supervisor, open_agents
 from app.agents.supervisor import MissionSupervisor
 from app.auth.csrf import csrf_guard
 from app.auth.ratelimit import FailureLimiter
@@ -51,8 +53,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     database is lazy, so the server starts while the database is still coming up (/api/ready)."""
     app.state.vault = open_vault(get_settings())
     app.state.database = Database(get_settings().database_url)
-    # Agents run only once a tool runner is connected: whatever connects one sets this to a
-    # MissionSupervisor (and starts it). Until then the missions API answers "no_runner".
+    # Agents run only where a tool can: this is set to a MissionSupervisor once one is built and
+    # has picked up what was running. Until then the missions API answers "no_runner".
     app.state.missions = None
     app.state.tool_runner = build_runner(get_settings().tools_socket)
     # The Docker runner, when a Docker address is set (see docs/how-to/docker.md).
@@ -64,6 +66,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     # The CVE cache: asked of public services, and its KEV and EPSS lists are downloaded daily.
     app.state.cve = Enrichment.build()
     await app.state.setup_gate.prepare(app.state.database)
+    supervisor = build_supervisor(
+        app.state.database,
+        local=app.state.tool_runner,
+        docker=app.state.docker_runner,
+        docker_host=get_settings().docker_host,
+    )
+    agents = (
+        asyncio.create_task(open_agents(supervisor, partial(setattr, app.state, "missions")))
+        if supervisor
+        else None
+    )
     # A certificate that app installed is renewed when it is nearly due (see app.setup.acme).
     renewals = asyncio.create_task(renewal_loop(app.state.acme_jobs, get_settings()))
     downloads = asyncio.create_task(
@@ -74,7 +87,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     finally:
         renewals.cancel()
         downloads.cancel()
-        await asyncio.gather(renewals, downloads, return_exceptions=True)
+        waiting = [renewals, downloads]
+        if agents is not None:
+            agents.cancel()
+            waiting.append(agents)
+        await asyncio.gather(*waiting, return_exceptions=True)
         await app.state.acme_jobs.stop()
         missions = cast("MissionSupervisor | None", app.state.missions)
         if missions is not None:

@@ -755,10 +755,10 @@ async def test_a_mission_that_is_deleted_while_running_just_stops(
     admin: TestClient, sessions: Sessions
 ) -> None:
     class Deleting(Runner):
-        async def run(self, tool: Any, call: Any) -> Execution:
+        async def run(self, tool: Any, call: Any, scope: Any) -> Execution:
             async with sessions.begin() as session:
                 await session.execute(delete(Mission).where(Mission.id == mission_id))
-            return await super().run(tool, call)
+            return await super().run(tool, call, scope)
 
     engine, _brain, _runner, mission_id, _made = await setup(
         admin, sessions, {HEADERS_TEST: [look(), look(), done()]}
@@ -800,10 +800,10 @@ async def test_cancelling_the_task_that_runs_a_mission_leaves_a_running_step_for
     started = asyncio.Event()
 
     class Stuck(Runner):
-        async def run(self, tool: Any, call: Any) -> Execution:
+        async def run(self, tool: Any, call: Any, scope: Any) -> Execution:
             started.set()
             await asyncio.sleep(60)
-            return await super().run(tool, call)
+            return await super().run(tool, call, scope)
 
     engine, _brain, _runner, mission_id, _made = await setup(
         admin, sessions, {HEADERS_TEST: [look(), done()]}

@@ -71,12 +71,13 @@ from app.findings.agent import record as record_findings
 from app.findings.schemas import Verification
 from app.methodology.spec import RISK_ORDER, RiskClass, Test
 from app.pentests.checklist import rows_of, snapshot
+from app.pentests.scope import CompiledScope
 from app.results.service import Run, record_result, summary_of
 from app.source.ai import code_notes, consent_given
 from app.source.store import root_of as source_root_of
 from app.studio.effective import Resolved, keys_for, layers_of, resolve
 from app.tools.argv import Call, build_call
-from app.tools.authorize import Verdict, authorize, source_problem
+from app.tools.authorize import Verdict, authorize, compile_stored_scope, source_problem
 from app.tools.control import kill_switch_on
 from app.tools.params import ToolInputError
 from app.tools.parsers.schema import Severity
@@ -90,6 +91,9 @@ SEVERITIES = (Severity.INFO, Severity.LOW, Severity.MEDIUM, Severity.HIGH, Sever
 MAX_OUTCOME_FINDINGS = 50
 WAITING = "Waiting for a person to approve a step."
 ASKS_EVERY_STEP = "This agent is set in Agent Studio to ask a person before every step."
+# What a run is held to if the scope could not be read: nothing at all. `authorize` refuses such a
+# call first, so this only says that the fallback is closed rather than open.
+NOTHING_IN_SCOPE = CompiledScope.compile(())
 
 Clock = Callable[[], float]
 Now = Callable[[], datetime]
@@ -147,6 +151,17 @@ class Checked:
     call: Call | None
     verdict: Verdict | None
     refusal: str | None
+
+
+@dataclass(frozen=True)
+class Claimed:
+    """One step that has been checked and marked running, with everything it is run with."""
+
+    step_id: uuid.UUID
+    seq: int
+    tool: Tool
+    call: Call
+    scope: CompiledScope
 
 
 class MissionEngine:
@@ -781,9 +796,9 @@ class MissionEngine:
                 emit(session, run.mission_id, "approval_needed", run.task_id, seq=seq)
                 return "waiting"
             await self._claim(session, step.id, ("planned",))
-            tool, call, step_id = checked.tool, checked.call, step.id
+            claimed = Claimed(step.id, seq, checked.tool, checked.call, _scope_of(pentest))
             emit(session, run.mission_id, "step_started", run.task_id, seq=seq, tool=request.tool)
-        return await self._run_step(run, step_id, seq, tool, call)
+        return await self._run_step(run, claimed)
 
     async def _claim(
         self, session: AsyncSession, step_id: uuid.UUID, from_: tuple[str, ...]
@@ -797,12 +812,11 @@ class MissionEngine:
             .values(status="running")
         )
 
-    async def _run_step(
-        self, run: Assignment, step_id: uuid.UUID, seq: int, tool: Tool, call: Call
-    ) -> str:
+    async def _run_step(self, run: Assignment, claimed: Claimed) -> str:
+        tool, call, seq = claimed.tool, claimed.call, claimed.seq
         started = self.clock()
         try:
-            execution = await self.executor.run(tool, call)
+            execution = await self.executor.run(tool, call, claimed.scope)
         except asyncio.CancelledError:
             raise
         except Exception as error:
@@ -813,7 +827,7 @@ class MissionEngine:
         async with self.sessions.begin() as session:
             mission = await required(session, Mission, run.mission_id)
             task = await required(session, MissionTask, run.task_id)
-            step = await required(session, MissionStep, step_id)
+            step = await required(session, MissionStep, claimed.step_id)
             row = record_result(
                 session,
                 mission.pentest_id,
@@ -875,9 +889,9 @@ class MissionEngine:
                 self._refuse(session, step, mission, task, reason=checked.refusal or "Refused.")
                 return
             await self._claim(session, step_id, ("approved",))
-            tool, call, seq = checked.tool, checked.call, step.seq
-            emit(session, run.mission_id, "step_started", run.task_id, seq=seq, tool=step.tool)
-        await self._run_step(run, step_id, seq, tool, call)
+            claimed = Claimed(step_id, step.seq, checked.tool, checked.call, _scope_of(pentest))
+            emit(session, run.mission_id, "step_started", run.task_id, seq=step.seq, tool=step.tool)
+        await self._run_step(run, claimed)
 
     # ------------------------------------------------------------------ finishing a test
 
@@ -986,6 +1000,10 @@ class MissionEngine:
         verdict = await self.brain.verify(str(run.mission_id), finding, original, replayed)
         await self._pay(run.mission_id, run.task_id, verdict.spend)
         return "confirmed" if verdict.confirmed else "unconfirmed"
+
+
+def _scope_of(pentest: Pentest) -> CompiledScope:
+    return compile_stored_scope(pentest.scope) or NOTHING_IN_SCOPE
 
 
 def explained(registry: Registry, names: Iterable[str]) -> dict[str, str]:

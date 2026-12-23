@@ -47,6 +47,8 @@ CASES = [
     ("syft_json", "syft.json"),
     ("grype_json", "grype.json"),
     ("checkov_json", "checkov.json"),
+    ("sqlmap_text", "sqlmap.txt"),
+    ("sqlmap_text", "sqlmap-clean.txt"),
 ]
 
 
@@ -602,3 +604,38 @@ def test_whatweb_stops_at_the_cap() -> None:
     result = parse_output("whatweb_json", "o.whatweb", json.dumps(report).encode())
     assert len(result.technologies) == MAX_ITEMS
     assert result.truncated
+
+
+def test_sqlmap_reports_each_confirmed_parameter() -> None:
+    found = parsed("sqlmap_text", "sqlmap.txt")
+    [issue] = found.issues
+    assert issue.title == "SQL injection in the GET parameter id"
+    assert issue.severity is Severity.HIGH
+    assert issue.evidence is not None
+    assert "UNION query" in issue.evidence
+    assert [t.name for t in found.technologies] == ["SQLite"]
+
+
+def test_sqlmap_that_tested_and_found_nothing_is_clean() -> None:
+    assert parsed("sqlmap_text", "sqlmap-clean.txt").is_empty()
+
+
+@pytest.mark.parametrize(
+    ("output", "said"),
+    [
+        (b"[11:00:00] [CRITICAL] unable to connect to the target URL\n", "unable to connect"),
+        (b"hello", "not a sqlmap report"),
+    ],
+)
+def test_sqlmap_that_could_not_test_is_not_a_clean_result(output: bytes, said: str) -> None:
+    with pytest.raises(ParseError, match=said):
+        parse_output("sqlmap_text", "c.sqlmap", output)
+
+
+def test_sqlmap_reads_a_custom_place() -> None:
+    output = b"Parameter: JSON id ((custom) POST)\n    Type: error-based\n"
+    with pytest.raises(ParseError):
+        parse_output("sqlmap_text", "c.sqlmap", b"Parameter nothing")
+    found = parse_output("sqlmap_text", "c.sqlmap", output)
+    assert found.issues[0].title == "SQL injection in the (custom) POST parameter JSON id"
+    assert found.technologies == []
