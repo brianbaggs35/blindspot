@@ -131,6 +131,37 @@ describe("the agents card on a pentest", () => {
     expect(wrapper.text()).not.toContain("Watch it live");
   });
 
+  it("warns that nothing is being tested until agents are deployed on a running pentest", async () => {
+    serve("running", []);
+    const mounted = await mountWithApp(AgentsCard, "/", {
+      pentestId: PENTEST,
+      pentestStatus: "running",
+    });
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain("nothing is being tested yet");
+    const links = mounted.wrapper.findAll("a").map((one) => one.attributes("href"));
+    expect(links).toContain(`/pentests/${PENTEST}/agents?deploy=1`);
+
+    const read = await mountWithApp(
+      AgentsCard,
+      "/",
+      { pentestId: PENTEST, pentestStatus: "running" },
+      { user: viewer },
+    );
+    await flushPromises();
+    expect(read.wrapper.text()).toContain("nothing is being tested yet");
+    const theirs = read.wrapper.findAll("a").map((one) => one.attributes("href"));
+    expect(theirs).not.toContain(`/pentests/${PENTEST}/agents?deploy=1`);
+  });
+
+  it("says why a mission stopped", async () => {
+    serve("stopped", [
+      { ...mission, status: "stopped", stop_reason: "No model is set for test agents" },
+    ]);
+    const wrapper = await card();
+    expect(wrapper.get("[data-test=stop-reason]").text()).toBe("No model is set for test agents");
+  });
+
   it("counts several missions", async () => {
     serve("completed", [
       { ...mission, status: "completed" },

@@ -1330,3 +1330,22 @@ def test_a_resolver_type_exists_for_the_tests() -> None:
     assert Resolver  # the engine takes the guard's resolver, so tests never touch real DNS
     assert Turn(done()).spend == Spend()
     assert MissionEngine
+
+
+async def test_a_mission_works_in_the_order_set_for_the_methodology(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    order = {
+        "categories": ["WSTG-CONF"],
+        "tests": {"WSTG-CONF": [OTHER_TEST, HEADERS_TEST]},
+    }
+    assert admin.put("/api/methodologies/wstg/order", json=order).status_code == 200
+    engine, brain, _runner, mission_id, _made = await setup(
+        admin, sessions, {}, only=(HEADERS_TEST, OTHER_TEST, "WSTG-INFO-01")
+    )
+    await engine.run(mission_id)
+    assert [context.brief.test_id for context in brain.asked] == [
+        OTHER_TEST,
+        HEADERS_TEST,
+        "WSTG-INFO-01",
+    ]

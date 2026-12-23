@@ -350,6 +350,22 @@ class PlaybookOverride(Base):
     )
 
 
+class MethodologyOrder(Base):
+    """The order an administrator chose for the agents to work through a methodology, instead of
+    the checklist's own (see `app.methodology.order`)."""
+
+    __tablename__ = "methodology_order"
+
+    methodology_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey(METHODOLOGY_ID, ondelete="CASCADE"), primary_key=True
+    )
+    sequence: Mapped[Any] = mapped_column(JSONB)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, default=None)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, server_default=func.now()
+    )
+
+
 class PentestStatus(StrEnum):
     """Where a pentest is in its life. Only `draft` is used until the authorization gate arrives."""
 

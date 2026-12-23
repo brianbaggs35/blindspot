@@ -245,6 +245,8 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("GET", "/api/methodologies/{methodology_id}/tests/{test_id}"): "user",
         ("PUT", "/api/methodologies/{methodology_id}/tests/{test_id}/playbook"): "admin",
         ("DELETE", "/api/methodologies/{methodology_id}/tests/{test_id}/playbook"): "admin",
+        ("GET", "/api/methodologies/{methodology_id}/order"): "user",
+        ("PUT", "/api/methodologies/{methodology_id}/order"): "admin",
         ("GET", "/api/methodologies/{methodology_id}/updates"): "admin",
         ("POST", "/api/methodologies/{methodology_id}/updates"): "admin",
         ("GET", "/api/pentests"): "user",

@@ -61,6 +61,25 @@ class MethodologyDetail(MethodologyOut):
     category_list: list[CategoryOut]
 
 
+class OrderedTest(BaseModel):
+    id: str
+    name: str
+
+
+class OrderedCategory(BaseModel):
+    id: str
+    name: str
+    tests: list[OrderedTest]
+
+
+class OrderOut(BaseModel):
+    """The categories and their tests in the order the agents work through them. `changed` says
+    it is not the checklist's own."""
+
+    changed: bool
+    categories: list[OrderedCategory]
+
+
 class TestDetail(BaseModel):
     """One test with its playbook."""
 

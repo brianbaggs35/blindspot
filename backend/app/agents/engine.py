@@ -69,6 +69,7 @@ from app.db.models import (
 from app.errors import AppError
 from app.findings.agent import record as record_findings
 from app.findings.schemas import Verification
+from app.methodology.order import in_order, load_order
 from app.methodology.spec import RISK_ORDER, RiskClass, Test
 from app.pentests.checklist import rows_of, snapshot
 from app.pentests.scope import CompiledScope
@@ -111,7 +112,8 @@ async def plan_for(
     limit = RiskClass(pentest.rules["max_risk"])
     if max_risk is not None and RISK_ORDER.index(max_risk) < RISK_ORDER.index(limit):
         limit = max_risk
-    spec = await snapshot(session, pentest)
+    order = await load_order(session, pentest.methodology_id)
+    spec = in_order(await snapshot(session, pentest), order)
     checks = await rows_of(session, pentest.id)
     return plan_mission(spec, checks, list(pentest.features), limit, only), limit
 
