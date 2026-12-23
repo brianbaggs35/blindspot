@@ -44,6 +44,7 @@ router = APIRouter(prefix="/api", tags=["missions"])
 
 LIVE = ("pending", "running", "paused", "cancelling", "stopped")
 MAX_EVENTS = 500
+NOT_RUNNING = "The pentest is not running"
 
 
 def _runner(request: Request) -> MissionSupervisor:
@@ -110,7 +111,7 @@ async def _startable(session: AsyncSession, pentest_id: uuid.UUID) -> Pentest:
         raise AppError(
             409,
             "pentest_not_running",
-            "The pentest is not running",
+            NOT_RUNNING,
             "Authorize and start the pentest first. Agents only work on a running pentest.",
         )
     return pentest
@@ -306,7 +307,7 @@ async def resume_mission(
     if mission.status not in ("paused", "stopped"):
         raise AppError(409, "not_resumable", "This mission is not paused or stopped")
     if pentest.status != PentestStatus.RUNNING.value:
-        raise AppError(409, "pentest_not_running", "The pentest is not running")
+        raise AppError(409, "pentest_not_running", NOT_RUNNING)
     if await review_waiting(session, mission.id) is not None:
         raise AppError(
             409,
@@ -341,7 +342,7 @@ async def approve_review(
     if category is None or mission.status not in ("paused", "stopped"):
         raise AppError(409, "no_review", "No category is waiting for a review")
     if pentest.status != PentestStatus.RUNNING.value:
-        raise AppError(409, "pentest_not_running", "The pentest is not running")
+        raise AppError(409, "pentest_not_running", NOT_RUNNING)
     category.outcome = {**cast("dict[str, Any]", category.outcome), "review": REVIEW_APPROVED}
     emit(
         session,
