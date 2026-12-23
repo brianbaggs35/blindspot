@@ -53,7 +53,10 @@ const meters = computed(() => {
 });
 
 const pausable = computed(() => props.mission.status === "running");
-const resumable = computed(() => ["paused", "stopped"].includes(props.mission.status));
+// A mission held for a review is carried on by approving it, not by resuming.
+const resumable = computed(
+  () => ["paused", "stopped"].includes(props.mission.status) && !props.mission.review,
+);
 const cancellable = computed(
   () => !FINISHED.has(props.mission.status) && props.mission.status !== "cancelling",
 );

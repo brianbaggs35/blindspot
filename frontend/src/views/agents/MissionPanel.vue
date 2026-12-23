@@ -12,6 +12,7 @@ import {
 import { api, describe } from "../../api/client";
 import type { Mission, MissionEvent, MissionStep, MissionTask } from "../../api/types";
 import { formatWhen } from "../../format";
+import ReviewCard from "../mission/ReviewCard.vue";
 
 const props = defineProps<{ pentestId: string; missionId: string; canEdit: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -137,7 +138,7 @@ const budget = computed(() => mission.value?.budget);
             Pause
           </v-btn>
           <v-btn
-            v-if="mission.status === 'paused' || mission.status === 'stopped'"
+            v-if="(mission.status === 'paused' || mission.status === 'stopped') && !mission.review"
             color="primary"
             variant="flat"
             :prepend-icon="mdiPlay"
@@ -162,6 +163,16 @@ const budget = computed(() => mission.value?.budget);
       <p v-if="commander?.summary" class="text-body-2 text-medium-emphasis mb-3">
         {{ commander.summary }}
       </p>
+
+      <ReviewCard
+        v-if="mission.review"
+        :pentest-id="pentestId"
+        :category="mission.review"
+        :tasks="tasks"
+        :can-edit="canEdit"
+        :busy="busy"
+        @approve="send('review/approve')"
+      />
 
       <v-card v-if="waiting.length > 0" border class="mb-4" aria-label="Steps waiting for approval">
         <v-card-item

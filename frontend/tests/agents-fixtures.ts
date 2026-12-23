@@ -164,6 +164,7 @@ export function mission(changes: Partial<Mission> = {}): Mission {
     plan: { runs: 2, skipped: 1, max_risk: "active" },
     prompts: { "test-agent": 0, verifier: 0 },
     stop_reason: "",
+    review: null,
     started_at: "2026-11-25T10:00:00Z",
     finished_at: null,
     created_at: "2026-11-25T10:00:00Z",
@@ -264,3 +265,37 @@ export function preview(changes: Partial<MissionPreview> = {}): MissionPreview {
     ...changes,
   };
 }
+
+/** A mission held after its Configuration category, which found one thing in two tests. */
+export const reviewTasks: MissionTask[] = [
+  task(),
+  task({
+    id: "t-2",
+    parent_id: "t-1",
+    kind: "category",
+    ref: "WSTG-CONF",
+    name: "Configuration",
+    status: "done",
+    outcome: { counts: { done: 2 }, findings: 1, review: "waiting" },
+  }),
+  task({
+    id: "t-3",
+    parent_id: "t-2",
+    kind: "test",
+    ref: "WSTG-CONF-01",
+    name: "Network configuration",
+    status: "done",
+    summary: "Port 8080 is open.",
+    outcome: { status: "finding", findings: [] },
+  }),
+  task({
+    id: "t-4",
+    parent_id: "t-2",
+    kind: "test",
+    ref: "WSTG-CONF-06",
+    name: "HTTP methods",
+    status: "skipped",
+    summary: "",
+    outcome: null,
+  }),
+];

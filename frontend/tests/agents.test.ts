@@ -106,6 +106,12 @@ describe("agents helpers", () => {
       "Mission paused. Paused by a person.",
     );
     expect(say("mission_paused")).toBe("Mission paused.");
+    expect(say("review_needed", { category: "WSTG-INFO" })).toBe(
+      "WSTG-INFO is finished and waits for your review.",
+    );
+    expect(say("review_approved", { category: "WSTG-INFO", by: "brian" })).toBe(
+      "The results of WSTG-INFO were approved by brian.",
+    );
     expect(say("mission_resumed")).toBe("Mission resumed.");
     expect(say("mission_cancelling")).toBe("Mission is being cancelled.");
     expect(say("mission_cancelled")).toBe("Mission cancelled.");
