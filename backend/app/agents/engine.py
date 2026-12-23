@@ -71,7 +71,7 @@ from app.findings.agent import record as record_findings
 from app.findings.schemas import Verification
 from app.methodology.order import in_order, load_order
 from app.methodology.spec import RISK_ORDER, RiskClass, Test
-from app.pentests.checklist import rows_of, snapshot
+from app.pentests.checklist import effective_snapshot, rows_of
 from app.pentests.scope import CompiledScope
 from app.results.service import Run, record_result, summary_of
 from app.source.ai import code_notes, consent_given
@@ -113,7 +113,7 @@ async def plan_for(
     if max_risk is not None and RISK_ORDER.index(max_risk) < RISK_ORDER.index(limit):
         limit = max_risk
     order = await load_order(session, pentest.methodology_id)
-    spec = in_order(await snapshot(session, pentest), order)
+    spec = in_order(await effective_snapshot(session, pentest), order)
     checks = await rows_of(session, pentest.id)
     return plan_mission(spec, checks, list(pentest.features), limit, only), limit
 
@@ -509,7 +509,7 @@ class MissionEngine:
             task = await required(session, MissionTask, task_id)
             mission = await required(session, Mission, mission_id)
             pentest = await required(session, Pentest, mission.pentest_id)
-            found = (await snapshot(session, pentest)).find(task.ref)
+            found = (await effective_snapshot(session, pentest)).find(task.ref)
             if found is None:
                 task.status = "failed"
                 task.summary = "The test is not in the methodology snapshot."

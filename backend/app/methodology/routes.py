@@ -7,7 +7,7 @@ from typing import Annotated, cast
 
 import httpx2
 from fastapi import APIRouter, Depends, Query, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.adapters.factory import HttpClientFactoryDep
@@ -15,10 +15,11 @@ from app.auth import audit
 from app.auth.deps import Admin, SignedIn
 from app.config import get_settings
 from app.db.base import utc_now
-from app.db.models import Methodology, MethodologyVersion, PlaybookOverride
+from app.db.models import Methodology, MethodologyVersion, Pentest, PlaybookOverride
 from app.db.session import SessionDep
 from app.errors import AppError
 from app.methodology.build import PackError
+from app.methodology.diff import diff_specs, is_older, unversioned_hash
 from app.methodology.order import Order, changes, check, in_order, load_order, save_order
 from app.methodology.packs import (
     WSTG_UPSTREAM,
@@ -50,11 +51,11 @@ from app.methodology.store import (
     Stored,
     add_missing,
     add_snapshot,
-    diff_specs,
     overrides,
     stored,
     with_overrides,
 )
+from app.tools.registry import load_registry
 
 router = APIRouter(prefix="/api", tags=["methodologies"])
 
@@ -289,6 +290,18 @@ async def get_test(
     return _test_of(found, await _effective(session, found), test_id)
 
 
+async def _check_tools(session: AsyncSession, found: Stored, names: list[str]) -> None:
+    """Refuse a playbook that names a tool nobody has heard of, or one tool twice. A tool the
+    methodology itself names is allowed: it may not be installed here."""
+    registry = await load_registry(session)
+    named = {name for test in found.spec.tests() for name in test.playbook.tools}
+    unknown = [name for name in names if registry.get(name) is None and name not in named]
+    if unknown:
+        raise AppError(422, "unknown_tool", f"There is no tool called {', '.join(unknown)}")
+    if len(set(names)) != len(names):
+        raise AppError(422, "tool_twice", "A tool is listed twice")
+
+
 @router.put("/methodologies/{methodology_id}/tests/{test_id}/playbook")
 async def replace_playbook(
     methodology_id: str,
@@ -304,6 +317,7 @@ async def replace_playbook(
     found = await _stored(session, methodology_id)
     if found.spec.find(test_id) is None:
         raise AppError(404, "not_found", "There is no such test")
+    await _check_tools(session, found, body.tools)
     row = await session.get(PlaybookOverride, (methodology_id, test_id))
     if row is None:
         row = PlaybookOverride(methodology_id=methodology_id, test_id=test_id)
@@ -383,6 +397,50 @@ async def _candidate(
         raise AppError(422, "pack_invalid", str(error)) from None
 
 
+def _review_hash(spec: MethodologySpec, source: UpdateSource) -> str:
+    """What names the candidate that was reviewed. An upstream checklist is labelled with today,
+    so its label is left out: reviewing before midnight and applying after it is the same update."""
+    return unversioned_hash(spec) if source == "upstream" else spec.content_hash()
+
+
+async def _offered(
+    found: Stored, source: UpdateSource, folder: Path, factory: Callable[[], httpx2.AsyncClient]
+) -> MethodologySpec:
+    """The candidate, keeping the version label in use when the label is all that would change on
+    a checklist from upstream."""
+    candidate = await _candidate(found, source, folder, factory)
+    if source == "upstream" and unversioned_hash(candidate) == unversioned_hash(found.spec):
+        return candidate.model_copy(update={"version": found.spec.version})
+    return candidate
+
+
+def _location(found: Stored, source: UpdateSource, folder: Path) -> str:
+    if source == "upstream":
+        return WSTG_UPSTREAM
+    if found.row.origin == "bundled":
+        return "the copy that ships with this release"
+    return str(folder / found.row.id)
+
+
+async def _earlier_version(
+    session: AsyncSession, found: Stored, candidate: MethodologySpec
+) -> int | None:
+    """The newest version before the one in use that says the same as the candidate."""
+    rows = await session.scalars(
+        select(MethodologyVersion)
+        .where(
+            MethodologyVersion.methodology_id == found.row.id,
+            MethodologyVersion.number != found.version.number,
+        )
+        .order_by(MethodologyVersion.number.desc())
+    )
+    wanted = unversioned_hash(candidate)
+    for row in rows:
+        if unversioned_hash(MethodologySpec.model_validate(row.spec)) == wanted:
+            return row.number
+    return None
+
+
 @router.get("/methodologies/{methodology_id}/updates")
 async def check_for_update(
     methodology_id: str,
@@ -395,14 +453,31 @@ async def check_for_update(
     """What an update would change, without applying it. `source` is where the methodology came
     from (the app's own copy, or its pack folder) or, for WSTG, the upstream checklist."""
     found = await _stored(session, methodology_id)
-    candidate = await _candidate(found, source, folder, factory)
+    candidate = await _offered(found, source, folder, factory)
+    difference = diff_specs(found.spec, candidate)
+    replaced = await overrides(session, methodology_id)
+    for test in (*difference.changed, *difference.removed):
+        test.own_playbook = test.id in replaced
+    changed = not difference.is_empty
+    pentests = await session.scalar(
+        select(func.count()).select_from(Pentest).where(Pentest.methodology_id == methodology_id)
+    )
     return UpdateCheck(
         source=source,
+        location=_location(found, source, folder),
         current_hash=found.version.content_hash,
-        candidate_hash=candidate.content_hash(),
+        current_label=found.version.label,
+        current_number=found.version.number,
+        current_source=found.version.source,
+        current_tests=len(found.spec.tests()),
+        candidate_hash=_review_hash(candidate, source),
         candidate_label=candidate.version,
-        changed=candidate.content_hash() != found.version.content_hash,
-        diff=diff_specs(found.spec, candidate),
+        candidate_tests=len(candidate.tests()),
+        changed=changed,
+        restores=await _earlier_version(session, found, candidate) if changed else None,
+        older=is_older(candidate.version, found.version.label),
+        pentests=pentests or 0,
+        diff=difference,
     )
 
 
@@ -417,11 +492,19 @@ async def apply_update(
     folder: PacksDir,
     factory: HttpClientFactoryDep,
 ) -> MethodologyOut:
-    """Apply the update that was reviewed. If what is on offer has changed since, nothing is
-    applied and the administrator sees the new diff first."""
+    """Apply the update that was reviewed. If what is on offer, or what is in use, has changed
+    since, nothing is applied and the administrator sees the new changes first."""
+    # One update at a time: the next one is checked against what this one leaves.
+    await session.get(Methodology, methodology_id, with_for_update=True)
     found = await _stored(session, methodology_id)
-    candidate = await _candidate(found, body.source, folder, factory)
-    if candidate.content_hash() != body.candidate_hash:
+    if found.version.content_hash != body.current_hash:
+        raise AppError(
+            409,
+            "current_changed",
+            "The version in use changed since you reviewed the update. Check again.",
+        )
+    candidate = await _offered(found, body.source, folder, factory)
+    if _review_hash(candidate, body.source) != body.candidate_hash:
         raise AppError(
             409, "candidate_changed", "The update changed since you reviewed it. Check again."
         )

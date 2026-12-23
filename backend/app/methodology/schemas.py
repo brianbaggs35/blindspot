@@ -5,8 +5,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.methodology.diff import SpecDiff
 from app.methodology.spec import RiskClass, Strict, Tag, Test, ToolId
-from app.methodology.store import Origin, SpecDiff
+from app.methodology.store import Origin
 
 UpdateSource = Literal["origin", "upstream"]
 
@@ -108,10 +109,24 @@ class UpdateCheck(BaseModel):
     """What applying an update would change. Nothing is applied by looking."""
 
     source: str
+    # Where the candidate was read from, in words: an address, a folder or the release.
+    location: str
     current_hash: str
+    current_label: str
+    current_number: int
+    # Where the version in use came from: "bundled", "folder" or "upstream".
+    current_source: str
+    current_tests: int
     candidate_hash: str
     candidate_label: str
+    candidate_tests: int
     changed: bool
+    # The earlier version the candidate is the same as, when applying it would go back to it.
+    restores: int | None
+    # Whether the candidate is dated before the version in use.
+    older: bool
+    # Pentests already created, which keep the version they started with.
+    pentests: int
     diff: SpecDiff
 
 
@@ -120,6 +135,8 @@ class ApplyIn(Strict):
 
     source: UpdateSource = "origin"
     candidate_hash: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+    # The version in use that the changes were shown against.
+    current_hash: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
 
 
 class ReloadOut(BaseModel):

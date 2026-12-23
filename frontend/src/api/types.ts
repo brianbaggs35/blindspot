@@ -243,22 +243,71 @@ export interface TestDetail {
   test: MethodologyTest;
 }
 
+/** A value on one side of a change: text, a list, or nothing. */
+export type DiffValue = string | string[] | null;
+
+export interface FieldChange {
+  field: string;
+  before: DiffValue;
+  after: DiffValue;
+}
+
+export interface TestDiff {
+  id: string;
+  name: string;
+  category: string;
+  changes: FieldChange[];
+  own_playbook: boolean;
+}
+
+export interface CategoryRef {
+  id: string;
+  name: string;
+  tests: number;
+}
+
+export interface CategoryChange {
+  id: string;
+  name: string;
+  changes: FieldChange[];
+}
+
 export interface SpecDiff {
-  added: string[];
-  removed: string[];
-  changed: { id: string; fields: string[] }[];
-  categories_added: string[];
-  categories_removed: string[];
-  details_changed: string[];
+  details: FieldChange[];
+  categories_added: CategoryRef[];
+  categories_removed: CategoryRef[];
+  categories_changed: CategoryChange[];
+  added: TestDiff[];
+  removed: TestDiff[];
+  changed: TestDiff[];
+  category_order: FieldChange | null;
+  test_order: FieldChange[];
 }
 
 export interface UpdateCheck {
   source: string;
+  location: string;
   current_hash: string;
+  current_label: string;
+  current_number: number;
+  current_source: string;
+  current_tests: number;
   candidate_hash: string;
   candidate_label: string;
+  candidate_tests: number;
   changed: boolean;
+  restores: number | null;
+  older: boolean;
+  pentests: number;
   diff: SpecDiff;
+}
+
+/** A tool as the registry lists it. */
+export interface ToolSummary {
+  id: string;
+  name: string;
+  risk: string;
+  explain: string;
 }
 
 export interface ReloadResult {

@@ -119,14 +119,14 @@ def assemble(
         raise PackError(f"The methodology is not valid: {describe(error)}") from None
 
 
-def _risk_of_steps(playbook: Playbook) -> RiskClass:
+def risk_of_steps(playbook: Playbook) -> RiskClass:
     """The highest class of step a playbook lists."""
     if playbook.intrusive_steps:
         return RiskClass.INTRUSIVE
     return RiskClass.ACTIVE if playbook.active_steps else RiskClass.SAFE
 
 
-def _at_least(risk: RiskClass, floor: RiskClass) -> RiskClass:
+def at_least(risk: RiskClass, floor: RiskClass) -> RiskClass:
     return max(risk, floor, key=RISK_ORDER.index)
 
 
@@ -141,7 +141,7 @@ def _test(
     risk = test.risk_class or (entry.risk if entry else RiskClass.ACTIVE)
     playbook = authored.get(test.id)
     if playbook is not None:
-        risk = _at_least(risk, _risk_of_steps(playbook))
+        risk = at_least(risk, risk_of_steps(playbook))
     else:
         playbook = generated_playbook(
             category_id=category_id,
