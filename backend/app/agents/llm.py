@@ -20,6 +20,7 @@ from typing import Annotated
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent
+from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 from sqlalchemy import select
@@ -156,6 +157,29 @@ Did the replay confirm the claim?
 """
 
 
+# What a provider answers when the request itself is the trouble, so another test may still pass.
+ONE_REQUEST_AT_FAULT = frozenset({400, 413, 422})
+
+
+def _unavailable(error: ModelAPIError) -> Exception:
+    """A provider that cannot be reached, or refuses every call (a wrong key, no credit, too many
+    requests), stops the mission: going on would mark each remaining test blocked. A refusal of
+    this one request is left as it is and costs only its own test."""
+    status = error.status_code if isinstance(error, ModelHTTPError) else None
+    if status in ONE_REQUEST_AT_FAULT:
+        return error
+    title = (
+        "The AI provider could not be reached."
+        if status is None
+        else f"The AI provider answered with status {status}."
+    )
+    return AppError(
+        502,
+        "model_unavailable",
+        f"{title} Check it on the AI providers page, then resume the mission.",
+    )
+
+
 @dataclass(frozen=True)
 class Chosen:
     """The model a role is set to use."""
@@ -290,7 +314,10 @@ class PydanticBrain:
             settings = cache_settings(ProviderKind(chosen.provider.kind), cache_key)
             if temperature is not None:
                 settings["temperature"] = temperature
-            result = await make(model, settings, instructions).run(prompt)
+            try:
+                result = await make(model, settings, instructions).run(prompt)
+            except ModelAPIError as error:
+                raise _unavailable(error) from error
         usage = usage_of(result.usage)
         async with self.sessions.begin() as session:
             entry = record_usage(

@@ -58,6 +58,7 @@ export const AUDIT_ACTIONS: ReadonlyMap<string, string> = new Map(
     "mission.deny": "Denied an agent's step",
     "mission.pause": "Paused the agents",
     "mission.resume": "Resumed the agents",
+    "mission.review_approve": "Approved a category's results",
     "mission.start": "Deployed agents",
     "pentest.account.add": "Added a test account to a pentest",
     "pentest.account.change": "Changed a pentest's test account",

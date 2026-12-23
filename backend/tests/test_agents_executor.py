@@ -319,3 +319,15 @@ async def test_a_tool_with_no_parser_is_not_reported_as_finding_nothing(
     assert done.raw == "words"
     assert done.result is not None
     assert summarize(done.result) == [NOT_READ]
+
+
+async def test_the_tools_that_cannot_run_here_are_named_with_the_reason(
+    sessions: Sessions,
+) -> None:
+    tools = [TOOLS["c.nmap"], TOOLS["b.headers"]]
+    assert await executor(sessions).unavailable(tools) == {}
+    missing = await executor(sessions, probe=Probe(found=False)).unavailable(tools)
+    assert list(missing) == ["c.nmap"]  # what is built in always runs
+    assert "not found" in missing["c.nmap"]
+    nowhere = await executor(sessions, local=None).unavailable(tools)
+    assert nowhere == {"c.nmap": NO_RUNNER}

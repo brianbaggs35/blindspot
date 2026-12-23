@@ -128,6 +128,9 @@ class Runner:
 
     scopes: list[CompiledScope] = field(default_factory=list[CompiledScope])
 
+    async def unavailable(self, tools: list[Tool]) -> dict[str, str]:
+        return {}
+
     async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution:
         self.scopes.append(scope)
         self.ran.append((tool.manifest.id, call.targets))
@@ -169,12 +172,14 @@ async def start_mission(
     made: dict[str, Any],
     only: tuple[str, ...] | None = (HEADERS_TEST,),
     budget: Budget | None = None,
+    *,
+    review: bool = False,
 ) -> uuid.UUID:
     """A mission for the pentest in which only the named tests are left to run."""
     async with sessions.begin() as session:
         pentest = await session.get(Pentest, uuid.UUID(made["id"]))
         assert pentest is not None
-        mission = await engine.create(session, pentest, budget or Budget(), None)
+        mission = await engine.create(session, pentest, budget or Budget(), None, review=review)
         await session.flush()
         if only is None:
             return mission.id
