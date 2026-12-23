@@ -451,6 +451,17 @@ describe("steering the mission", () => {
     expect(wrapper.find("[aria-label='Approve step 2']").exists()).toBe(true);
   });
 
+  it("approves a category that waits for a review, and offers no plain resume", async () => {
+    const { server, wrapper } = await open(undefined, {
+      mission: { ...mission, status: "paused", review: "WSTG-CONF" },
+    });
+    expect(wrapper.find("[data-test=review]").exists()).toBe(true);
+    expect(wrapper.findAll("button").some((one) => one.text() === "Resume")).toBe(false);
+    await click(wrapper, "Approve and continue");
+    await flushPromises();
+    expect(server.posts).toEqual([`${BASE}/review/approve`]);
+  });
+
   it("pauses a running mission, resumes a paused or stopped one, and cancels one that is not over", async () => {
     const { server, wrapper } = await open();
     expect(wrapper.findAll("button").some((one) => one.text() === "Resume")).toBe(false);

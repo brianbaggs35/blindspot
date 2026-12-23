@@ -269,6 +269,10 @@ export function describeEvent(event: MissionEvent): string {
       return "A test could not be done.";
     case "category_done":
       return "A category is finished.";
+    case "review_needed":
+      return `${word("category")} is finished and waits for your review.`;
+    case "review_approved":
+      return `The results of ${word("category")} were approved by ${word("by")}.`;
     case "step_started":
       return `Step ${count("seq")}: ${word("tool")} started.`;
     case "approval_needed":

@@ -684,6 +684,8 @@ export interface StartRequest {
   max_risk?: RiskClass;
   only?: string[];
   confirmed?: boolean;
+  /** Wait for a person's approval after each category. */
+  review?: boolean;
 }
 
 export interface Mission {
@@ -695,6 +697,8 @@ export interface Mission {
   plan: { runs?: number; skipped?: number; max_risk?: RiskClass };
   prompts: Record<string, number>;
   stop_reason: string;
+  /** The category that waits for a person to look at its results, when one does. */
+  review: string | null;
   started_at: string | null;
   finished_at: string | null;
   created_at: string;

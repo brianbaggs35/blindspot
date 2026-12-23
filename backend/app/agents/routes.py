@@ -8,13 +8,14 @@ again before it runs.
 """
 
 import uuid
+from collections.abc import Sequence
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, BackgroundTasks, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.agents.engine import REVIEW_APPROVED, WAITING, plan_for, review_waiting
+from app.agents.engine import REVIEW_APPROVED, WAITING, plan_for, review_waiting, waiting_reviews
 from app.agents.plan import summarize
 from app.agents.schemas import (
     EventOut,
@@ -181,6 +182,13 @@ async def start_mission(
     return MissionOut.of(mission)
 
 
+async def _shown(session: AsyncSession, missions: Sequence[Mission]) -> list[MissionOut]:
+    """Missions as they are told: one that is held says which category waits for a review."""
+    held = [one.id for one in missions if one.status in ("paused", "stopped")]
+    waiting = await waiting_reviews(session, held)
+    return [MissionOut.of(one, waiting.get(one.id)) for one in missions]
+
+
 @router.get("/pentests/{pentest_id}/missions")
 async def list_missions(pentest_id: uuid.UUID, _who: SignedIn, session: SessionDep) -> MissionList:
     """The pentest's missions, newest first."""
@@ -190,7 +198,7 @@ async def list_missions(pentest_id: uuid.UUID, _who: SignedIn, session: SessionD
         .where(Mission.pentest_id == pentest_id)
         .order_by(Mission.created_at.desc(), Mission.id.desc())
     )
-    return MissionList(missions=[MissionOut.of(one) for one in rows])
+    return MissionList(missions=await _shown(session, rows.all()))
 
 
 @router.get("/pentests/{pentest_id}/missions/{mission_id}")
@@ -205,7 +213,8 @@ async def get_mission(
         .where(MissionTask.mission_id == mission_id)
         .order_by(MissionTask.phase, MissionTask.position, MissionTask.created_at)
     )
-    return MissionDetail(mission=MissionOut.of(mission), tasks=[TaskOut.of(t) for t in tasks])
+    (shown,) = await _shown(session, [mission])
+    return MissionDetail(mission=shown, tasks=[TaskOut.of(t) for t in tasks])
 
 
 @router.get("/pentests/{pentest_id}/missions/{mission_id}/steps")
@@ -329,12 +338,19 @@ async def approve_review(
     ensure_editable(pentest)
     mission = await _mission(session, pentest_id, mission_id)
     category = await review_waiting(session, mission.id)
-    if category is None or mission.status != "paused":
+    if category is None or mission.status not in ("paused", "stopped"):
         raise AppError(409, "no_review", "No category is waiting for a review")
     if pentest.status != PentestStatus.RUNNING.value:
         raise AppError(409, "pentest_not_running", "The pentest is not running")
     category.outcome = {**cast("dict[str, Any]", category.outcome), "review": REVIEW_APPROVED}
-    emit(session, mission.id, "review_approved", category.id, by=who.user.username)
+    emit(
+        session,
+        mission.id,
+        "review_approved",
+        category.id,
+        by=who.user.username,
+        category=category.ref,
+    )
     runner.engine.resume(session, mission)
     audit.record(
         session,

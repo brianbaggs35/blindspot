@@ -36,6 +36,7 @@ const mission = {
   updated_at: "2026-11-29T09:30:00Z",
   spent_usd: "1.5",
   stop_reason: "",
+  review: null,
 };
 
 export const busy = {

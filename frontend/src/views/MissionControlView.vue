@@ -15,6 +15,7 @@ import MissionFeed from "./mission/MissionFeed.vue";
 import MissionNow from "./mission/MissionNow.vue";
 import MissionPlan from "./mission/MissionPlan.vue";
 import MissionStatus from "./mission/MissionStatus.vue";
+import ReviewCard from "./mission/ReviewCard.vue";
 
 // Mission control: one mission, followed live. Anyone signed in can watch; an administrator can
 // also approve or deny a step, pause, resume or cancel, and stop every tool with the kill switch.
@@ -100,6 +101,15 @@ const releasing = ref(false);
           :can-edit="auth.isAdmin"
           :busy="busy"
           @act="control.act($event)"
+        />
+        <ReviewCard
+          v-if="mission.review"
+          :pentest-id="pentestId"
+          :category="mission.review"
+          :tasks="tasks"
+          :can-edit="auth.isAdmin"
+          :busy="busy"
+          @approve="control.act('review/approve')"
         />
         <MissionApprovals
           v-if="waiting.length > 0"

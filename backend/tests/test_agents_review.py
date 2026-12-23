@@ -119,6 +119,9 @@ def test_the_review_is_approved_from_the_api(admin: TestClient) -> None:
         tasks = detail(admin, made, mission)["tasks"]
         waiting = [t["ref"] for t in tasks if (t["outcome"] or {}).get("review") == "waiting"]
         assert waiting == ["WSTG-INFO"]
+        assert detail(admin, made, mission)["mission"]["review"] == "WSTG-INFO"
+        listed = admin.get(base(made)).json()["missions"]
+        assert [one["review"] for one in listed] == ["WSTG-INFO"]
 
         approved = admin.post(f"{url}/review/approve")
         assert (approved.status_code, approved.json()["status"]) == (200, "running")
