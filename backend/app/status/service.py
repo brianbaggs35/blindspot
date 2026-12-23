@@ -33,6 +33,7 @@ LIVE_MISSIONS = ("pending", "running", "paused", "cancelling")
 SOCKET_SECONDS = 2.0
 DISK_WARNING_PERCENT = 90
 CERTIFICATE_WARNING_DAYS = 14
+TOOLS_PAGE = "/tools"
 PACKAGES = (
     ("FastAPI", "fastapi"),
     ("Uvicorn", "uvicorn"),
@@ -175,7 +176,7 @@ async def launcher_component(socket_path: str) -> Component:
             name=name,
             state=State.OFF,
             summary="No launcher is set up, so no tool can run inside this server.",
-            href="/tools",
+            href=TOOLS_PAGE,
         )
     up = await _answers(socket_path)
     return Component(
@@ -183,7 +184,7 @@ async def launcher_component(socket_path: str) -> Component:
         name=name,
         state=State.OK if up else State.DOWN,
         summary="Ready to run tools." if up else "The launcher does not answer.",
-        href="/tools",
+        href=TOOLS_PAGE,
     )
 
 
@@ -194,7 +195,7 @@ def docker_component(docker_host: str, probe: Probe) -> Component:
         state, summary = State.OK, "Connected."
     else:
         state, summary = State.DOWN, found.note
-    return Component(id="docker", name="Docker", state=state, summary=summary, href="/tools")
+    return Component(id="docker", name="Docker", state=state, summary=summary, href=TOOLS_PAGE)
 
 
 async def agents_component(session: AsyncSession, running: Running) -> Component:
@@ -301,7 +302,7 @@ async def tools_component(session: AsyncSession, probe: Probe) -> Component:
             Fact(label="Cannot run", value=str(broken)),
             Fact(label="Switched off", value=str(off)),
         ],
-        href="/tools",
+        href=TOOLS_PAGE,
     )
 
 
