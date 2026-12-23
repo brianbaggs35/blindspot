@@ -41,6 +41,7 @@ FILES = {
     "syft_json": "syft.json",
     "grype_json": "grype.json",
     "checkov_json": "checkov.json",
+    "sqlmap_text": "sqlmap.txt",
 }
 TOKEN = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
 

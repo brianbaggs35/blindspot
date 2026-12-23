@@ -132,6 +132,7 @@ def test_every_parser_belongs_to_a_bundled_tool() -> None:
         "p.testssl",
         "o.nikto",
         "c.nuclei",
+        "c.sqlmap",
         "p.pd",
         "o.wapiti",
         "o.zap",
