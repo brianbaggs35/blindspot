@@ -19,7 +19,7 @@ import asyncio
 import json
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -1082,6 +1082,20 @@ async def review_waiting(session: AsyncSession, mission_id: uuid.UUID) -> Missio
             MissionTask.outcome["review"].astext == REVIEW_WAITING,
         )
     )
+
+
+async def waiting_reviews(
+    session: AsyncSession, mission_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """For each of these missions that waits for a review, the category that waits."""
+    rows = await session.execute(
+        select(MissionTask.mission_id, MissionTask.ref).where(
+            MissionTask.mission_id.in_(mission_ids),
+            MissionTask.kind == "category",
+            MissionTask.outcome["review"].astext == REVIEW_WAITING,
+        )
+    )
+    return dict(rows.tuples().all())
 
 
 async def _next_up(session: AsyncSession, category: MissionTask) -> MissionTask | None:

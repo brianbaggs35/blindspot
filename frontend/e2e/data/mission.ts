@@ -27,6 +27,7 @@ export const mission = {
   plan: { runs: 2, skipped: 0, max_risk: "active" },
   prompts: {},
   stop_reason: "",
+  review: null,
   started_at: "2026-11-29T09:00:00Z",
   finished_at: null,
   created_at: "2026-11-29T08:59:00Z",

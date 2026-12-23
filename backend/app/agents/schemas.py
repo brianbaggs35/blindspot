@@ -47,12 +47,14 @@ class MissionOut(BaseModel):
     plan: dict[str, Any]
     prompts: dict[str, int]
     stop_reason: str
+    # The category that waits for a person to look at its results, when one does.
+    review: str | None = None
     started_at: datetime | None
     finished_at: datetime | None
     created_at: datetime
 
     @classmethod
-    def of(cls, row: Mission) -> MissionOut:
+    def of(cls, row: Mission, review: str | None = None) -> MissionOut:
         return cls(
             id=row.id,
             pentest_id=row.pentest_id,
@@ -62,6 +64,7 @@ class MissionOut(BaseModel):
             plan=row.plan,
             prompts=row.prompts,
             stop_reason=row.stop_reason,
+            review=review,
             started_at=row.started_at,
             finished_at=row.finished_at,
             created_at=row.created_at,

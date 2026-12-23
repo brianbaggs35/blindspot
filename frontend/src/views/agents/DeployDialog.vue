@@ -27,13 +27,14 @@ const picked = ref<string[]>([]);
 const budget = ref<Budget | null>(null);
 const preview = ref<MissionPreview | null>(null);
 const confirmed = ref(false);
+const pausing = ref(true);
 const busy = ref(false);
 const failure = ref("");
 
 const problem = computed(() => (budget.value ? budgetProblem(budget.value) : ""));
 
 function request(): StartRequest {
-  const body: StartRequest = { preset: preset.value };
+  const body: StartRequest = { preset: preset.value, review: pausing.value };
   if (picked.value.length > 0) body.only = picked.value;
   if (budget.value) body.budget = budget.value;
   return body;
@@ -42,6 +43,7 @@ function request(): StartRequest {
 async function begin() {
   step.value = "choose";
   confirmed.value = false;
+  pausing.value = true;
   failure.value = "";
   preview.value = null;
   picked.value = [...props.only];
@@ -162,6 +164,12 @@ async function start() {
             clearable
             density="comfortable"
           />
+          <v-checkbox
+            v-model="pausing"
+            label="Pause for my review after each category"
+            hint="The next category starts only after you approve the one before it."
+            persistent-hint
+          />
         </template>
 
         <template v-else-if="step === 'caps' && budget">
@@ -208,6 +216,13 @@ async function start() {
               model spend and {{ Math.round(preview.budget.seconds / 3600) }} hours.
             </li>
             <li v-if="running !== ''">They work through {{ running }}, in that order.</li>
+            <li>
+              {{
+                pausing
+                  ? "They pause after each category until you approve its results."
+                  : "They go from one category to the next without waiting for you."
+              }}
+            </li>
             <li v-if="preview.summary.tools.length > 0">
               Tools: {{ preview.summary.tools.join(", ") }}.
             </li>
