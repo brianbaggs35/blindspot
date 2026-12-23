@@ -21,6 +21,7 @@ The fifth version.
 
 ### Changed
 
+- Frontend, backend and image packages brought up to date, among them Vue 3.5.48, Vuetify 4.4.2, Vite 8.4.5, FastAPI 0.168.4, uvicorn 0.58.0, Pydantic AI 2.84.0, Playwright 1.66.1, Python 3.14.11, nginx 1.31.11, and httpx, katana, tlsx, naabu, schemathesis, checkov and retire in the tool pack. TypeScript stays on 6.0.3 and PostgreSQL on 18.
 - The WSTG tool map names the tools Blindspot has: `o.zap`, `o.wapiti`, `b.websocket` and `b.oracle` replace ids that matched nothing. Apply the update on the Methodologies page to use them.
 
 ### Fixed
