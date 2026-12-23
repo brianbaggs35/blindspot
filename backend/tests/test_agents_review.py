@@ -217,8 +217,9 @@ async def test_a_provider_that_refuses_every_call_is_an_error_that_stops(
     def fail(_info: object) -> None:
         raise error
 
+    asked, decision = brain(sessions, Seen(), fail), context()  # type: ignore[arg-type]
     with pytest.raises(AppError) as caught:
-        await brain(sessions, Seen(), fail).decide(context())  # type: ignore[arg-type]
+        await asked.decide(decision)
     assert says in caught.value.title
 
 

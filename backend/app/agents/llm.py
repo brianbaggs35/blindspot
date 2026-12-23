@@ -161,17 +161,18 @@ Did the replay confirm the claim?
 ONE_REQUEST_AT_FAULT = frozenset({400, 413, 422})
 
 
-def _unavailable(error: ModelAPIError) -> Exception:
-    """A provider that cannot be reached, or refuses every call (a wrong key, no credit, too many
-    requests), stops the mission: going on would mark each remaining test blocked. A refusal of
-    this one request is left as it is and costs only its own test."""
-    status = error.status_code if isinstance(error, ModelHTTPError) else None
-    if status in ONE_REQUEST_AT_FAULT:
-        return error
+def _stops_the_mission(error: ModelAPIError) -> bool:
+    """Whether the provider cannot be reached, or refuses every call (a wrong key, no credit, too
+    many requests). A refusal of this one request costs only its own test."""
+    return not isinstance(error, ModelHTTPError) or error.status_code not in ONE_REQUEST_AT_FAULT
+
+
+def _unavailable(error: ModelAPIError) -> AppError:
+    """What the mission stops with: going on would mark each remaining test blocked."""
     title = (
-        "The AI provider could not be reached."
-        if status is None
-        else f"The AI provider answered with status {status}."
+        f"The AI provider answered with status {error.status_code}."
+        if isinstance(error, ModelHTTPError)
+        else "The AI provider could not be reached."
     )
     return AppError(
         502,
@@ -317,6 +318,8 @@ class PydanticBrain:
             try:
                 result = await make(model, settings, instructions).run(prompt)
             except ModelAPIError as error:
+                if not _stops_the_mission(error):
+                    raise
                 raise _unavailable(error) from error
         usage = usage_of(result.usage)
         async with self.sessions.begin() as session:
