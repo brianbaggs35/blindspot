@@ -86,7 +86,6 @@ RUN uv sync --locked --no-dev --no-install-project --no-build
 # docker/toolpacks/gomod/<tool>): a version Sonar can call "locked", since nothing fixes what a
 # live `go get`/`go mod tidy` would resolve to ahead of the build. `go mod download`+`go mod
 # verify` then check every module against those files' recorded hashes before anything compiles.
-# tlsx has nothing Trivy flags, so its own go.sum needs no module bumped past it.
 FROM ${WOLFI_IMAGE} AS go-pack-builder
 ARG APK_REFRESH=dev
 ARG GO_PACKAGE
@@ -96,8 +95,9 @@ ENV GOPATH=/root/go GOBIN=/root/go/bin CGO_ENABLED=1 GOTOOLCHAIN=auto
 
 ARG TLSX_VERSION
 WORKDIR /src/tlsx
-RUN git clone --branch "$TLSX_VERSION" --depth 1 https://github.com/projectdiscovery/tlsx.git . && \
-    go mod download && \
+RUN git clone --branch "$TLSX_VERSION" --depth 1 https://github.com/projectdiscovery/tlsx.git .
+COPY docker/toolpacks/gomod/tlsx/go.mod docker/toolpacks/gomod/tlsx/go.sum ./
+RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/tlsx ./cmd/tlsx
 
