@@ -32,6 +32,8 @@ Every pull request and every push to `master` runs the checks below. Each one ma
 
 See [Development](development.md#end-to-end-tests) for the Playwright tests.
 
+An advisory with no fixed release that does not affect Blindspot can be ignored by the dependency audit for a while: `.github/scripts/pip-audit.sh` holds each one with its reason and the date from which it counts again.
+
 ## Branch protection (one-time setup)
 
 In the repository settings, protect `master` and require these checks: **CI gate**, **CodeQL gate**, **zizmor**, **Ticket key, branch and commit messages**. Turn off GitHub's "default setup" for CodeQL, because `codeql.yml` is the advanced setup and the two cannot both upload.

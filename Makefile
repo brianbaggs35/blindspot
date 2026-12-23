@@ -92,7 +92,7 @@ e2e: ## Playwright against the real image, started the way people run it (needs 
 	$(FRONTEND) E2E_MODE=container npx playwright test; status=$$?; docker rm --force --volumes blindspot-e2e >/dev/null; exit $$status
 
 audit: ## Check dependencies for known vulnerabilities (the frontend fails on critical, as CI does)
-	@if [ -f backend/pyproject.toml ]; then $(BACKEND) uv run pip-audit; fi
+	@if [ -f backend/pyproject.toml ]; then $(BACKEND) ../.github/scripts/pip-audit.sh uv run pip-audit; fi
 	@if [ -f frontend/package.json ]; then $(FRONTEND) npm audit --audit-level=critical; fi
 
 scan-source: ## Trivy: vulnerable dependencies, leaked secrets and Dockerfile mistakes

@@ -212,7 +212,7 @@ jobs:
         run: bandit -c pyproject.toml -r app
 
       - name: Dependency audit
-        run: pip-audit
+        run: ../.github/scripts/pip-audit.sh pip-audit
 
       # Only once the database layer exists (backend/alembic.ini).
       - name: Migrations on Postgres 18

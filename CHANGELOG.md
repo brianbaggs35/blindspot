@@ -6,6 +6,11 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+### Security
+
+- A newer Chainguard base image, for the glibc fixes (CVE-2026-136270 and CVE-2026-146838), and `golang.org/x/net` 0.64.0 in the Go tools of the tool pack (CVE-2026-97044).
+- `pillow` CVE-2026-137940 (a crash in `ImageMath`, which neither the app nor `fpdf2` uses) has no fixed release yet, so the dependency audit ignores it until 2027-01-22.
+
 ### Changed
 
 - The checklist is now done in order. Categories run in the methodology's own order instead of being sorted by risk, and each category's tests run one at a time in their listed order instead of side by side, so what an early test (information gathering, for one) finds is there for the later ones. A test that waits for a person to approve a step holds back the ones after it. The "tests at the same time" cap is gone from the screens and ignored by the engine.
