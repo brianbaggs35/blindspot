@@ -206,11 +206,12 @@ test.describe("Deploying agents (administrator)", () => {
     await expect(dialog.getByText(SCOPE)).toBeVisible();
     await expect(dialog.getByText("0 intrusive", { exact: false })).toBeVisible();
 
-    // Nothing starts until the scope is confirmed, and no tool runner is connected yet.
+    // Nothing starts until the scope is confirmed. The container has a tool runner, so confirming
+    // is enough there; the API these tests start on the host has none, so it stays impossible.
     const start = dialog.getByRole("button", { name: "Start the agents" });
     await expect(start).toBeDisabled();
     await dialog.getByRole("checkbox", { name: /I confirm/ }).check();
-    await expect(start).toBeDisabled();
+    await expect(start).toBeEnabled({ enabled: process.env["E2E_MODE"] === "container" });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByText("No agents have been deployed on this pentest.")).toBeVisible();
   });
