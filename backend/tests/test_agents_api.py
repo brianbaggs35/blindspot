@@ -31,6 +31,7 @@ from app.agents.engine import MissionEngine
 from app.agents.ports import Execution
 from app.agents.supervisor import MissionSupervisor
 from app.db.events import connection_string
+from app.pentests.scope import CompiledScope
 from app.tools.argv import Call
 from app.tools.registry import Tool
 
@@ -298,7 +299,7 @@ class Stuck:
         self.began = threading.Event()
         self.ended_by: list[str] = []
 
-    async def run(self, tool: Tool, call: Call) -> Execution:
+    async def run(self, tool: Tool, call: Call, scope: CompiledScope) -> Execution:
         self.began.set()
         try:
             await asyncio.Event().wait()
