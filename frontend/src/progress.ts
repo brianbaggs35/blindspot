@@ -100,7 +100,7 @@ export function headline(status: string, progress: Progress, doing: Doing[]): st
     case "paused":
       return `Paused. ${of}. Nothing runs until it is resumed.`;
     case "stopped":
-      return `Stopped on a limit. ${of}. Resume it to carry on.`;
+      return `Stopped. ${of}. Resume it to carry on.`;
     case "cancelling":
       return `Stopping. ${of}.`;
     case "pending":

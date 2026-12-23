@@ -201,9 +201,7 @@ async def test_a_built_in_tool_is_stopped_at_its_time_limit(
 
 async def test_a_built_in_tool_with_no_handler_is_an_error(sessions: Sessions) -> None:
     manifest = TOOLS["b.headers"].manifest.model_copy(update={"handler": "nothing"})
-    done = await executor(sessions).run(
-        Tool(manifest, "bundled", "0" * 16), headers_call(), SCOPE
-    )
+    done = await executor(sessions).run(Tool(manifest, "bundled", "0" * 16), headers_call(), SCOPE)
     assert done.error == "There is no built-in tool called nothing."
 
 

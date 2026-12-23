@@ -1,6 +1,8 @@
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { VDialog } from "vuetify/components";
 import type {
+  ExecutionOrder,
   Methodology,
   MethodologyDetail,
   Playbook,
@@ -10,8 +12,9 @@ import type {
   UpdateCheck,
 } from "../src/api/types";
 import StateView from "../src/components/StateView.vue";
-import { isEmptyDiff, joinLines, lines, matching } from "../src/methodologies";
+import { isEmptyDiff, joinLines, lines, matching, moved, orderBody } from "../src/methodologies";
 import MethodologiesView from "../src/views/MethodologiesView.vue";
+import OrderDialog from "../src/views/methodologies/OrderDialog.vue";
 import PlaybookDialog from "../src/views/methodologies/PlaybookDialog.vue";
 import TestDialog from "../src/views/methodologies/TestDialog.vue";
 import UpdatesDialog from "../src/views/methodologies/UpdatesDialog.vue";
@@ -1115,5 +1118,164 @@ describe("UpdatesDialog", () => {
     const { wrapper } = await updates();
     await press("Close");
     expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([false]);
+  });
+});
+
+function order(changed = false): ExecutionOrder {
+  return {
+    changed,
+    categories: [
+      {
+        id: "WSTG-INFO",
+        name: "Information Gathering",
+        tests: [
+          { id: "WSTG-INFO-01", name: "Search engine discovery" },
+          { id: "WSTG-INFO-02", name: "Fingerprint the web server" },
+        ],
+      },
+      {
+        id: "WSTG-ATHN",
+        name: "Authentication",
+        tests: [{ id: "WSTG-ATHN-01", name: "Credentials over an encrypted channel" }],
+      },
+    ],
+  };
+}
+
+describe("the order agents work in", () => {
+  const ORDER = "/api/methodologies/wstg/order";
+
+  it("moves an item and describes the order for the server", () => {
+    expect(moved([1, 2, 3], 0, 1)).toEqual([2, 1, 3]);
+    expect(moved([1, 2, 3], 2, -1)).toEqual([1, 3, 2]);
+    expect(orderBody(order().categories)).toEqual({
+      categories: ["WSTG-INFO", "WSTG-ATHN"],
+      tests: {
+        "WSTG-INFO": ["WSTG-INFO-01", "WSTG-INFO-02"],
+        "WSTG-ATHN": ["WSTG-ATHN-01"],
+      },
+    });
+  });
+
+  async function dialog(extra: Handlers = {}, canEdit = true) {
+    const api = mockApi({ [`GET ${ORDER}`]: { json: order() }, ...extra });
+    const mounted = await mountWithApp(OrderDialog, "/methodologies", {
+      modelValue: true,
+      methodologyId: "wstg",
+      name: "WSTG",
+      canEdit,
+    });
+    await flushPromises();
+    return { ...api, ...mounted };
+  }
+
+  const click = async (label: string) => {
+    const found = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
+      (one) => one.getAttribute("aria-label") === label || one.textContent.trim() === label,
+    );
+    expect(found, label).toBeDefined();
+    found?.click();
+    await flushPromises();
+  };
+  const names = () =>
+    [...document.body.querySelectorAll(".bs-order-name")].map((one) => one.textContent.trim());
+
+  it("moves categories and tests and saves the new order", async () => {
+    const sent: unknown[] = [];
+    const found = await dialog({
+      [`PUT ${ORDER}`]: (body) => {
+        sent.push(body);
+        return { json: order(true) };
+      },
+    });
+    expect(dialogButton("Save this order")?.disabled).toBe(true);
+    await click("Move Authentication earlier");
+    await click("Move Authentication later");
+    await click("Tests of Information Gathering");
+    await click("Move Search engine discovery later");
+    await click("Move Search engine discovery earlier");
+    await click("Move Fingerprint the web server earlier");
+    expect(names()).toContain("WSTG-INFO-02 Fingerprint the web server");
+    await click("Tests of Information Gathering");
+    await click("Move Information Gathering later");
+    await click("Save this order");
+    expect(sent).toEqual([
+      {
+        categories: ["WSTG-ATHN", "WSTG-INFO"],
+        tests: {
+          "WSTG-ATHN": ["WSTG-ATHN-01"],
+          "WSTG-INFO": ["WSTG-INFO-02", "WSTG-INFO-01"],
+        },
+      },
+    ]);
+    expect(found.wrapper.emitted("saved")).toEqual([["The order for WSTG is saved."]]);
+    expect(document.body.textContent).toContain("This is not the checklist's own order.");
+  });
+
+  it("goes back to the checklist's order", async () => {
+    const sent: unknown[] = [];
+    const found = await dialog({
+      [`GET ${ORDER}`]: { json: order(true) },
+      [`PUT ${ORDER}`]: (body) => {
+        sent.push(body);
+        return { json: order() };
+      },
+    });
+    await click("Use the checklist's order");
+    expect(sent).toEqual([{}]);
+    expect(found.wrapper.emitted("saved")).toEqual([["WSTG is back to the checklist's order."]]);
+    expect(dialogButton("Use the checklist's order")).toBeUndefined();
+    await click("Close");
+    expect(found.wrapper.emitted("update:modelValue")).toEqual([[false]]);
+  });
+
+  it("is read only for a viewer", async () => {
+    await dialog({}, false);
+    expect(document.body.querySelector("[aria-label^='Move']")).toBeNull();
+    expect(dialogButton("Save this order")).toBeUndefined();
+  });
+
+  it("says when the order cannot be read or saved", async () => {
+    await dialog({ [`GET ${ORDER}`]: { status: 500, json: { title: "Broke" } } });
+    expect(document.body.textContent).toContain("Broke");
+    document.body.innerHTML = "";
+    await dialog({
+      [`PUT ${ORDER}`]: { status: 422, json: { title: "That order cannot be used" } },
+    });
+    await click("Move Authentication earlier");
+    await click("Save this order");
+    expect(document.body.textContent).toContain("That order cannot be used");
+  });
+
+  it("keeps only the newest answer when it is reopened, and closes on Escape", async () => {
+    let asked = 0;
+    const found = await dialog({
+      [`GET ${ORDER}`]: () => {
+        asked += 1;
+        return asked === 2 ? { status: 500, json: { title: "Late" } } : { json: order() };
+      },
+    });
+    const reopen = async () => {
+      await found.wrapper.setProps({ modelValue: false });
+      await found.wrapper.setProps({ modelValue: true });
+    };
+    await reopen();
+    await reopen();
+    await flushPromises();
+    expect(asked).toBe(3);
+    expect(document.body.textContent).not.toContain("Late");
+    found.wrapper.getComponent(VDialog).vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(found.wrapper.emitted("update:modelValue")).toEqual([[false]]);
+  });
+
+  it("is opened from the methodologies page and reports what was saved", async () => {
+    const found = await page({ [`GET ${ORDER}`]: { json: order() } });
+    button(found.wrapper, "Execution order")?.element.click();
+    await flushPromises();
+    expect(document.body.textContent).toContain("Execution order of");
+    found.wrapper.findComponent(OrderDialog).vm.$emit("saved", "Saved it.");
+    await flushPromises();
+    expect(document.body.textContent).toContain("Saved it.");
   });
 });

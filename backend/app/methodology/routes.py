@@ -19,6 +19,7 @@ from app.db.models import Methodology, MethodologyVersion, PlaybookOverride
 from app.db.session import SessionDep
 from app.errors import AppError
 from app.methodology.build import PackError
+from app.methodology.order import Order, changes, check, in_order, load_order, save_order
 from app.methodology.packs import (
     WSTG_UPSTREAM,
     bundled,
@@ -33,6 +34,9 @@ from app.methodology.schemas import (
     EnabledIn,
     MethodologyDetail,
     MethodologyOut,
+    OrderedCategory,
+    OrderedTest,
+    OrderOut,
     ReloadOut,
     TestDetail,
     TestSummary,
@@ -210,6 +214,46 @@ async def set_enabled(
         target=("methodology", methodology_id),
     )
     return _out(found, await _effective(session, found))
+
+
+def _order_out(spec: MethodologySpec, order: Order) -> OrderOut:
+    return OrderOut(
+        changed=changes(spec, order),
+        categories=[
+            OrderedCategory(
+                id=category.id,
+                name=category.name,
+                tests=[OrderedTest(id=test.id, name=test.name) for test in category.tests],
+            )
+            for category in in_order(spec, order).categories
+        ],
+    )
+
+
+@router.get("/methodologies/{methodology_id}/order")
+async def get_order(methodology_id: str, _who: SignedIn, session: SessionDep) -> OrderOut:
+    """The order the agents work through the categories and tests."""
+    found = await _stored(session, methodology_id)
+    return _order_out(found.spec, await load_order(session, methodology_id))
+
+
+@router.put("/methodologies/{methodology_id}/order")
+async def set_order(
+    methodology_id: str, body: Order, request: Request, who: Admin, session: SessionDep
+) -> OrderOut:
+    """Set the order the agents work in. An empty order goes back to the checklist's own. A
+    mission that is already going keeps the order it was planned with."""
+    found = await _stored(session, methodology_id)
+    check(found.spec, body)
+    await save_order(session, methodology_id, found.spec, body, who.user.id)
+    audit.record(
+        session,
+        request,
+        "methodology.order.change" if changes(found.spec, body) else "methodology.order.reset",
+        actor=who.user,
+        target=("methodology", methodology_id),
+    )
+    return _order_out(found.spec, body)
 
 
 @router.get("/methodologies/{methodology_id}/versions")

@@ -150,6 +150,11 @@ do. Everyone signed in can read it. Only administrators see the buttons that cha
 7. **Check for updates (administrators).** Shows what an update would change before anything
    changes. Applying names the exact update that was shown, so a different one is never applied;
    playbooks changed here stay as written and the old version is kept.
+8. **Set the execution order.** _Execution order_ lists the categories, and the tests of each, in
+   the order the agents work in. It starts as the checklist's own order. Everyone signed in can
+   read it; administrators move a category or a test up or down and save, or go back to the
+   checklist's order. The order applies to missions deployed afterwards, and it survives updates:
+   what an update adds goes after what was put in order, and what it removes is left out.
 
 ## API
 
@@ -162,6 +167,8 @@ Anyone signed in can read. Everything that changes anything needs an administrat
 | `GET /api/methodologies/{id}/tests/{test}`             | One test with its playbook as used now        |
 | `PUT /api/methodologies/{id}/tests/{test}/playbook`    | Replace a playbook (administrator)            |
 | `DELETE /api/methodologies/{id}/tests/{test}/playbook` | Put the original back (administrator)         |
+| `GET /api/methodologies/{id}/order`                    | The order the agents work in                  |
+| `PUT /api/methodologies/{id}/order`                    | Set the order (administrator)                 |
 | `PATCH /api/methodologies/{id}`                        | Turn on or off (administrator)                |
 | `GET /api/methodologies/{id}/versions`                 | The snapshots                                 |
 | `GET /api/methodologies/{id}/updates?source=`          | The diff an update would make (administrator) |
@@ -174,6 +181,7 @@ Anyone signed in can read. Everything that changes anything needs an administrat
 | ------------------- | ------ | ------------------------------------------------------------------- |
 | `pack_invalid`      | 422    | The update is not a valid methodology; the title says what is wrong |
 | `no_upstream`       | 422    | Only WSTG has an upstream                                           |
+| `invalid_order`     | 422    | The order names a category or test that is not there, or one twice  |
 | `candidate_changed` | 409    | What is on offer changed since it was reviewed                      |
 | `upstream_failed`   | 502    | The upstream could not be reached, or sent something unexpected     |
 
