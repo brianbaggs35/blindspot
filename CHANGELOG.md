@@ -6,8 +6,17 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-23
+
+The fifth version.
+
+## [0.0.4] - 2026-12-10
+
+The fourth version: the Docker tool runner and tool pack, the built-in analyzers, and the Ollama SDK.
+
 ### Changed
 
+- Ollama, local and cloud, now goes through the official `ollama` SDK, like Anthropic and OpenAI go through theirs: listing models and capabilities, and running agents and the chat (tool calls, thinking, streaming and token counts from `/api/chat`) instead of Ollama's OpenAI-compatible endpoint. The SDK never follows redirects and never sends a key the provider was not saved with.
 - The checklist is now done in order. Categories run in the methodology's own order instead of being sorted by risk, and each category's tests run one at a time in their listed order instead of side by side, so what an early test (information gathering, for one) finds is there for the later ones. A test that waits for a person to approve a step holds back the ones after it. The "tests at the same time" cap is gone from the screens and ignored by the engine.
 - Pausing a pentest now pauses its agents and marking it complete stops them (a running tool included); resuming it carries on only the missions its own pause stopped. Cancelling a mission stops a running tool at once instead of when it ends, and the steps that were running or waiting for approval are marked interrupted. The pentest page's Agents card has Pause, Resume and Stop buttons for an administrator.
 - Building the image no longer prints Maven's "problem was encountered while building the effective model" warnings for ysoserial's old dependencies: they look for the JDK 8 file `lib/tools.jar`, so an empty one is put in the ysoserial build stage only.
@@ -19,23 +28,12 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 ### Added
 
-- A tool that cannot run now says how to fix it: on the Tools page a missing program, an unreachable Docker or a missing image gets a "How to get it working" box with the steps in order and a Copy button on every command (install commands for Debian and Ubuntu, Alpine and Wolfi and macOS, `command -v` to find an existing copy, `docker pull` for the image, and a link to the tool's page or Docker's install guide). Blindspot only shows the commands; it does not run them.
-- A live view of a pentest in progress: mission control has a Progress panel (how many tests are done, running, waiting for a person or failed, the findings so far, and what each working test is doing right now, in words), and the pentest's Agents card shows the same progress with a "Watch it live" button while a mission is going, refreshed every few seconds.
-
-## [0.0.4] - 2026-12-10
-
-The fourth version: the Docker tool runner and tool pack, the built-in analyzers, and the Ollama SDK.
-
-### Changed
-
-- Ollama, local and cloud, now goes through the official `ollama` SDK, like Anthropic and OpenAI go through theirs: listing models and capabilities, and running agents and the chat (tool calls, thinking, streaming and token counts from `/api/chat`) instead of Ollama's OpenAI-compatible endpoint. The SDK never follows redirects and never sends a key the provider was not saved with.
-
-### Added
-
 - Docker tool runner: with `BLINDSPOT_DOCKER_HOST` set to the Docker socket or a socket proxy, a tool can run in a container. Images come from a lock file by digest and are checked after each pull; every call to Docker and every container (not privileged, all capabilities dropped, non-root, read-only root file system, no host mounts or host network, memory, process and CPU limits) goes through an allow-list first; a run is killed on its time limit or output cap and its container is always removed. Pulls show their progress and a failure is said in words with what to do. See [Docker](docs/how-to/docker.md).
 - A tool pack for the Docker tool runner, built right into the `blindspot` image: recon (subfinder, dnsx, httpx, katana, tlsx, naabu), web (ffuf, dalfox, testssl.sh, wafw00f, commix, SSTImap, retire, graphw00f, schemathesis), OSINT (theHarvester), ysoserial and Checkov, each pinned to an upstream version or tag, with no capability the tool runner does not already grant. The runner still starts a fresh, throwaway container per tool call; it's just one image, not five. See [Docker](docs/how-to/docker.md#the-tool-pack).
 - Built-in analyzers, part 1: `b.http` (one page with the exchange kept as raw text), `b.dns` (records, SPF, DMARC, CAA, dangling CNAMEs and name servers, an optional zone transfer attempt), `b.tls` (versions, ciphers, certificate, Heartbleed, ROBOT and other flaws, HSTS, through `sslyze`), `b.params` (hidden parameters and paths, found by comparing answers) and `b.browser` (a real Chromium through Playwright that records DOM sinks, storage, live connections and requests). A scoped HTTP client checks the scope guard on every request and redirect and speaks HTTP/1.1 and HTTP/2. See [Tools](docs/how-to/tools.md#built-in-tools).
 - Built-in analyzers, part 2: `b.saml`, `b.oidc` and `b.webauthn` (SAML responses, OpenID discovery documents and WebAuthn ceremony options, all read offline or with one GET); `b.session` and `b.csrf` (session fixation, cookie scope, missing anti-forgery tokens); `b.cache` (cache poisoning and cache deception); `b.race` (a parallel burst that finds a check-then-act race, not the narrowest single-packet ones); `b.inject` (a Host-header, CRLF, template-injection and query-error probe set) and `b.upload` (the EICAR test string under names a server should refuse); `b.graphql` and `b.grpc` (introspection and reflection); `b.websocket` (cross-origin WebSocket hijacking and event-stream CORS); `b.smuggle` (a CL.TE/TE.CL timing probe over a raw connection); `b.oracle` (a padding-oracle detector that never decrypts anything); `b.redos` (catastrophic backtracking, timed in a child process); `b.jsstatic` and `b.wasm` (JavaScript and WebAssembly read and parsed, never run); and `b.oast`, which sends a marker naming the pentester's own out-of-band listener and says where it went, since Blindspot runs no listener of its own. The scoped HTTP client gained `request` (any method, with a body) and `exchange` (raw bytes on a connection it opens itself, for a WebSocket handshake or a smuggling probe), each behind its own narrower protocol so a tool that only reads pages is never handed more than a `get`. See [Tools](docs/how-to/tools.md#built-in-tools).
+- A tool that cannot run now says how to fix it: on the Tools page a missing program, an unreachable Docker or a missing image gets a "How to get it working" box with the steps in order and a Copy button on every command (install commands for Debian and Ubuntu, Alpine and Wolfi and macOS, `command -v` to find an existing copy, `docker pull` for the image, and a link to the tool's page or Docker's install guide). Blindspot only shows the commands; it does not run them.
+- A live view of a pentest in progress: mission control has a Progress panel (how many tests are done, running, waiting for a person or failed, the findings so far, and what each working test is doing right now, in words), and the pentest's Agents card shows the same progress with a "Watch it live" button while a mission is going, refreshed every few seconds.
 
 ## [0.0.3] - 2026-11-30
 
@@ -101,8 +99,9 @@ The first version: the foundation of the platform. It has the container, sign-in
 - **Pentests**: create, edit, clone, archive, trash, restore, export and import; a scope compiler that refuses ranges and addresses it must never allow; an authorization gate and status lifecycle (permission statement kept with who agreed, when and from where); a per-pentest checklist with status, notes, evidence links and custom tests; authorization warnings in the forms and a launch dialog that lists what will run.
 - **Documentation**: the platform plan, research notes, a guide for each part, the logo, and the Apache License 2.0.
 
-[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/v0.0.4...HEAD
-[0.0.4]: https://github.com/brianbaggs35/blindspot/compare/v0.0.3...v0.0.4
-[0.0.3]: https://github.com/brianbaggs35/blindspot/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/brianbaggs35/blindspot/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/brianbaggs35/blindspot/releases/tag/v0.0.1
+[Unreleased]: https://github.com/brianbaggs35/blindspot/compare/0.0.5...HEAD
+[0.0.5]: https://github.com/brianbaggs35/blindspot/compare/0.0.4...0.0.5
+[0.0.4]: https://github.com/brianbaggs35/blindspot/compare/0.0.3...0.0.4
+[0.0.3]: https://github.com/brianbaggs35/blindspot/compare/0.0.2...0.0.3
+[0.0.2]: https://github.com/brianbaggs35/blindspot/compare/0.0.1...0.0.2
+[0.0.1]: https://github.com/brianbaggs35/blindspot/releases/tag/0.0.1
