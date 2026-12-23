@@ -1095,7 +1095,7 @@ async def waiting_reviews(
             MissionTask.outcome["review"].astext == REVIEW_WAITING,
         )
     )
-    return dict(rows.tuples().all())
+    return dict(rows.all())
 
 
 async def _next_up(session: AsyncSession, category: MissionTask) -> MissionTask | None:
