@@ -199,6 +199,7 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
     assert found == {
         ("GET", "/api/health"): "public",
         ("GET", "/api/ready"): "public",
+        ("GET", "/api/status"): "user",
         ("GET", "/api/auth/status"): "public",
         ("POST", "/api/auth/setup"): "public",
         ("POST", "/api/setup/check"): "public",

@@ -10,6 +10,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The fifth version.
 
+### Added
+
+- A Status page in the menu says whether each part of the installation works (API, database, disk, agents, AI providers, tool launcher, Docker, tools, CVE data and certificate) and lists the versions it runs. See [The status page](docs/how-to/status.md).
+
 ## [0.0.4] - 2026-12-10
 
 The fourth version: the Docker tool runner and tool pack, the built-in analyzers, and the Ollama SDK.

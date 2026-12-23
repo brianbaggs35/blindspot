@@ -5,6 +5,7 @@ import {
   mdiBugOutline,
   mdiChartBoxOutline,
   mdiClipboardListOutline,
+  mdiHeartPulse,
   mdiHistory,
   mdiRadar,
   mdiRobotOutline,
@@ -204,6 +205,15 @@ export const routes: RouteRecordRaw[] = [
       title: "Audit log",
       access: "admin",
       nav: { label: "Audit log", group: "system", order: 70, icon: mdiHistory },
+    },
+  },
+  {
+    path: "/status",
+    name: "status",
+    component: () => import("../views/StatusView.vue"),
+    meta: {
+      title: "Status",
+      nav: { label: "Status", group: "system", order: 80, icon: mdiHeartPulse },
     },
   },
   {
