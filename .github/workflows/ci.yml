@@ -644,6 +644,11 @@ jobs:
           echo "exit code: $code"
           [[ "$code" == "0" ]]
 
+      # With the runner's Docker socket mounted and its group added, as compose's group_add does,
+      # the API keeps that group and reaches Docker.
+      - name: The API reaches a mounted Docker socket
+        run: ./.github/scripts/docker-socket-test.sh blindspot:ci blindspot-socket 8443
+
       # `make up`, `make down` and `make delete` the way people run them: the data survives a down
       # and an up, and delete leaves no container, volume or image behind.
       - name: make up, down and delete
