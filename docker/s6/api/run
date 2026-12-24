@@ -10,7 +10,19 @@ fi
 # (and s6 tries again) if the copy or the migration fails.
 setpriv --reuid=blindspot --regid=blindspot --init-groups --no-new-privs -- \
   python -m app.db.migrate || exit 1
-exec setpriv --reuid=blindspot --regid=blindspot --init-groups --no-new-privs -- \
+
+# The server keeps its own groups from /etc/group (pgsock, to reach the database) and also the ones
+# Docker gave the container with group_add, such as the group that owns a mounted Docker socket
+# (docs/how-to/docker.md). --init-groups would drop the latter. Root's own groups are not passed on.
+groups="$(id -G blindspot)" || exit 1
+root_groups=" $(id -G root) "
+for group in $(id -G); do
+  case "$root_groups" in
+    *" $group "*) ;;
+    *) groups="$groups $group" ;;
+  esac
+done
+exec setpriv --reuid=blindspot --regid=blindspot --groups="$(echo "$groups" | tr ' ' ',')" --no-new-privs -- \
   uvicorn --factory app.main:create_app \
   --uds /run/blindspot/api.sock \
   --no-server-header \

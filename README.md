@@ -38,6 +38,10 @@ A running Blindspot picks up a new or renewed pair within about 15 seconds, with
 
 **Or let the setup wizard get one** from Let's Encrypt through your DNS provider, and renew it for you. See [Setup wizard and HTTPS](docs/how-to/setup.md).
 
+## Docker-mode tools (optional)
+
+To let Blindspot use Docker on the host, mount its socket and give the container the socket's group (`stat -c %g /var/run/docker.sock`) with compose's `group_add`. The lines are in `compose.yaml`, commented out, and [Docker](docs/how-to/docker.md#mounting-the-socket) walks through them, including the safer choice of a socket proxy.
+
 ## Documentation
 
 |                                                                 |                                                                                                                                                   |

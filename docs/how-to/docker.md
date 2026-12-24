@@ -11,6 +11,29 @@ Set `BLINDSPOT_DOCKER_HOST` to one of:
 - `unix:///var/run/docker.sock`: the Docker socket, mounted into the Blindspot container.
 - `tcp://socket-proxy:2375`: a restricted socket proxy, such as Tecnativa's `docker-socket-proxy`. This is the better choice: the proxy allows only the calls Blindspot needs.
 
+### Mounting the socket
+
+The API runs as an unprivileged user, so it also needs the group that owns the socket. Find its number on the machine that runs Docker (it differs from one machine to another):
+
+```sh
+stat -c %g /var/run/docker.sock
+```
+
+Then give Blindspot the socket, its address and that group in `compose.yaml`, with your number in place of `987`, and run `docker compose up -d`:
+
+```yaml
+services:
+  blindspot:
+    environment:
+      BLINDSPOT_DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "987"
+```
+
+These lines go beside the ones already there. With `docker run`, the same is `--group-add 987`. The API keeps the added group next to the ones it needs itself; the security tools Blindspot starts get none of them. Root's group is never passed on, so a socket owned by `root:root`, as with Docker Desktop, cannot be used this way: use a socket proxy.
+
 Mounting the socket gives whoever controls the container control of the host. Blindspot never asks Docker for more than the allow-list below, and a socket proxy that enforces the same list means a bug in Blindspot cannot widen it. The address never goes through a proxy from the environment and redirects are never followed.
 
 | Setting                         | Default                              | What it does                                  |

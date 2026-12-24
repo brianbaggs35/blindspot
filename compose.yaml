@@ -38,6 +38,13 @@ services:
       - data:/data
       # Your own certificate, if you put one there (certs/README.md).
       - ./certs:/certs:ro
+      # To run tools in Docker (docs/how-to/docker.md): set
+      # BLINDSPOT_DOCKER_HOST=unix:///var/run/docker.sock in .env, and uncomment this line and the
+      # group_add below.
+      # - /var/run/docker.sock:/var/run/docker.sock
+    # The group that owns the socket on this machine: `stat -c %g /var/run/docker.sock`.
+    # group_add:
+    #   - "987"
     # Hardening. The file system is read-only and everything that is written is on /data or a
     # tmpfs. The entrypoint runs as root only to prepare /data and start each service as its own
     # user, so it keeps the five capabilities that takes and nothing else.

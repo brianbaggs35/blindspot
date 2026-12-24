@@ -28,6 +28,7 @@ The fifth version.
 
 ### Fixed
 
+- A mounted Docker socket can be used when its group is given with compose's `group_add`. The API dropped that group when it started, and said it was not allowed to use the socket. See [Docker](docs/how-to/docker.md#mounting-the-socket).
 - The certificate the setup wizard gets from Let's Encrypt is installed. It was issued and then refused with "acme.sh could not be run: Permission denied", because the app could not reach the folder it saves it in.
 - Every action in the audit log has words; several showed only their code.
 - Agents are only offered tools that can run, and a test with none is marked blocked with the reason instead of spending model calls on it.
