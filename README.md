@@ -22,6 +22,22 @@ Blindspot is a self-hosted platform for **web application penetration testing wi
 - **Your choice of AI**: Anthropic, OpenAI, and Ollama (local and cloud), with prompt caching, token and cost tracking per agent and per run.
 - **Secure by design**: one hardened container (nginx with TLS, API, PostgreSQL 18 on a unix socket), passkey sign-in, secrets encrypted at rest.
 
+## HTTPS certificate
+
+Blindspot starts with a self-signed certificate, so the browser warns once. There are two ways to use a real one.
+
+**Drop your own into `certs/`.** Copy the certificate and its key into the `certs` folder next to `compose.yaml`, under the names Let's Encrypt gives them:
+
+```sh
+sudo cp -L /etc/letsencrypt/live/blindspot.example.com/fullchain.pem certs/
+sudo cp -L /etc/letsencrypt/live/blindspot.example.com/privkey.pem certs/
+docker compose up -d
+```
+
+A running Blindspot picks up a new or renewed pair within about 15 seconds, with no restart. Use `cp -L`, because the files in `/etc/letsencrypt/live` are links that lead nowhere inside the container. A certificate in `certs/` wins over any other. [More about it](docs/how-to/container.md#your-own-certificate).
+
+**Or let the setup wizard get one** from Let's Encrypt through your DNS provider, and renew it for you. See [Setup wizard and HTTPS](docs/how-to/setup.md).
+
 ## Documentation
 
 |                                                                 |                                                                                                                                                   |

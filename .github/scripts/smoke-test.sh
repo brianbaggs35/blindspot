@@ -67,6 +67,14 @@ if ! docker exec "$container" s6-svstat /run/s6/services/certsync | grep -q '^up
 fi
 echo "certsync is running"
 
+# The API's user can save a certificate from Let's Encrypt where certsync looks for it.
+if ! docker exec --user blindspot "$container" \
+  sh -c 'mkdir -p /data/certs/acme/incoming && rmdir /data/certs/acme/incoming'; then
+  echo "::error::The API cannot write to /data/certs/acme."
+  exit 1
+fi
+echo "Let's Encrypt certificates can be saved"
+
 # The local tool runner: the launcher is up, and a program started through it, as the API's user
 # would, runs as blindspot-tools with no capabilities, no-new-privileges, a clean environment, no
 # access to the app's secrets, and is stopped when it runs too long (docs/how-to/tools.md).

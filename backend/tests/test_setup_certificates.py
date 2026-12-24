@@ -693,3 +693,17 @@ def test_a_certificate_that_cannot_be_copied_out_is_not_installed(
     assert done["status"] == "failed"
     assert "Error installing" in str(done["error"])
     assert not acme_paths(get_settings()).record.exists()
+
+
+def test_a_certificate_that_cannot_be_saved_says_that_it_was_issued(
+    admin_with_email: TestClient, acme_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def refuse(_: Run) -> str | None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Run, "install", refuse)
+    job = admin_with_email.post(
+        "/api/certificates/issue", json={"host": HOST, "provider": "ionos"}
+    ).json()
+    done = finished(admin_with_email, f"/api/certificates/jobs/{job['id']}")
+    assert done["error"] == "The certificate was issued but could not be saved: Permission denied."

@@ -381,6 +381,7 @@ COPY docker/nginx/security-headers.conf /etc/nginx/security-headers.conf
 COPY docker/pg_hba.conf /etc/blindspot/pg_hba.conf
 COPY --chmod=0755 docker/s6 /etc/s6/services
 COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/blindspot-entrypoint
+COPY --chmod=0644 docker/tls.sh /usr/local/lib/blindspot/tls.sh
 COPY --chmod=0755 docker/healthcheck.sh /usr/local/bin/blindspot-healthcheck
 
 # ---- The tool pack (BLI-72): copied in from each builder above, nothing that built it ------

@@ -23,7 +23,11 @@ mkdir -p "$PGDATA" "$CERTS" "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
 chown blindspot:blindspot "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters" "$DATA/source"
-# The API writes the certificate it gets from Let's Encrypt here; certsync (root) reads it.
+# The API writes the certificate it gets from Let's Encrypt into certs/acme; certsync (root)
+# reads it. The API's user has to pass through certs to get there, and can do no more in it
+# than that (the self-signed key beside it is readable by root alone).
+chown root:blindspot "$CERTS"
+chmod 0710 "$CERTS"
 mkdir -p "$CERTS/acme"
 chown blindspot:blindspot "$CERTS/acme"
 chmod 0700 "$CERTS/acme"
@@ -58,27 +62,28 @@ chown nginx:nginx "$TLS"
 chmod 0700 "$TLS"
 
 # --- TLS certificate ------------------------------------------------------------------------
-# The first of these that is there is used: the certificate in /certs (your own, or one you manage
-# with Let's Encrypt yourself); the one the setup wizard got from Let's Encrypt and installed in
-# /data/certs/acme (the certsync service swaps in a renewed one while the container runs); or a
-# self-signed one that lasts a year and is made again when it has less than 30 days left.
-ACME_CERTS="$CERTS/acme"
-acme_usable=0
-if [ -s "$ACME_CERTS/fullchain.pem" ] && [ -s "$ACME_CERTS/privkey.pem" ] \
-  && openssl x509 -in "$ACME_CERTS/fullchain.pem" -noout -checkend 0 > /dev/null 2>&1 \
-  && [ "$(openssl x509 -in "$ACME_CERTS/fullchain.pem" -noout -pubkey 2> /dev/null | sha256sum)" \
-    = "$(openssl pkey -in "$ACME_CERTS/privkey.pem" -pubout 2> /dev/null | sha256sum)" ]; then
-  acme_usable=1
-fi
-if [ -r /certs/fullchain.pem ] && [ -r /certs/privkey.pem ]; then
-  log "using the certificate in /certs"
-  cert=/certs/fullchain.pem
-  key=/certs/privkey.pem
-elif [ "$acme_usable" = 1 ]; then
+# The first of these that is there is used: your own certificate in /certs; the one the setup
+# wizard got from Let's Encrypt and installed in /data/certs/acme; or a self-signed one that lasts
+# a year and is made again when it has less than 30 days left. The certsync service swaps in a new
+# or renewed one of the first two while the container runs (see tls.sh).
+# shellcheck source=tls.sh
+. /usr/local/lib/blindspot/tls.sh
+own="$(own_certificate)"
+problem="$(own_problem "$own")"
+[ -z "$problem" ] || log "$problem"
+if [ "$own" = ready ]; then
+  log "using the certificate in $OWN_CERTS"
+  from=own
+  cert="$OWN_CERTS/$CHAIN_FILE"
+  key="$OWN_CERTS/$KEY_FILE"
+  not_expired "$cert" || log "the certificate in $OWN_CERTS has expired"
+elif acme_usable; then
   log "using the Let's Encrypt certificate from the setup wizard"
-  cert="$ACME_CERTS/fullchain.pem"
-  key="$ACME_CERTS/privkey.pem"
+  from=acme
+  cert="$ACME_CERTS/$CHAIN_FILE"
+  key="$ACME_CERTS/$KEY_FILE"
 else
+  from=selfsigned
   cert="$CERTS/selfsigned.pem"
   key="$CERTS/selfsigned.key"
   if [ ! -s "$cert" ] || [ ! -s "$key" ] || ! openssl x509 -in "$cert" -noout -checkend 2592000 > /dev/null; then
@@ -99,10 +104,7 @@ else
     mv "$cert.new" "$cert"
   fi
 fi
-cp "$cert" "$TLS/fullchain.pem"
-cp "$key" "$TLS/privkey.pem"
-chown nginx:nginx "$TLS/fullchain.pem" "$TLS/privkey.pem"
-chmod 0600 "$TLS/fullchain.pem" "$TLS/privkey.pem"
+install_certificate "$from" "$cert" "$key"
 
 # --- nginx settings that depend on the environment --------------------------------------------
 if [ "$HTTPS_PORT" = 443 ]; then
