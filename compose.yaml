@@ -3,7 +3,7 @@
 #   docker compose up -d        then open https://localhost
 #
 # The first start makes a self-signed certificate, so the browser warns once. To use your own,
-# put fullchain.pem and privkey.pem in ./certs and uncomment the volume below.
+# put fullchain.pem and privkey.pem in ./certs: it is picked up with no restart.
 # docs/how-to/container.md has everything else: ports, certificates, backups and upgrades.
 name: blindspot
 
@@ -36,7 +36,8 @@ services:
       BLINDSPOT_SECRET_KEY_FILE: "${BLINDSPOT_SECRET_KEY_FILE:-}"
     volumes:
       - data:/data
-      # - ./certs:/certs:ro
+      # Your own certificate, if you put one there (certs/README.md).
+      - ./certs:/certs:ro
     # Hardening. The file system is read-only and everything that is written is on /data or a
     # tmpfs. The entrypoint runs as root only to prepare /data and start each service as its own
     # user, so it keeps the five capabilities that takes and nothing else.

@@ -19,6 +19,7 @@ The fifth version.
 - The tools of a test are picked from a list and put in the order the agent uses them.
 - Choosing an entry in the audit log opens everything about it: the full details, who did it and their role now, the address and browser, what it was about by name with a link to its page, and the record as JSON.
 - A mission pauses after each category until you have looked at its results and approved them. It is on unless you switch it off when deploying. See [Reviews between categories](docs/how-to/agents.md#reviews-between-categories).
+- Your own certificate: put `fullchain.pem` and `privkey.pem` in the `certs` folder next to `compose.yaml`. A running Blindspot picks up a new or renewed pair with no restart. See [Your own certificate](docs/how-to/container.md#your-own-certificate).
 
 ### Changed
 
@@ -27,6 +28,7 @@ The fifth version.
 
 ### Fixed
 
+- The certificate the setup wizard gets from Let's Encrypt is installed. It was issued and then refused with "acme.sh could not be run: Permission denied", because the app could not reach the folder it saves it in.
 - Every action in the audit log has words; several showed only their code.
 - Agents are only offered tools that can run, and a test with none is marked blocked with the reason instead of spending model calls on it.
 - A mission stops with a clear message when the AI provider cannot be reached or refuses its calls, instead of marking every test blocked. A finding that could not be verified is kept as unverified instead of losing the test.

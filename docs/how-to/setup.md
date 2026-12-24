@@ -46,7 +46,7 @@ After the account is created the same job runs against the real service and inst
 ### How it is installed and renewed
 
 - The API (an unprivileged user) writes `fullchain.pem` and `privkey.pem` to `/data/certs/acme/` only after checking that the certificate names your host and matches its key and has not expired.
-- A small service in the container, `certsync`, runs as root, checks the pair again, copies it to where nginx reads it and reloads nginx, so no restart is needed. It does nothing while a certificate is in `./certs` (your own always wins).
+- A small service in the container, `certsync`, runs as root, checks the pair again, copies it to where nginx reads it and reloads nginx, so no restart is needed. A certificate in `./certs` ([your own](container.md#your-own-certificate)) always wins.
 - At start the container uses the installed certificate if it is valid.
 - Twice a day the API checks the installed certificate and renews it when 30 days or less are left, with the same keys from the environment. Keep them in `.env`.
 - acme.sh's own state (account key, a record of each certificate) is in `/data/acme`, separate for staging and production. It is part of the `data` volume.

@@ -433,7 +433,12 @@ class Run:
             return _failure(self.job, code)
         if self.job.kind != "verify":
             self.job.start("install")
-            return await self.install()
+            try:
+                return await self.install()
+            except OSError as problem:
+                log.warning("certificate_not_saved", error=str(problem))
+                why = problem.strerror or "unknown error"
+                return f"The certificate was issued but could not be saved: {why}."
         return None
 
 

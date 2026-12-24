@@ -50,8 +50,33 @@ The image runs **Python 3.14.11**, **nginx 1.31.11** (mainline) and **PostgreSQL
 
 - **Self-signed (default):** made at the first start, valid for a year, made again when it has less than 30 days left. It lives in the `data` volume.
 - **Let's Encrypt (recommended):** the [setup wizard](setup.md) can get a free certificate for your host name through your DNS provider's API and install it. It is renewed automatically when 30 days are left. A restart keeps using it.
-- **Your own:** put `fullchain.pem` and `privkey.pem` in `./certs` and uncomment the `./certs:/certs:ro` volume in `compose.yaml`. They are copied at every start, so restart after renewing. A certificate in `./certs` always wins over the one from Let's Encrypt.
+- **Your own:** put `fullchain.pem` and `privkey.pem` in [`./certs`](../../certs/README.md). See below.
 - An expired certificate makes the container unhealthy.
+
+### Your own certificate
+
+Put the certificate (with its intermediates) in `certs/fullchain.pem` and its key in `certs/privkey.pem`, next to `compose.yaml`. These are the names Let's Encrypt uses, and `compose.yaml` already mounts the folder. Other files in it are ignored, so you can copy a whole Let's Encrypt folder:
+
+```sh
+sudo cp -L /etc/letsencrypt/live/blindspot.example.com/*.pem certs/
+```
+
+`-L` matters: the files in `/etc/letsencrypt/live` are links, and a link leads nowhere inside the container.
+
+A running container looks in the folder every 15 seconds and reloads nginx when the pair is new or has changed, so there is nothing to restart. To have certbot do the copy after each renewal, put the command in a deploy hook, such as `/etc/letsencrypt/renewal-hooks/deploy/blindspot.sh`:
+
+```sh
+#!/bin/sh
+cp -L "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/privkey.pem" /path/to/blindspot/certs/
+```
+
+Without compose, mount the folder yourself: `-v /path/to/certs:/certs:ro`.
+
+- Your certificate always wins over the one from the setup wizard and the self-signed one.
+- A pair that does not fit (a missing file, a key of another certificate, a key with a passphrase) is not used, and `docker compose logs blindspot` says why. What was being served stays; at a start, the wizard's or the self-signed certificate is used.
+- An expired certificate of yours is still used, and the log says that it has expired.
+- Take the files out to go back. The wizard's certificate takes over at once if there is one, else restart the container.
+- The private key is in that folder in the clear, so keep the folder readable by you only. Git ignores everything in it except its README.
 
 ## What is stored where
 
