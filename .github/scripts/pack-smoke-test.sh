@@ -4,7 +4,8 @@
 # "binary:args..." probes (args space-separated, joined with a comma so this stays one shell
 # word per probe), runs each as the pack's own Docker runner would (the image's entrypoint
 # replaced by the binary, as app/tools/docker/runner.py does), and fails if a probe's container
-# could not even be created or printed nothing at all. A tool's own exit code is not checked:
+# could not even be created, printed nothing at all or ended with 126 or 127 (something it needs
+# cannot be run). A tool's own exit code is otherwise not checked:
 # many of these print their version to stderr and still exit non-zero for an unrecognised flag,
 # which is not the failure this check is for.
 #
@@ -36,6 +37,10 @@ for probe in "$@"; do
   echo "::endgroup::"
   if [[ -z "$output" ]]; then
     echo "::error::$binary printed nothing (exit $status)."
+    failed=1
+  elif [[ "$status" == 126 || "$status" == 127 ]]; then
+    # What a shell or Docker answers when a program, or one it starts, cannot be run.
+    echo "::error::$binary could not be started (exit $status)."
     failed=1
   fi
 done

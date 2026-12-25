@@ -147,7 +147,8 @@ RUN git clone --branch "$FFUF_VERSION" --depth 1 https://github.com/ffuf/ffuf.gi
 COPY docker/toolpacks/gomod/ffuf/go.mod docker/toolpacks/gomod/ffuf/go.sum ./
 RUN go mod download && \
     go mod verify && \
-    go build -o /root/go/bin/ffuf .
+    go build -ldflags "-X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION=${FFUF_VERSION#v} \
+        -X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION_APPENDIX=" -o /root/go/bin/ffuf .
 
 ARG DALFOX_VERSION
 WORKDIR /src/dalfox
@@ -409,7 +410,9 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
     printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/graphw00f/main.py "$@"\n' \
         > /usr/local/bin/graphw00f && \
     printf '#!/bin/sh\nexec /opt/testssl/testssl.sh "$@"\n' > /usr/local/bin/testssl.sh && \
-    printf '#!/bin/sh\nexec java -jar /opt/ysoserial.jar "$@"\n' > /usr/local/bin/ysoserial && \
+    java_bin="$(find /usr/lib/jvm -path '*/bin/java' -print -quit)" && test -n "$java_bin" && \
+    printf '#!/bin/sh\nexec %s -jar /opt/ysoserial.jar "$@"\n' "$java_bin" \
+        > /usr/local/bin/ysoserial && \
     chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f \
         /usr/local/bin/testssl.sh /usr/local/bin/ysoserial && \
     /opt/venv/bin/python -m compileall -q /opt/blindspot/app
