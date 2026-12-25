@@ -22,6 +22,7 @@ from tests.cve_helpers import (
 from app.cve import sources
 from app.cve.http import SourceError
 from app.cve.sources import (
+    EPSS_BULK_URL,
     CirclSource,
     EpssSource,
     KevSource,
@@ -346,6 +347,61 @@ async def test_the_epss_daily_file_is_read_and_a_second_download_can_be_skipped(
     assert {one.day for one in first.rows} == {date(2026, 11, 29)}
     again = await epss.bulk(first.etag, first.last_modified)
     assert again.rows is None
+
+
+async def test_the_current_epss_file_is_followed_to_the_file_of_the_day() -> None:
+    asked: list[tuple[str, str | None]] = []
+
+    def redirecting(request: httpx2.Request) -> httpx2.Response:
+        asked.append((str(request.url), request.headers.get("if-none-match")))
+        if request.url.path == "/epss_scores-current.csv.gz":
+            return httpx2.Response(302, headers={"location": "/epss_scores-2026-11-29.csv.gz"})
+        return httpx2.Response(200, content=bulk_file("CVE-2021-44228,0.5,0.5"))
+
+    epss = sources_on(Net())[2]
+    epss.bulk_url = EPSS_BULK_URL
+    epss.fetcher.transport = httpx2.MockTransport(redirecting)
+    found = await epss.bulk('"yesterday"')
+    assert found.rows is not None
+    assert [one.cve_id for one in found.rows] == [LOG4SHELL]
+    assert asked == [
+        ("https://epss.empiricalsecurity.com/epss_scores-current.csv.gz", '"yesterday"'),
+        ("https://epss.empiricalsecurity.com/epss_scores-2026-11-29.csv.gz", '"yesterday"'),
+    ]
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://evil.example/epss.csv.gz",
+        "http://epss.empiricalsecurity.com/epss.csv.gz",
+        "//evil.example/epss.csv.gz",
+        "/epss_scores-current.csv.gz",  # round in a circle
+    ],
+)
+async def test_a_redirect_elsewhere_or_for_ever_is_not_followed(location: str) -> None:
+    asked: list[str] = []
+
+    def redirecting(request: httpx2.Request) -> httpx2.Response:
+        asked.append(request.url.host)
+        return httpx2.Response(302, headers={"location": location})
+
+    epss = sources_on(Net())[2]
+    epss.bulk_url = EPSS_BULK_URL
+    epss.fetcher.transport = httpx2.MockTransport(redirecting)
+    with pytest.raises(SourceError, match="EPSS sent the request elsewhere"):
+        await epss.bulk()
+    assert set(asked) == {"epss.empiricalsecurity.com"}
+    assert len(asked) <= 4
+
+
+async def test_a_redirect_is_a_failure_where_none_is_expected() -> None:
+    epss = sources_on(Net())[2]
+    epss.fetcher.transport = httpx2.MockTransport(
+        lambda _r: httpx2.Response(302, headers={"location": "/else"})
+    )
+    with pytest.raises(SourceError, match="EPSS answered 302"):
+        await epss.scores([LOG4SHELL])
 
 
 def test_the_daily_file_survives_rows_that_are_wrong_and_a_missing_first_line() -> None:
