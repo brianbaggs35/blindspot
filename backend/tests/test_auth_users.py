@@ -280,6 +280,8 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("GET", "/api/pentests/{pentest_id}/findings/{finding_id}/cves"): "user",
         ("PUT", "/api/pentests/{pentest_id}/findings/{finding_id}/cves"): "admin",
         ("GET", "/api/tools/settings"): "user",
+        ("GET", "/api/tools/settings/images"): "user",
+        ("POST", "/api/tools/settings/{tool_id}/image"): "admin",
         ("PUT", "/api/tools/settings/default"): "admin",
         ("PUT", "/api/tools/settings/{tool_id}"): "admin",
         ("DELETE", "/api/tools/settings/{tool_id}"): "admin",
