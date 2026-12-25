@@ -1,5 +1,6 @@
 """The generated reference pages say what the code says."""
 
+import runpy
 from pathlib import Path
 
 import pytest
@@ -34,3 +35,20 @@ def test_words_cannot_break_a_table_or_become_markup() -> None:
 def test_the_pages_are_written_to_a_folder(tmp_path: Path) -> None:
     reference.write(tmp_path / "reference")
     assert sorted(p.name for p in (tmp_path / "reference").iterdir()) == sorted(reference.PAGES)
+
+
+def test_a_tool_without_parameters_has_no_parameter_list() -> None:
+    bare = bundled_tools()[0].manifest.model_copy(update={"params": {}})
+    assert "Parameters:" not in reference._tool(bare)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_running_the_module_writes_every_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    written: list[str] = []
+
+    def record(path: Path, _text: str, **_: object) -> None:
+        written.append(path.name)
+
+    # The command writes into the repository's docs folder: the test must not.
+    monkeypatch.setattr(Path, "write_text", record)
+    runpy.run_module("app.reference", run_name="__main__")
+    assert sorted(written) == sorted(reference.PAGES)
