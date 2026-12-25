@@ -65,6 +65,48 @@ def _docker_steps(manifest: Manifest, image: str | None) -> list[InstallStep]:
     ]
 
 
+SOCKET = "/var/run/docker.sock"
+COMPOSE_LINES = """services:
+  blindspot:
+    environment:
+      BLINDSPOT_DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "<the number from the step above>"
+"""
+
+
+def connect_steps() -> list[InstallStep]:
+    """How to give Blindspot a Docker. Blindspot runs in a container, so none of this can be done
+    from inside it: a person does it on the machine."""
+    return [
+        InstallStep(
+            "Install Docker, if the machine has none",
+            "Blindspot itself usually runs in Docker, so it is there already.",
+            (InstallCommand("Check that it answers", "docker version"),),
+            DOCKER_INSTALL_URL,
+        ),
+        InstallStep(
+            "Find the group that owns Docker's socket",
+            "Blindspot does not run as root, so it needs this group to use the socket.",
+            (InstallCommand("On the machine that runs Docker", f"stat -c %g {SOCKET}"),),
+        ),
+        InstallStep(
+            "Add the socket, its address and that group to compose.yaml",
+            "These lines go beside the ones already there. Whoever controls Blindspot then "
+            "controls Docker on this machine; the Docker how-to describes a socket proxy that "
+            "limits that.",
+            (InstallCommand("compose.yaml", COMPOSE_LINES.rstrip()),),
+        ),
+        InstallStep(
+            "Start Blindspot again",
+            "Then press Check again here.",
+            (InstallCommand("Apply the change", "docker compose up -d"),),
+        ),
+    ]
+
+
 def install_steps(
     manifest: Manifest, setting: ToolSetting | None, found: Resolution
 ) -> list[InstallStep]:

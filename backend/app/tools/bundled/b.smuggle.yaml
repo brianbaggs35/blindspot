@@ -1,5 +1,6 @@
 id: b.smuggle
 name: Request smuggling timing probe
+category: input
 tier: builtin
 execution: builtin
 handler: smuggle

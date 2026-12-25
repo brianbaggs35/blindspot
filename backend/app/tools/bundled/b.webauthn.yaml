@@ -1,5 +1,6 @@
 id: b.webauthn
 name: Passkey options checker
+category: authentication
 tier: builtin
 execution: builtin
 handler: webauthn

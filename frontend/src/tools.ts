@@ -1,5 +1,6 @@
 import type {
   RunMode,
+  ToolCategory,
   ToolOverrides,
   ToolResolution,
   ToolRisk,
@@ -26,6 +27,32 @@ export const RUN_MODES: readonly { value: RunMode; title: string; hint: string }
   },
   { value: "docker_only", title: "Docker only", hint: "Docker, and nothing else." },
 ];
+
+/** The groups the Tools page lists tools in, in the order a test goes through them. */
+export const CATEGORIES: readonly { value: ToolCategory; title: string }[] = [
+  { value: "information", title: "Information gathering" },
+  { value: "configuration", title: "Configuration and deployment" },
+  { value: "authentication", title: "Authentication and authorization" },
+  { value: "session", title: "Session management" },
+  { value: "input", title: "Input validation" },
+  { value: "cryptography", title: "Cryptography" },
+  { value: "client", title: "Client side" },
+  { value: "api", title: "APIs" },
+  { value: "logic", title: "Business logic" },
+  { value: "scanners", title: "Scanners" },
+  { value: "code", title: "Source code" },
+  { value: "other", title: "Other" },
+];
+
+/** The tools of each group that has any, in the order of the groups. */
+export function byCategory(
+  tools: readonly ToolSetting[],
+): { value: ToolCategory; title: string; tools: ToolSetting[] }[] {
+  return CATEGORIES.map((group) => ({
+    ...group,
+    tools: tools.filter((tool) => tool.category === group.value),
+  })).filter((group) => group.tools.length > 0);
+}
 
 export const WHERE_LABELS: Record<ToolWhere, string> = {
   local: "Local",

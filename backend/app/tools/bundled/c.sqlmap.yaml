@@ -1,5 +1,6 @@
 id: c.sqlmap
 name: sqlmap
+category: input
 tier: core
 binary: sqlmap
 risk: intrusive

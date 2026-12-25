@@ -122,3 +122,22 @@ secrets:
       - "**/site-packages/anthropic/**"
     statement: Example text in the Anthropic SDK's docstrings, not a credential.
     expired_at: 2027-06-01
+  # Nuclei's own checks (BLI-70), shipped as ProjectDiscovery publishes them. Some carry keys that
+  # are public because they are the flaw: the check signs in with a vendor's hard-coded SSH key, or
+  # tries a framework's default secret, and one is a list of patterns for finding keys. None of
+  # them is a credential of ours.
+  - id: private-key
+    paths:
+      - "opt/nuclei-templates/**"
+    statement: Publicly known keys that Nuclei's checks try against a target, not credentials.
+    expired_at: 2027-06-01
+  - id: gcp-service-account
+    paths:
+      - "opt/nuclei-templates/**"
+    statement: A detection pattern in Nuclei's checks, not a credential.
+    expired_at: 2027-06-01
+  - id: symfony-default-secret
+    paths:
+      - "opt/nuclei-templates/**"
+    statement: Symfony's published default secrets, which a Nuclei check tries against a target.
+    expired_at: 2027-06-01

@@ -1,5 +1,6 @@
 id: b.websocket
 name: WebSocket and event stream origin check
+category: client
 tier: builtin
 execution: builtin
 handler: websocket

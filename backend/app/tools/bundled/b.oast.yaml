@@ -1,5 +1,6 @@
 id: b.oast
 name: Out-of-band callback probe
+category: input
 tier: builtin
 execution: builtin
 handler: oast

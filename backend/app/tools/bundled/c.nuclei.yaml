@@ -1,5 +1,6 @@
 id: c.nuclei
 name: Nuclei
+category: scanners
 tier: core
 binary: nuclei
 risk: active
@@ -29,6 +30,8 @@ argv:
   - { when: min_severity, equals: critical, args: [-severity, critical] }
 version: { args: [-version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 1800
+# It reserves more address space than the usual limit of 2 GB.
+memory_mb: 4096
 max_output_mb: 20
 parsers: [nuclei_jsonl]
 homepage: https://github.com/projectdiscovery/nuclei

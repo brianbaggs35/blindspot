@@ -1,5 +1,6 @@
 id: p.ffuf
 name: ffuf
+category: information
 tier: pack
 binary: ffuf
 risk: active

@@ -102,7 +102,9 @@ def test_the_page_lists_every_tool_with_where_it_runs_by_default(admin: TestClie
     machine(admin)
     page = read(admin)
     assert page["run_mode"] == "auto"
-    assert page["docker"] == {"reachable": False, "note": "Docker is not reachable."}
+    assert page["docker"]["reachable"] is False
+    assert page["docker"]["note"] == "Docker is not reachable."
+    assert page["docker"]["steps"]  # how to connect it
     assert [one["id"] for one in page["tools"]] == ["b.headers", "c.nmap", "p.nuclei"]
     nmap, nuclei = tool(admin, "c.nmap"), tool(admin, "p.nuclei")
     assert nmap["effective"] == {

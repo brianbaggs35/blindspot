@@ -1,5 +1,6 @@
 id: b.entropy
 name: Session token strength
+category: session
 tier: builtin
 execution: builtin
 handler: entropy

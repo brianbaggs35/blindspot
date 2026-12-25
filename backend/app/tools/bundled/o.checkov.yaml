@@ -1,6 +1,7 @@
 id: o.checkov
 name: Checkov
-tier: optional
+category: code
+tier: core
 binary: checkov
 risk: passive
 params:
@@ -24,7 +25,7 @@ timeout_s: 900
 max_output_mb: 50
 parsers: [checkov_json]
 license: Apache-2.0
-licensing_note: "Blindspot does not ship Checkov. It is installed on its own (a Python package), and the program runs as a separate process."
+licensing_note: "Checkov is Apache-2.0 and comes in the Blindspot image as its own Python package. The program runs as a separate process."
 homepage: https://www.checkov.io/
 explain: "Checks infrastructure files in the imported code (Terraform, CloudFormation, Kubernetes, Dockerfiles, GitHub Actions) against hundreds of rules for risky settings."
 could_go_wrong: "It only reads files and sends nothing anywhere (it is told not to fetch anything). It judges each file alone, so a setting that another file corrects can still be flagged."

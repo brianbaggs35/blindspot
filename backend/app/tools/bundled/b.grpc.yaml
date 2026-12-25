@@ -1,5 +1,6 @@
 id: b.grpc
 name: gRPC reflection check
+category: api
 tier: builtin
 execution: builtin
 handler: grpc

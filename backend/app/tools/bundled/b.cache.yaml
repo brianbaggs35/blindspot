@@ -1,5 +1,6 @@
 id: b.cache
 name: Web cache poisoning and deception check
+category: configuration
 tier: builtin
 execution: builtin
 handler: cache

@@ -217,8 +217,12 @@ def build_docker_runner(
     socket (`unix:///var/run/docker.sock`) or a socket proxy (`tcp://name:2375`)."""
     if not host:
         return None
-    engine = DockerEngine(client_for(host), load_lock(Path(lock_path)))
-    return DockerRunner(engine, pull_missing=pull_missing, approved=approved)
+    return DockerRunner(engine_for(host, lock_path), pull_missing=pull_missing, approved=approved)
+
+
+def engine_for(host: str, lock_path: str) -> DockerEngine:
+    """A connection to Docker that only does what the lock allows."""
+    return DockerEngine(client_for(host), load_lock(Path(lock_path)))
 
 
 def client_for(host: str) -> httpx2.AsyncClient:

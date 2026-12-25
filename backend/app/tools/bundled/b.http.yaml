@@ -1,5 +1,6 @@
 id: b.http
 name: Web request with raw capture
+category: information
 tier: builtin
 execution: builtin
 handler: rawhttp

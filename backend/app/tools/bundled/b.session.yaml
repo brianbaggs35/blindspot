@@ -1,5 +1,6 @@
 id: b.session
 name: Session cookie and fixation check
+category: session
 tier: builtin
 execution: builtin
 handler: session

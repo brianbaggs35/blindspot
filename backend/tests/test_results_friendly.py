@@ -33,6 +33,7 @@ FILES = {
     "httpx_jsonl": "httpx.jsonl",
     "wapiti_json": "wapiti.txt",
     "zap_json": "zap.json",
+    "zap_xml": "zap.xml",
     "semgrep_json": "semgrep.json",
     "gitleaks_json": "gitleaks.json",
     "trufflehog_jsonl": "trufflehog.jsonl",

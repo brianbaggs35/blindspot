@@ -92,7 +92,9 @@ def test_the_core_pack_is_there() -> None:
 def test_the_pack_follows_the_id_prefixes_of_the_methodology() -> None:
     tiers = {"c": Tier.CORE, "p": Tier.PACK, "o": Tier.OPTIONAL, "b": Tier.BUILTIN}
     assert {tool: manifest.tier for tool, manifest in TOOLS.items()} == {
-        tool: tiers[tool[0]] for tool in TOOLS
+        # The scanners that read imported code come in the image (BLI-70).
+        tool: Tier.CORE if tool in STATIC_TOOLS else tiers[tool[0]]
+        for tool in TOOLS
     }
 
 
@@ -175,12 +177,12 @@ def test_the_commands_are_the_ones_the_tools_expect() -> None:
     assert argv("o.wapiti")[:4] == ["wapiti", "-u", "https://app.example.com/", "--scope"]
     assert argv("o.zap") == [
         "zap.sh",
+        "-dir",
+        "/tmp/zap",  # noqa: S108 - inside ZAP's own throwaway container
         "-cmd",
         "-silent",
         "-quickurl",
         "https://app.example.com/",
-        "-quickout",
-        "/dev/stdout",
     ]
     assert argv("p.waf") == ["wafw00f", "-f", "json", "-o", "-", "https://app.example.com/"]
     root = SOURCE_ROOT
@@ -229,7 +231,8 @@ def test_wapiti_is_never_asked_to_run_what_changes_or_stores_data() -> None:
 
 def test_nikto_is_never_bundled_and_its_databases_are_not_in_the_repository() -> None:
     manifest = TOOLS["o.nikto"]
-    assert (manifest.tier, manifest.image) == (Tier.OPTIONAL, None)
+    assert manifest.tier is Tier.OPTIONAL
+    assert (manifest.image or "").startswith("ghcr.io/sullo/nikto@sha256:")  # the maker's own
     assert "never contains them" in (manifest.licensing_note or "")
     root = BUNDLED.parents[3]
     for dockerfile in (*root.glob("Dockerfile*"), *root.glob("docker/**/*")):
@@ -241,11 +244,17 @@ def test_nikto_is_never_bundled_and_its_databases_are_not_in_the_repository() ->
 
 def test_every_optional_engine_says_what_its_licence_means_for_how_it_is_obtained() -> None:
     optional = [m for m in TOOLS.values() if m.tier is Tier.OPTIONAL]
-    assert {m.id for m in optional} == {"o.whatweb", "o.nikto", "o.wapiti", "o.zap", *STATIC_TOOLS}
-    for manifest in optional:
+    assert {m.id for m in optional} == {"o.whatweb", "o.nikto", "o.wapiti", "o.zap"}
+    for manifest in [*optional, *(TOOLS[tool] for tool in STATIC_TOOLS)]:
         assert manifest.license, manifest.id
         assert len(manifest.licensing_note or "") > 40, manifest.id
-        assert manifest.image is None, manifest.id  # none of them comes with the image
+    # The two whose makers publish an image can be downloaded from the Tools page.
+    assert {m.id for m in optional if m.image} == {"o.nikto", "o.zap"}
+
+
+def test_a_shipped_scanner_says_it_comes_in_the_image() -> None:
+    for tool in STATIC_TOOLS:
+        assert "comes in the Blindspot image" in (TOOLS[tool].licensing_note or ""), tool
 
 
 def test_the_static_tools_read_the_imported_code_and_only_that() -> None:

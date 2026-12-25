@@ -80,11 +80,11 @@ Without compose, mount the folder yourself: `-v /path/to/certs:/certs:ro`.
 
 ## What is stored where
 
-| Path    | What                                                                                                |
-| ------- | --------------------------------------------------------------------------------------------------- |
-| `/data` | The `data` volume: the database, certificates, the generated secret key, evidence, reports, backups |
-| `/run`  | A tmpfs: sockets, the copy of the certificate nginx uses, s6's state                                |
-| `/tmp`  | A tmpfs                                                                                             |
+| Path    | What                                                                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/data` | The `data` volume: the database, certificates, the generated secret key, evidence, reports, backups, and in `tool-cache` the vulnerability databases Trivy and Grype download (several GB) |
+| `/run`  | A tmpfs: sockets, the copy of the certificate nginx uses, s6's state                                                                                                                       |
+| `/tmp`  | A tmpfs                                                                                                                                                                                    |
 
 Everything else in the container is read-only. Back up the `data` volume.
 
