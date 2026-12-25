@@ -188,7 +188,7 @@ def test_the_commands_are_the_ones_the_tools_expect() -> None:
     root = SOURCE_ROOT
     assert argv("o.semgrep") == [
         *("semgrep", "scan", "--config", "p/owasp-top-ten", "--json", "--quiet"),
-        *("--metrics=off", "--disable-version-check", f"{root}/src"),
+        *("--metrics=off", "--disable-version-check", "--jobs", "2", f"{root}/src"),
     ]
     assert argv("o.gitleaks")[:3] == ["gitleaks", "dir", root]
     assert argv("o.trufflehog") == [
