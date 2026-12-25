@@ -24,6 +24,9 @@ argv:
   - --quiet
   - --metrics=off
   - --disable-version-check
+  # Each job reserves address space of its own: left to take one per processor, its engine runs out.
+  - --jobs
+  - "2"
   - "{path}"
 version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 1800

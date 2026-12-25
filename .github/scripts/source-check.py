@@ -94,7 +94,9 @@ async def run_tool(manifest: Manifest, params: dict[str, Any], root: str | None)
     ran = await runner.run(run_request(manifest, (program, *call.argv[1:]), limits, None))
     said = ran.stderr.decode("utf-8", "replace")[-800:]
     if ran.exit_code not in manifest.ok_exit_codes:
-        return f"ended with {ran.exit_code} (signal {ran.signal}): {said!r}"
+        # Some tools report what went wrong on their output instead.
+        printed = ran.stdout.decode("utf-8", "replace")[-1500:]
+        return f"ended with {ran.exit_code} (signal {ran.signal}): {said!r} {printed!r}"
     if root is None:
         return None
     result = parse_output(manifest.parsers[0], manifest.id, ran.stdout)
