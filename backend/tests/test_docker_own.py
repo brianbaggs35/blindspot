@@ -194,8 +194,9 @@ async def test_the_own_image_runs_by_its_id_once_it_is_approved() -> None:
 async def test_an_image_nobody_approved_is_refused(image: str) -> None:
     docker = FakeDocker()
     docker.images[image] = [image]
+    refusing, wanted = runner(docker), request(image)
     with pytest.raises(RunnerError, match="not in the lock file"):
-        await runner(docker).run(request(image))
+        await refusing.run(wanted)
     assert docker.created == []
 
 
@@ -209,8 +210,9 @@ async def test_an_image_an_administrator_named_is_pulled_and_run() -> None:
 
 async def test_an_own_image_the_docker_does_not_have_is_never_pulled() -> None:
     docker = FakeDocker()
+    without, wanted = runner(docker, OWN), request(OWN)
     with pytest.raises(RunnerError, match=NO_OWN_IMAGE):
-        await runner(docker, OWN).run(request(OWN))
+        await without.run(wanted)
     assert ("POST", "/images/create") not in docker.calls
 
 

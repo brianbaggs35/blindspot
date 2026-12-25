@@ -166,7 +166,9 @@ def test_docker_is_asked_once() -> None:
     remembered.docker()
     remembered.docker()
     assert counted.asked == 1
-    assert remembered.own_image() == remembered.own_image()
+    first = remembered.own_image()
+    again = remembered.own_image()
+    assert again == first
     assert counted.looked == 1
     assert remembered.locate("nmap") == "/usr/bin/nmap"
 
