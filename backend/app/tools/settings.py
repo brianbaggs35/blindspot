@@ -13,6 +13,7 @@ whether it can. Two rules hold:
 
 import os
 import shutil
+import sys
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import AppSetting, ToolSetting
 from app.tools.docker import probe as docker_probe
 from app.tools.manifest import RISK_ORDER, Manifest, Tier, ToolRisk
+from app.tools.runner.sandbox import SEARCH_PATH
 
 RUN_MODE_KEY = "tools.run_mode"
 
@@ -68,6 +70,15 @@ class Probe(Protocol):
     def docker(self) -> DockerState: ...
 
 
+def _search_path() -> str:
+    """Where to look for a program by name: the folders the launcher gives a tool, then the rest
+    of PATH. Blindspot's own Python environment is left out, because its libraries install
+    commands of their own, such as `httpx`, that are not the security tool of that name."""
+    own = os.path.join(sys.prefix, "bin") if sys.prefix != sys.base_prefix else None
+    folders = [*SEARCH_PATH.split(os.pathsep), *os.environ.get("PATH", "").split(os.pathsep)]
+    return os.pathsep.join(dict.fromkeys(one for one in folders if one and one != own))
+
+
 class SystemProbe:
     """The real machine. Docker is looked for at `docker_host` (see app.tools.docker.probe)."""
 
@@ -77,7 +88,7 @@ class SystemProbe:
     def locate(self, binary: str) -> str | None:
         if "/" in binary:
             return binary if os.path.isfile(binary) and os.access(binary, os.X_OK) else None
-        return shutil.which(binary)
+        return shutil.which(binary, path=_search_path())
 
     def docker(self) -> DockerState:
         return DockerState(*docker_probe.check(self.docker_host))

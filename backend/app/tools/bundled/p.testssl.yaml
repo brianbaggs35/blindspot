@@ -1,7 +1,7 @@
 id: p.testssl
 name: testssl.sh
 tier: pack
-binary: /usr/bin/testssl
+binary: testssl.sh
 risk: active
 params:
   target: { type: target, required: true, description: "A host and port, such as example.com:443" }

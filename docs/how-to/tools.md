@@ -10,7 +10,7 @@ A manifest is data, checked when it is loaded. Bundled manifests are YAML files 
 id: c.nmap # tier letter, a dot, a name: the ids methodologies use
 name: Nmap
 tier: core # builtin | core | pack | optional | custom
-binary: nmap # a name on the PATH, or an absolute path
+binary: nmap # a name, looked up in the system folders and then PATH, or an absolute path
 risk: active # passive | active | intrusive | destructive
 capabilities: [NET_RAW] # the only ones a tool may ask for: NET_RAW, NET_ADMIN, NET_BIND_SERVICE
 params:
