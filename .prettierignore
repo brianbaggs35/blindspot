@@ -16,3 +16,6 @@ backend/app/methodology/bundled/wstg/checklist.json
 
 # Captured tool output, kept byte for byte.
 backend/tests/fixtures/tools/
+
+# Written from the code by `python -m app.reference`; a test keeps them current.
+docs/reference

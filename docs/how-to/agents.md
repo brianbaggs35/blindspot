@@ -114,4 +114,4 @@ See [Agent Studio](agent-studio.md): what each agent is programmed with, and nar
 
 ## Not yet
 
-Planning and re-planning inside a test, playbook skills, chaining of findings, probing that adapts to what a target answered, a run of the agents against the five applications in CI, a vector index of facts, and live streaming of the event log (the cursor API serves the page, which looks again every few seconds). A thinking setting for a model, custom agents, and a launch estimate of cost beyond the caps are later work. The model and provider of each role are chosen in the AI providers settings.
+Planning and re-planning inside a test, playbook skills, chaining of findings, probing that adapts to what a target answered, a run of the agents against the five applications in CI, a vector index of facts, and live streaming of the event log on the Agents page (it looks again every few seconds; [Mission control](mission-control.md) streams it). A thinking setting for a model, custom agents, and a launch estimate of cost beyond the caps are later work. The model and provider of each role are chosen in the AI providers settings.

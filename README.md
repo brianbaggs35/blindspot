@@ -8,19 +8,37 @@ Blindspot is a self-hosted platform for **web application penetration testing wi
 
 > **Use Blindspot only on systems you own or have written permission to test.** It can launch real attacks. The authors accept no liability for misuse. Read the [terms of use](DISCLAIMER.md) and the [acceptable use](ACCEPTABLE_USE.md) page; the app asks everyone to accept the terms before they can use it.
 
-## Status
+## Quick start
 
-**Version 0.0.5, the tool runner and the agents.** The container, sign-in, the secrets vault, the AI provider settings, the methodology engine with the WSTG checklist, pentests with their authorization gate and checklist, the tool registry with its scope guard and permission policy, the core tool pack, results, the agent runtime and Agents page, findings and the Tools page are built. The local tool runner, mission control, the chat, the overview, CVE enrichment, white-box testing, Agent Studio and the setup wizard are built too. See the [changelog](CHANGELOG.md) and [the plan](docs/PLAN.md); work is tracked on the BLI board in Jira, one ticket per pull request, as a stack of pull requests that can be merged in order.
+You need Docker with Compose 2.24 or newer.
 
-## What it will do
+```sh
+git clone https://github.com/brianbaggs35/blindspot.git
+cd blindspot
+docker compose up -d
+docker compose logs blindspot | grep "setup code"
+```
 
-- **Run a whole pentest**: black box, grey box or white box (a white-box pentest takes the client's code, which stays on this machine, and reads it with Semgrep, Gitleaks, Trivy and others), with a guided form for scope, access, rules of engagement, written authorization and contacts.
-- **Agents that mirror the methodology**: a Mission Commander, one agent per WSTG category (`WSTG-INFO`, `WSTG-ATHN`, ...), one sub-agent per test (`WSTG-INFO-01`, ...). Other methodologies (PTES, OSSTMM, ASVS) plug in as data.
-- **Mission Control**: a live command center with a "blindspot radar" of what is untested, an attack-surface graph, an event stream, approvals, and an emergency stop.
-- **Any security tool, safely**: nmap, nuclei, ffuf, sqlmap and more behind one sandboxed, permissioned, scope-checked path, with an optional Docker runner for stronger isolation.
-- **Results anyone can read**: friendly, technical and raw views; findings linked to CVEs with EPSS and CISA KEV priority.
-- **Your choice of AI**: Anthropic, OpenAI, and Ollama (local and cloud), with prompt caching, token and cost tracking per agent and per run.
+Open `https://localhost`, accept the warning about the self-signed certificate, and enter the setup code to make the first administrator. If ports 443 or 80 are taken, copy `.env.example` to `.env` and set others. Then follow the [user guide](docs/user-guide.md); the [administrator guide](docs/admin-guide.md) covers backups and upgrades. The image is several GB, because the security tools are in it.
+
+## Screenshots
+
+|                                                                |                                                                 |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![The overview](docs/assets/screenshots/overview.png)          | ![A pentest's checklist](docs/assets/screenshots/checklist.png) |
+| ![Findings of a pentest](docs/assets/screenshots/findings.png) | ![The tools page](docs/assets/screenshots/tools.png)            |
+
+## What it does
+
+- **Runs a whole pentest**: black box, grey box or white box (a white-box pentest takes the client's code, which stays on this machine, and reads it with Semgrep, Gitleaks, Trivy and others), with a form for scope, access, rules of engagement, written authorization and contacts.
+- **Agents that mirror the methodology**: a Mission Commander, one agent for each WSTG category (`WSTG-INFO`, `WSTG-ATHN`, ...) and one sub-agent for each test (`WSTG-INFO-01`, ...). Other methodologies plug in as data.
+- **Mission Control**: follow a mission live, with its plan, tool calls, spend, approvals and a kill switch.
+- **Security tools behind one checked path**: Nmap, Nuclei, ffuf, sqlmap and more, sandboxed, permissioned and held to the scope, with an optional Docker runner for stronger isolation.
+- **Results anyone can read**: friendly, technical and raw views; findings rated with CVSS and linked to CVEs with EPSS and CISA KEV priority; reports as PDF, HTML, Markdown or JSON.
+- **Your choice of AI**: Anthropic, OpenAI and Ollama (local and cloud), with prompt caching and token and cost tracking for each agent and run.
 - **Secure by design**: one hardened container (nginx with TLS, API, PostgreSQL 18 on a unix socket), passkey sign-in, secrets encrypted at rest.
+
+The current version is 0.0.5, an early release: see the [changelog](CHANGELOG.md). Work is tracked on the BLI board in Jira, one ticket for each pull request.
 
 ## HTTPS certificate
 
@@ -46,6 +64,11 @@ To let Blindspot use Docker on the host, mount its socket and give the container
 
 |                                                                 |                                                                                                                                                   |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [User guide](docs/user-guide.md)                                | Running a pentest, from signing in to the report                                                                                                  |
+| [Administrator guide](docs/admin-guide.md)                      | Install, providers, tools, people, secrets, backups, restore and upgrades                                                                         |
+| [Architecture](docs/architecture.md)                            | How the container, the code and a mission fit together, and what leaves the machine                                                               |
+| [Agent reference](docs/reference/agents.md)                     | What every agent is told, may use and is limited by (generated from the code)                                                                     |
+| [Tool reference](docs/reference/tools.md)                       | Every tool, its risk, parameters and licence (generated from the registry)                                                                        |
 | [Changelog](CHANGELOG.md)                                       | What changed in each version                                                                                                                      |
 | [Contributing](docs/how-to/contributing.md)                     | Tickets, branch names, one-line commits, stacked pull requests, what must pass and how to release                                                 |
 | [Continuous integration](docs/how-to/ci.md)                     | Every CI workflow and check, how to run them locally, branch protection setup                                                                     |
@@ -63,6 +86,8 @@ To let Blindspot use Docker on the host, mount its socket and give the container
 | [Results](docs/how-to/results.md)                               | What a result holds, the friendly, technical and raw views, sealed credentials, import and the API                                                |
 | [Agents and missions](docs/how-to/agents.md)                    | How a mission is planned and run, what no model can change, caps, approval, pause and cancel, and the API                                         |
 | [Agent Studio](docs/how-to/agent-studio.md)                     | What each agent is programmed with, where each setting comes from, narrowing it at four levels, versions, rollback and the dry run                |
+| [Reports](docs/how-to/reports.md)                               | Writing a report, its versions, templates, export formats and the API                                                                             |
+| [Source code](docs/how-to/source-code.md)                       | Importing a white-box pentest's code, what reads it and what may reach the AI                                                                     |
 | [Findings](docs/how-to/findings.md)                             | What a finding holds, CVSS rating, statuses, evidence and sealing, merging, import and export, and the API                                        |
 | [The overview](docs/how-to/dashboard.md)                        | The page after sign-in: open findings, coverage, missions, approvals, AI spend and problems, and how it refreshes                                 |
 | [The status page](docs/how-to/status.md)                        | Whether each part of the installation works, and the versions it runs                                                                             |
@@ -76,8 +101,6 @@ To let Blindspot use Docker on the host, mount its socket and give the container
 | [How pentest agents are built](docs/research/pentest-agents.md) | What open-source projects do, and what Blindspot borrows                                                                                          |
 | [WSTG tool map](docs/research/wstg-tool-map.md)                 | Every one of the 133 WSTG tests mapped to verified tools, plus the tools rejected as stale                                                        |
 | [Models and pricing](docs/research/models-and-pricing.md)       | Verified model IDs, prices and caching rules for Anthropic, OpenAI and Ollama                                                                     |
-
-How-to guides (quick start, running your first pentest, providers, operations) are added to `docs/` with the features they describe.
 
 ## Contributing
 

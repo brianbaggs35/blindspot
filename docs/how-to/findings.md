@@ -79,4 +79,4 @@ A pentest holds at most 5,000 findings.
 
 ## Not yet
 
-Reading CSV, ZAP and Burp reports, the OWASP Top 10 2025 edition, enrichment from CVE and EPSS data, reports and an agent that explains a finding simply come with later tickets, and a retest only runs once the tool runner is connected.
+Reading CSV, ZAP and Burp reports, the OWASP Top 10 2025 edition, and a button that has an agent explain a finding in plain words.
