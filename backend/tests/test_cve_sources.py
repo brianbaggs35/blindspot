@@ -3,6 +3,7 @@ wrong in every way an outside service can be wrong."""
 
 import gzip
 import json
+import threading
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -402,6 +403,24 @@ async def test_a_redirect_is_a_failure_where_none_is_expected() -> None:
     )
     with pytest.raises(SourceError, match="EPSS answered 302"):
         await epss.scores([LOG4SHELL])
+
+
+async def test_the_daily_file_is_read_away_from_the_event_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Reading hundreds of thousands of rows takes seconds, which every other request would wait.
+    readers: list[threading.Thread] = []
+
+    def read(_content: bytes) -> list[sources.EpssScore]:
+        readers.append(threading.current_thread())
+        return []
+
+    monkeypatch.setattr(sources, "parse_epss_file", read)
+    net = Net()
+    epss = sources_on(net)[2]
+    epss.fetcher.transport = httpx2.MockTransport(lambda _r: httpx2.Response(200, content=b"x"))
+    await epss.bulk()
+    assert readers[0] is not threading.current_thread()
 
 
 def test_the_daily_file_survives_rows_that_are_wrong_and_a_missing_first_line() -> None:

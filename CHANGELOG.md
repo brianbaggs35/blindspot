@@ -29,7 +29,7 @@ The fifth version.
 
 ### Fixed
 
-- The daily EPSS scores download again. EPSS answers the request for the current file with a redirect to the file of the day, which was reported as the failure "EPSS answered 302".
+- The daily EPSS scores download again. EPSS answers the request for the current file with a redirect to the file of the day, which was reported as the failure "EPSS answered 302". Reading the downloaded file no longer stalls every other request for a few seconds.
 - nmap, httpx and testssl.sh run. nmap was refused by the system because its file capabilities are not ones the container has; the app started a Python program that is also called `httpx` in place of ProjectDiscovery's; and testssl.sh was looked for at a path the image does not have, and needs more than busybox. In the tool pack, ysoserial finds Java and ffuf says its version.
 - A mounted Docker socket can be used when its group is given with compose's `group_add`. The API dropped that group when it started, and said it was not allowed to use the socket. See [Docker](docs/how-to/docker.md#mounting-the-socket).
 - The certificate the setup wizard gets from Let's Encrypt is installed. It was issued and then refused with "acme.sh could not be run: Permission denied", because the app could not reach the folder it saves it in.
