@@ -341,7 +341,8 @@ ARG JRE_PACKAGE
 # copies the database before a migration. s6: supervises the three. setpriv: drops each service
 # to its own user. tini: the first process. openssl: the first-start certificate, and testssl.sh.
 # acme.sh: gets a Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the
-# health check. nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
+# health check. coreutils: testssl.sh refuses busybox's dd and friends. libcap-utils: only to take
+# the file capabilities off nmap, and removed again (below). nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
 # install directly from Wolfi's own packages. bash: testssl.sh is a shell script. procps,
 # libpcap: shared libraries some pack tools need at runtime. (sqlite-libs also lands in the image, but
 # only as a dependency of python and of libldap through curl and postgresql; nothing here uses SQLite.) openjdk-21-jre: ysoserial (built with
@@ -352,9 +353,13 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
         "python-3.14>=${PYTHON_VERSION}" \
     && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" acme.sh bash bind-tools \
-        ca-certificates-bundle curl libpcap nginx-mainline-mime-types nmap npm openssl \
+        ca-certificates-bundle coreutils curl libcap-utils libpcap nginx-mainline-mime-types nmap npm openssl \
         "openssl-4.0-libcrypto>=4.0.4-r0" "openssl-4.0-libssl>=4.0.4-r0" postgresql-18-client \
         procps s6 setpriv sqlmap tini uv whois \
+    # Wolfi gives nmap file capabilities (raw sockets and more). The container drops them, and
+    # the kernel then refuses to start the program at all, so they come off: it scans as an
+    # ordinary user, like every other tool.
+    && setcap -r /usr/bin/nmap && apk del --no-cache libcap-utils \
     # One user per service. nginx reaches the API's socket through the blindspot group; the
     # API and the database share the pgsock group, which owns the database socket. The tools run
     # as blindspot-tools, which owns nothing and belongs to no other group.
