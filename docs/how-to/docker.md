@@ -1,6 +1,6 @@
 # Docker
 
-A tool can run in a Docker container instead of directly in the Blindspot container (see [Tools](tools.md#where-tools-run)). This page covers how to connect Docker, which images may run, what a tool's container is allowed to be, and what happens when something goes wrong.
+A tool can run in a Docker container instead of directly in the Blindspot container (see [Tools](tools.md#the-tools-page-where-a-tool-runs-and-its-limits)). This page covers how to connect Docker, which images may run, what a tool's container is allowed to be, and what happens when something goes wrong.
 
 Docker is optional. With no Docker address set, tools set to **Local** keep running in the container, and tools set to **Docker** say that Docker is not connected instead of silently running somewhere else.
 

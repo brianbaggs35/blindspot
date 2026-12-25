@@ -22,6 +22,7 @@ The fifth version.
 - Tools that ship with Blindspot run in Docker from Blindspot's own image, at the version you have installed, and an administrator can name another image by its digest. Before, no tool could run in Docker. See [Which images may run](docs/how-to/docker.md#which-images-may-run).
 - Gitleaks, Grype, OSV-Scanner, Semgrep, Syft, Trivy, TruffleHog and Nuclei (with its templates) are in the image and run with nothing to install. This makes the image considerably larger, and Trivy and Grype download several GB of databases into the data volume on their first run.
 - The Tools page groups tools by what they test, gives the steps to connect Docker when none answers, and downloads the pinned official images of OWASP ZAP and Nikto with a button. See [Tools](docs/how-to/tools.md#the-tools-page-where-a-tool-runs-and-its-limits).
+- A user guide, an administrator guide with backup, restore and upgrade steps, an architecture page, a guide to reports, and agent and tool references generated from the code. See [the documentation list](README.md#documentation).
 - Your own certificate: put `fullchain.pem` and `privkey.pem` in the `certs` folder next to `compose.yaml`. A running Blindspot picks up a new or renewed pair with no restart. See [Your own certificate](docs/how-to/container.md#your-own-certificate).
 
 ### Changed

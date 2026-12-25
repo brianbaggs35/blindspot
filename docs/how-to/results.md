@@ -50,4 +50,4 @@ A pentest holds at most 5,000 results.
 
 ## Not yet
 
-A result with issues can be made into findings with the **Make findings** button (see [Findings](findings.md)). A button to have an agent explain a result comes with the agent runtime, and the runner (which records the results of runs) is a separate ticket.
+A button to have an agent explain a result. A result with issues can be made into findings with the **Make findings** button (see [Findings](findings.md)), and the results of the agents' own runs are recorded as they go.
