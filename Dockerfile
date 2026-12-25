@@ -474,10 +474,10 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         > /usr/local/bin/nuclei && \
     # Trivy and Grype download their databases to temporary files first. /run is small and held in
     # memory, so where they have a cache folder their temporary files go inside it.
-    printf '#!/bin/sh\n[ -n "$TRIVY_CACHE_DIR" ] && export TMPDIR="$TRIVY_CACHE_DIR/tmp"\nexec /usr/local/libexec/trivy "$@"\n' \
-        > /usr/local/bin/trivy && \
-    printf '#!/bin/sh\n[ -n "$GRYPE_DB_CACHE_DIR" ] && export TMPDIR="$GRYPE_DB_CACHE_DIR/tmp"\nexec /usr/bin/grype "$@"\n' \
-        > /usr/local/bin/grype && \
+    printf '%s\n' '#!/bin/sh' '[ -n "$TRIVY_CACHE_DIR" ] && export TMPDIR="$TRIVY_CACHE_DIR/tmp"' \
+        'exec /usr/local/libexec/trivy "$@"' > /usr/local/bin/trivy && \
+    printf '%s\n' '#!/bin/sh' '[ -n "$GRYPE_DB_CACHE_DIR" ] && export TMPDIR="$GRYPE_DB_CACHE_DIR/tmp"' \
+        'exec /usr/bin/grype "$@"' > /usr/local/bin/grype && \
     chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f \
         /usr/local/bin/testssl.sh /usr/local/bin/ysoserial /usr/local/bin/nuclei \
         /usr/local/bin/trivy /usr/local/bin/grype && \
