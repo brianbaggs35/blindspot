@@ -620,10 +620,16 @@ jobs:
       - name: Every tool pack tool starts and prints something
         run: >
           ./.github/scripts/pack-smoke-test.sh blindspot:ci
-          subfinder:-version dnsx:-version httpx:-version katana:-version tlsx:-version naabu:-version
+          subfinder:-version dnsx:-version /usr/local/bin/httpx:-version katana:-version tlsx:-version naabu:-version
           ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version
           retire:--version commix:--version sstimap:--help graphw00f:--help
           theHarvester:--help ysoserial: checkov:--version
+
+      # Each program is looked for the way the app looks for it, as the account tools run as.
+      - name: Every shipped program is found and answers its version check
+        run: >
+          docker run --rm -i --user blindspot-tools --entrypoint python blindspot:ci -
+          < .github/scripts/program-check.py
 
       - name: Start the container
         run: ./.github/scripts/run-container.sh blindspot:ci blindspot-ci 8443

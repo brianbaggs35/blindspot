@@ -1,6 +1,8 @@
 """How tools are run: the defaults, a tool's own choices, where a tool would run and why it
 cannot, the Test button, and what the settings do to a call."""
 
+import sys
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -11,6 +13,7 @@ from tests.tools_helpers import CUSTOM, NMAP, manifest
 
 from app.db.events import connection_string
 from app.tools import registry, settings_routes
+from app.tools import settings as tool_settings
 from app.tools.manifest import Manifest
 from app.tools.registry import Tool, fingerprint
 from app.tools.settings import DockerState, SystemProbe
@@ -352,6 +355,47 @@ def test_the_system_probe_looks_at_files_and_has_no_docker() -> None:
     assert probe.locate("no-such-program-anywhere") is None
     assert probe.docker().reachable is False
     assert get_probe().docker().reachable is False
+
+
+def program(folder: Path, name: str) -> str:
+    folder.mkdir(exist_ok=True)
+    path = folder / name
+    path.write_text("#!/bin/sh\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+def test_a_program_is_looked_for_where_the_launcher_looks_and_never_in_the_apps_own_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own, extra, system = tmp_path / "venv", tmp_path / "extra", tmp_path / "system"
+    own.mkdir()
+    in_own = program(own / "bin", "httpx")
+    program(extra, "httpx")
+    in_extra = program(extra, "wafw00f")
+    in_system = program(system, "httpx")
+    monkeypatch.setattr(sys, "prefix", str(own))
+    monkeypatch.setattr(sys, "base_prefix", "/usr")
+    monkeypatch.setattr(tool_settings, "SEARCH_PATH", str(system))
+    # The app's own folder comes first in PATH, as it does in the image.
+    monkeypatch.setenv("PATH", f"{own / 'bin'}::{extra}")
+    probe = SystemProbe()
+    assert probe.locate("httpx") == in_system
+    assert probe.locate("wafw00f") == in_extra
+    assert probe.locate(in_own) == in_own  # a path that was typed is taken as it is
+    Path(in_system).unlink()
+    assert probe.locate("httpx") == str(extra / "httpx")
+
+
+def test_outside_an_environment_nothing_is_left_out_of_the_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = program(tmp_path / "bin", "only-here")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path))
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr(tool_settings, "SEARCH_PATH", "")
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+    assert SystemProbe().locate("only-here") == found
 
 
 def test_deleting_a_custom_tool_takes_its_settings_with_it(admin: TestClient) -> None:
