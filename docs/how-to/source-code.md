@@ -14,7 +14,7 @@ The archive is not trusted:
 - The `.git` folder is left out, because a repository's own settings can make `git` run programs.
 - What is written is counted as it is written, so an archive that claims to be small cannot unpack into something large: at most 50,000 files, 100 MB for a file and 1 GiB in all.
 - A repository download has one folder around everything; that folder is removed.
-- Files are made readable and never executable.
+- Files are made readable and never executable. The account the tools run as can enter a pentest's folder to read them, and cannot list what other folders there are.
 
 The card then shows the file name, how many files and how much space, the main languages, how many entries were left out and the archive's SHA-256. Importing again replaces the code and switches the AI permission off. Every import, removal and change of the AI permission is in the audit trail, with sizes and the fingerprint and never the code. Deleting the pentest forever deletes its code.
 

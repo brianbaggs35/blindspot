@@ -34,6 +34,9 @@ def import_archive(pentest_id: uuid.UUID, data: bytes) -> Unpacked:
     folder = folder_for(pentest_id)
     incoming = folder / f"incoming-{uuid.uuid4().hex}"
     incoming.mkdir(parents=True, exist_ok=True)
+    # The tools run as another account: it may pass through to the tree, not list what is here.
+    # Who gets as far as this folder is decided by the one above (docker/entrypoint.sh).
+    folder.chmod(0o711)
     try:
         unpacked = unpack(data, incoming)
     except BaseException:  # whatever went wrong, nothing half unpacked is left behind

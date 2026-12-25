@@ -639,6 +639,9 @@ jobs:
       - name: Smoke test
         run: ./.github/scripts/smoke-test.sh blindspot-ci 8443
 
+      - name: A tool reads imported source code
+        run: docker exec -i --user blindspot blindspot-ci python - < .github/scripts/source-check.py
+
       # A restart must find everything a first start left, and nothing it can't repeat.
       - name: Restart the container
         run: |
