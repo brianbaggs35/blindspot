@@ -29,6 +29,7 @@ The fifth version.
 
 ### Fixed
 
+- A tool that writes to its own home or temporary folder (Nuclei, among others) works in the released image. The folder those are made in was closed to the account the tools run as, so such a tool failed with "Permission denied".
 - The source code tools can read a pentest's imported code. In the released image they run as an account that was shut out of the folder, so every run ended with "Permission denied".
 - The daily EPSS scores download again. EPSS answers the request for the current file with a redirect to the file of the day, which was reported as the failure "EPSS answered 302". Reading the downloaded file no longer stalls every other request for a few seconds.
 - nmap, httpx and testssl.sh run. nmap was refused by the system because its file capabilities are not ones the container has; the app started a Python program that is also called `httpx` in place of ProjectDiscovery's; and testssl.sh was looked for at a path the image does not have, and needs more than busybox. In the tool pack, ysoserial finds Java and ffuf says its version.

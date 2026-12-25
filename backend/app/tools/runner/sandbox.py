@@ -155,7 +155,11 @@ class Sandbox:
 
     def _work_directory(self) -> str:
         if self.work_root is not None:
-            Path(self.work_root).mkdir(mode=0o711, parents=True, exist_ok=True)
+            root = Path(self.work_root)
+            root.mkdir(parents=True, exist_ok=True)
+            # Set rather than asked of mkdir: the umask of whoever started the launcher would take
+            # it away, and the tools' account must pass through to reach its own folder.
+            root.chmod(0o711)
         work = tempfile.mkdtemp(prefix="run-", dir=self.work_root)
         if self._account is not None:
             os.chown(work, self._account.pw_uid, self._account.pw_gid)
