@@ -1,23 +1,14 @@
 <script setup lang="ts">
-import { mdiCogOutline, mdiPlayCircleOutline, mdiRestore } from "@mdi/js";
-import { computed, onMounted, ref } from "vue";
+import { mdiRefresh } from "@mdi/js";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { api, describe } from "../api/client";
-import type { RunMode, ToolSetting, ToolSettings, ToolTestResult } from "../api/types";
+import type { RunMode, ToolImage, ToolSetting, ToolSettings, ToolTestResult } from "../api/types";
 import PageHeader from "../components/PageHeader.vue";
 import StateView from "../components/StateView.vue";
-import {
-  RISK_COLORS,
-  RISKS,
-  RUN_MODES,
-  STATUS_COLORS,
-  STATUS_LABELS,
-  WHERE_LABELS,
-  customised,
-  imageName,
-  whereOf,
-} from "../tools";
+import { RUN_MODES, byCategory } from "../tools";
 import { useAuthStore } from "../stores/auth";
 import InstallHelp from "./tools/InstallHelp.vue";
+import ToolCard from "./tools/ToolCard.vue";
 import ToolSettingsDialog from "./tools/ToolSettingsDialog.vue";
 import ToolTestDialog from "./tools/ToolTestDialog.vue";
 
@@ -43,10 +34,64 @@ async function load(quiet = false) {
     if (mine !== latest) return;
     settings.value = found;
     state.value = "ready";
+    void loadImages(found.docker.reachable);
   } catch (error) {
     if (mine !== latest) return;
     failure.value = describe(error);
     state.value = "error";
+  }
+}
+
+// The images that can be downloaded, looked at again while one is downloading.
+const WATCH_MS = 2000;
+const images = ref<ToolImage[]>([]);
+let watching = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let gone = false;
+
+function imageOf(tool: ToolSetting): ToolImage | undefined {
+  return images.value.find((one) => one.tool_id === tool.id);
+}
+
+function lookAgain(mine: number) {
+  timer = setTimeout(() => void refreshImages(mine), WATCH_MS);
+}
+
+async function refreshImages(mine: number) {
+  let found: ToolImage[];
+  try {
+    found = await api<ToolImage[]>("GET", "/api/tools/settings/images");
+  } catch {
+    // The page works without them; while one is downloading, ask again later.
+    if (mine === watching && !gone && images.value.some((one) => one.running)) lookAgain(mine);
+    return;
+  }
+  if (mine !== watching || gone) return;
+  const finished = images.value.some(
+    (before) =>
+      before.running && found.some((now) => now.tool_id === before.tool_id && now.present),
+  );
+  images.value = found;
+  if (found.some((one) => one.running)) lookAgain(mine);
+  if (finished) await load(true); // where the tool runs has changed
+}
+
+async function loadImages(reachable: boolean) {
+  clearTimeout(timer);
+  const mine = ++watching;
+  if (!reachable) {
+    images.value = [];
+    return;
+  }
+  await refreshImages(mine);
+}
+
+async function download(tool: ToolSetting) {
+  try {
+    await api("POST", `/api/tools/settings/${tool.id}/image`);
+    await loadImages(true);
+  } catch (error) {
+    tell(`Could not download it: ${describe(error)}`);
   }
 }
 
@@ -106,6 +151,10 @@ async function test(tool: ToolSetting) {
 }
 
 onMounted(() => load());
+onUnmounted(() => {
+  gone = true;
+  clearTimeout(timer);
+});
 </script>
 
 <template>
@@ -122,15 +171,19 @@ onMounted(() => load());
       @action="load()"
     >
       <template v-if="settings">
-        <v-alert
-          v-if="!settings.docker.reachable"
-          type="info"
-          variant="tonal"
-          class="mb-4"
-          title="Docker is not connected"
-        >
-          {{ settings.docker.note }} Tools set to Docker cannot run until it is.
-        </v-alert>
+        <v-card v-if="!settings.docker.reachable" border class="mb-4" aria-label="Connect Docker">
+          <v-card-item title="Docker is not connected">
+            <v-card-subtitle class="text-wrap">
+              {{ settings.docker.note }} Tools set to Docker cannot run until it is.
+            </v-card-subtitle>
+          </v-card-item>
+          <v-card-text v-if="settings.docker.steps.length">
+            <InstallHelp :steps="settings.docker.steps" tool="Docker" />
+          </v-card-text>
+          <v-card-actions>
+            <v-btn :prepend-icon="mdiRefresh" @click="load(true)">Check again</v-btn>
+          </v-card-actions>
+        </v-card>
 
         <v-card border class="mb-4">
           <v-card-item title="Default" subtitle="For every tool that has no setting of its own" />
@@ -153,88 +206,24 @@ onMounted(() => load());
           </v-card-text>
         </v-card>
 
-        <v-card
-          v-for="tool in settings.tools"
-          :key="tool.id"
-          border
-          class="mb-3"
-          :aria-label="tool.name"
+        <section
+          v-for="group in byCategory(settings.tools)"
+          :key="group.value"
+          :aria-label="group.title"
         >
-          <v-card-item>
-            <v-card-title class="d-flex align-center flex-wrap ga-2">
-              <span>{{ tool.name }}</span>
-              <code class="text-caption">{{ tool.id }}</code>
-              <v-chip size="small" label :color="RISK_COLORS[tool.risk]" variant="tonal">
-                {{ RISKS.find((one) => one.value === tool.risk)?.title }}
-              </v-chip>
-              <v-chip size="small" label variant="outlined">{{ tool.origin }}</v-chip>
-              <v-chip
-                size="small"
-                label
-                :color="STATUS_COLORS[tool.effective.status]"
-                variant="tonal"
-              >
-                {{ STATUS_LABELS[tool.effective.status] }}
-              </v-chip>
-            </v-card-title>
-            <v-card-subtitle class="text-wrap">{{ tool.explain }}</v-card-subtitle>
-          </v-card-item>
-          <v-card-text>
-            <dl class="bs-facts">
-              <dt>Runs</dt>
-              <dd>{{ whereOf(tool.effective) }}</dd>
-              <template v-if="tool.effective.problem">
-                <dt>Problem</dt>
-                <dd>{{ tool.effective.problem }}</dd>
-              </template>
-              <template v-if="tool.effective.offer">
-                <dt>Another way</dt>
-                <dd>
-                  It would run {{ WHERE_LABELS[tool.effective.offer] }}. Choose that in its settings
-                  if you want it.
-                </dd>
-              </template>
-              <template v-if="tool.effective.path">
-                <dt>Program</dt>
-                <dd>{{ tool.effective.path }}</dd>
-              </template>
-              <template v-if="tool.image">
-                <dt>Image</dt>
-                <dd class="bs-address">{{ imageName(tool.image) }}</dd>
-              </template>
-              <template v-if="tool.license">
-                <dt>Licence</dt>
-                <dd data-test="licence">
-                  {{ tool.license }}
-                  <template v-if="tool.licensing_note"> · {{ tool.licensing_note }}</template>
-                </dd>
-              </template>
-              <dt>Limits</dt>
-              <dd>
-                {{ tool.limits.timeout_s }} s, {{ tool.limits.max_output_mb }} MB of output,
-                {{
-                  tool.limits.rate_per_s
-                    ? `${tool.limits.rate_per_s} requests per second`
-                    : "no rate limit"
-                }}, up to {{ tool.limits.max_risk }}
-              </dd>
-            </dl>
-            <InstallHelp v-if="tool.install.length" :steps="tool.install" :tool="tool.name" />
-          </v-card-text>
-          <v-card-actions v-if="auth.isAdmin">
-            <v-btn :prepend-icon="mdiCogOutline" @click="edit(tool)">Settings</v-btn>
-            <v-btn
-              v-if="tool.effective.mode === 'local'"
-              :prepend-icon="mdiPlayCircleOutline"
-              @click="test(tool)"
-            >
-              Test
-            </v-btn>
-            <v-btn v-if="customised(tool)" :prepend-icon="mdiRestore" @click="reset(tool)">
-              Reset
-            </v-btn>
-          </v-card-actions>
-        </v-card>
+          <h2 class="text-h6 mt-6 mb-3">{{ group.title }}</h2>
+          <ToolCard
+            v-for="tool in group.tools"
+            :key="tool.id"
+            :tool="tool"
+            :is-admin="auth.isAdmin"
+            :image="imageOf(tool)"
+            @edit="edit(tool)"
+            @test="test(tool)"
+            @reset="reset(tool)"
+            @download="download(tool)"
+          />
+        </section>
 
         <ToolSettingsDialog v-if="editing" v-model="editOpen" :tool="editing" @saved="saved" />
         <ToolTestDialog
@@ -253,20 +242,5 @@ onMounted(() => load());
 <style scoped>
 .bs-default {
   max-width: 24rem;
-}
-.bs-facts {
-  display: grid;
-  gap: 0.25rem 1rem;
-  grid-template-columns: max-content 1fr;
-}
-.bs-facts dt {
-  font-weight: 500;
-}
-.bs-facts dd {
-  overflow-wrap: anywhere;
-}
-.bs-address {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8rem;
 }
 </style>

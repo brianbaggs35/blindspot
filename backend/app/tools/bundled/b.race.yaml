@@ -1,5 +1,6 @@
 id: b.race
 name: Race condition probe
+category: logic
 tier: builtin
 execution: builtin
 handler: race

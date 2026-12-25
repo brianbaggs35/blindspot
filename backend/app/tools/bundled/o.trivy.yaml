@@ -1,6 +1,7 @@
 id: o.trivy
 name: Trivy
-tier: optional
+category: code
+tier: core
 binary: trivy
 risk: passive
 params:
@@ -20,14 +21,21 @@ argv:
   - --no-progress
   - --skip-version-check
   - --disable-telemetry
+  # Two runs at once would otherwise wait for one lock on the cache.
+  - --cache-backend
+  - memory
   - --list-all-pkgs=false
   - "{path}"
 version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 1800
+# Its database is about 2 GB, read by mapping the file into memory.
+memory_mb: 8192
+env:
+  TRIVY_CACHE_DIR: "{cache}"
 max_output_mb: 50
 parsers: [trivy_json]
 license: Apache-2.0
-licensing_note: "Blindspot does not ship Trivy. It is installed on its own, and the program runs as a separate process."
+licensing_note: "Trivy is Apache-2.0 and comes in the Blindspot image. The program runs as a separate process."
 homepage: https://trivy.dev/
 explain: "Checks the imported code for known vulnerabilities in the packages it uses, secrets left in files, and risky settings in Dockerfiles, Kubernetes and Terraform files."
 could_go_wrong: "It reads files and sends no code anywhere; it downloads its vulnerability database and checks from a public registry. Some of what it flags in infrastructure files is a choice, not a mistake."

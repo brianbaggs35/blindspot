@@ -1,5 +1,6 @@
 id: b.upload
 name: File upload checker
+category: logic
 tier: builtin
 execution: builtin
 handler: upload

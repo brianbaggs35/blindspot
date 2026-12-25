@@ -40,7 +40,7 @@ A running Blindspot picks up a new or renewed pair within about 15 seconds, with
 
 ## Docker-mode tools (optional)
 
-To let Blindspot use Docker on the host, mount its socket and give the container the socket's group (`stat -c %g /var/run/docker.sock`) with compose's `group_add`. The lines are in `compose.yaml`, commented out, and [Docker](docs/how-to/docker.md#mounting-the-socket) walks through them, including the safer choice of a socket proxy. A tool that ships with Blindspot then runs in a new, locked-down container of Blindspot's own image.
+To let Blindspot use Docker on the host, mount its socket and give the container the socket's group (`stat -c %g /var/run/docker.sock`) with compose's `group_add`. The lines are in `compose.yaml`, commented out, and [Docker](docs/how-to/docker.md#mounting-the-socket) walks through them, including the safer choice of a socket proxy. A tool that ships with Blindspot then runs in a new, locked-down container of Blindspot's own image, and the Tools page can download the official images of OWASP ZAP and Nikto.
 
 ## Documentation
 

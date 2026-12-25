@@ -1,5 +1,6 @@
 id: b.dns
 name: DNS and takeover checks
+category: information
 tier: builtin
 execution: builtin
 handler: dnscheck

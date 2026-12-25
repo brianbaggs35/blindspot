@@ -10,8 +10,9 @@
 # a fresh, throwaway container per tool call — the isolation boundary between a pentest tool and
 # the app's own secrets and database — it just uses this image for that instead of a small one
 # per pack. The real cost of folding it in: this image is now noticeably bigger and its Trivy/CVE
-# surface is wider (a Go toolchain, a JDK, three separate Python venvs and global npm packages
-# all live in it now, even though none of that runs during the app's own normal operation).
+# surface is wider (a JDK, four separate Python venvs, global npm packages and the scanners that
+# read imported code all live in it now, even though none of that runs during the app's own
+# normal operation). The scanners and Nuclei's templates add well over a gigabyte (BLI-70).
 #
 # Build:  docker build --target runtime -t blindspot .
 # Run:    see compose.yaml (or .github/scripts/run-container.sh for the hardened flags)
@@ -51,6 +52,14 @@ ARG GRAPHW00F_VERSION=1.2.1
 ARG THEHARVESTER_VERSION=4.11.1
 ARG CHECKOV_VERSION=3.4.16
 ARG YSOSERIAL_VERSION=v0.0.6
+# The scanners that Wolfi stopped updating (it still packages Gitleaks, Grype, Nuclei, OSV-Scanner
+# and Syft, so those come from there), and Nuclei's checks.
+ARG TRIVY_VERSION=v0.77.0
+ARG TRUFFLEHOG_VERSION=v3.101.0
+ARG SEMGREP_VERSION=1.190.0
+# Semgrep asks for exactly the MCP release with a known flaw (CVE-2026-115563); this one fixes it.
+ARG SEMGREP_MCP_VERSION=1.30.0
+ARG NUCLEI_TEMPLATES_VERSION=v10.5.4
 
 # ---- The web app ---------------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS web
@@ -158,6 +167,28 @@ RUN go mod download && \
     go mod verify && \
     go build -o /root/go/bin/dalfox .
 
+# Trivy and TruffleHog are built from their release tags, as the tools above are. Trivy's go.mod
+# is replaced by one with its vulnerable module upgraded; TruffleHog's needs no change.
+ARG TRIVY_VERSION
+WORKDIR /src/trivy
+RUN git clone --branch "$TRIVY_VERSION" --depth 1 https://github.com/aquasecurity/trivy.git .
+COPY docker/toolpacks/gomod/trivy/go.mod docker/toolpacks/gomod/trivy/go.sum ./
+RUN go mod download && \
+    go mod verify && \
+    CGO_ENABLED=0 go build -ldflags "-s -w \
+        -X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION#v}" \
+        -o /root/go/lib/trivy ./cmd/trivy
+
+ARG TRUFFLEHOG_VERSION
+WORKDIR /src/trufflehog
+RUN git clone --branch "$TRUFFLEHOG_VERSION" --depth 1 \
+        https://github.com/trufflesecurity/trufflehog.git . && \
+    go mod download && \
+    go mod verify && \
+    CGO_ENABLED=0 go build -ldflags "-s -w \
+        -X github.com/trufflesecurity/trufflehog/v3/pkg/version.BuildVersion=${TRUFFLEHOG_VERSION#v}" \
+        -o /root/go/bin/trufflehog .
+
 # ---- Tool pack: tools fetched from a pinned tag, nothing left over to build them ----------
 FROM ${WOLFI_IMAGE} AS source-pack-builder
 ARG APK_REFRESH=dev
@@ -167,11 +198,15 @@ ARG TESTSSL_VERSION
 ARG COMMIX_VERSION
 ARG SSTIMAP_VERSION
 ARG GRAPHW00F_VERSION
+ARG NUCLEI_TEMPLATES_VERSION
 RUN git clone --branch "$TESTSSL_VERSION" --depth 1 https://github.com/testssl/testssl.sh.git /opt/testssl && \
     git clone --branch "$COMMIX_VERSION" --depth 1 https://github.com/commixproject/commix.git /opt/commix && \
     git clone --branch "$SSTIMAP_VERSION" --depth 1 https://github.com/vladko312/SSTImap.git /opt/sstimap && \
     git clone --branch "$GRAPHW00F_VERSION" --depth 1 https://github.com/dolevf/graphw00f.git /opt/graphw00f && \
-    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f -name .git -type d -prune -exec rm -rf {} +
+    git clone --branch "$NUCLEI_TEMPLATES_VERSION" --depth 1 \
+        https://github.com/projectdiscovery/nuclei-templates.git /opt/nuclei-templates && \
+    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f /opt/nuclei-templates \
+        -name .git -type d -prune -exec rm -rf {} +
 
 # ---- Tool pack: ysoserial, built from source at its one tagged release --------------------
 # The build needs an older JDK than the one it runs on: ysoserial's JenkinsListener class uses
@@ -278,6 +313,20 @@ ARG CHECKOV_VERSION
 RUN uv venv --python python3 /opt/venvs/checkov && \
     VIRTUAL_ENV=/opt/venvs/checkov uv pip install --no-cache --no-build "checkov==${CHECKOV_VERSION}"
 
+# ---- Semgrep, in its own venv -------------------------------------------------------------
+FROM ${WOLFI_IMAGE} AS semgrep-pack-builder
+ARG APK_REFRESH=dev
+ARG PYTHON_VERSION
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
+ARG SEMGREP_VERSION
+ARG SEMGREP_MCP_VERSION
+RUN uv venv --python python3 /opt/venvs/semgrep && \
+    echo "mcp==${SEMGREP_MCP_VERSION}" > /tmp/overrides.txt && \
+    VIRTUAL_ENV=/opt/venvs/semgrep uv pip install --no-cache --no-build \
+        --override /tmp/overrides.txt "semgrep==${SEMGREP_VERSION}"
+
 # ---- Tool pack: theHarvester (OSINT), in its own venv --------------------------------------
 # Its Playwright-backed sources are not usable here: installing a Chromium alongside it would
 # roughly double this already large image for sources most engagements don't need, so only
@@ -342,7 +391,8 @@ ARG JRE_PACKAGE
 # copies the database before a migration. s6: supervises the three. setpriv: drops each service
 # to its own user. tini: the first process. openssl: the first-start certificate, and testssl.sh.
 # acme.sh: gets a Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the
-# health check. coreutils: testssl.sh refuses busybox's dd and friends. libcap-utils: only to take
+# health check. gitleaks, grype, nuclei, osv-scanner and syft: scanners Wolfi keeps current. coreutils:
+# testssl.sh refuses busybox's dd and friends. libcap-utils: only to take
 # the file capabilities off nmap, and removed again (below). nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
 # install directly from Wolfi's own packages. bash: testssl.sh is a shell script. procps,
 # libpcap: shared libraries some pack tools need at runtime. (sqlite-libs also lands in the image, but
@@ -354,9 +404,10 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
         "python-3.14>=${PYTHON_VERSION}" \
     && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" acme.sh bash bind-tools \
-        ca-certificates-bundle coreutils curl libcap-utils libpcap nginx-mainline-mime-types nmap npm openssl \
-        "openssl-4.0-libcrypto>=4.0.4-r0" "openssl-4.0-libssl>=4.0.4-r0" postgresql-18-client \
-        procps s6 setpriv sqlmap tini uv whois \
+        ca-certificates-bundle coreutils curl gitleaks grype libcap-utils libpcap \
+        nginx-mainline-mime-types nmap npm nuclei openssl "openssl-4.0-libcrypto>=4.0.4-r0" \
+        "openssl-4.0-libssl>=4.0.4-r0" osv-scanner postgresql-18-client procps s6 setpriv sqlmap \
+        syft tini uv whois \
     # Wolfi gives nmap file capabilities (raw sockets and more). The container drops them, and
     # the kernel then refuses to start the program at all, so they come off: it scans as an
     # ordinary user, like every other tool.
@@ -392,6 +443,8 @@ COPY --chmod=0755 docker/healthcheck.sh /usr/local/bin/blindspot-healthcheck
 
 # ---- The tool pack (BLI-72): copied in from each builder above, nothing that built it ------
 COPY --from=go-pack-builder /root/go/bin/ /usr/local/bin/
+# Reached through a wrapper (below), so it is not on the search path itself.
+COPY --from=go-pack-builder /root/go/lib/trivy /usr/local/libexec/trivy
 COPY --from=ysoserial-pack-builder /opt/ysoserial.jar /opt/ysoserial.jar
 COPY --from=checkov-pack-builder /opt/venvs/checkov /opt/venvs/checkov
 COPY --from=osint-pack-builder /opt/venvs/osint /opt/venvs/osint
@@ -400,8 +453,12 @@ COPY --from=source-pack-builder /opt/testssl /opt/testssl
 COPY --from=source-pack-builder /opt/commix /opt/commix
 COPY --from=source-pack-builder /opt/sstimap /opt/sstimap
 COPY --from=source-pack-builder /opt/graphw00f /opt/graphw00f
+COPY --from=source-pack-builder /opt/nuclei-templates /opt/nuclei-templates
+COPY --from=semgrep-pack-builder /opt/venvs/semgrep /opt/venvs/semgrep
 
 ARG RETIRE_VERSION
+# The variables in single quotes below are for the wrapper scripts to expand, not this build.
+# hadolint ignore=SC2016
 RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cache clean --force && \
     printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/commix/commix.py "$@"\n' \
         > /usr/local/bin/commix && \
@@ -413,16 +470,26 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
     java_bin="$(find /usr/lib/jvm -path '*/bin/java' -print -quit)" && test -n "$java_bin" && \
     printf '#!/bin/sh\nexec %s -jar /opt/ysoserial.jar "$@"\n' "$java_bin" \
         > /usr/local/bin/ysoserial && \
+    printf '#!/bin/sh\nexec /usr/bin/nuclei -ud /opt/nuclei-templates "$@"\n' \
+        > /usr/local/bin/nuclei && \
+    # Trivy and Grype download their databases to temporary files first. /run is small and held in
+    # memory, so where they have a cache folder their temporary files go inside it.
+    printf '#!/bin/sh\n[ -n "$TRIVY_CACHE_DIR" ] && export TMPDIR="$TRIVY_CACHE_DIR/tmp"\nexec /usr/local/libexec/trivy "$@"\n' \
+        > /usr/local/bin/trivy && \
+    printf '#!/bin/sh\n[ -n "$GRYPE_DB_CACHE_DIR" ] && export TMPDIR="$GRYPE_DB_CACHE_DIR/tmp"\nexec /usr/bin/grype "$@"\n' \
+        > /usr/local/bin/grype && \
     chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f \
-        /usr/local/bin/testssl.sh /usr/local/bin/ysoserial && \
+        /usr/local/bin/testssl.sh /usr/local/bin/ysoserial /usr/local/bin/nuclei \
+        /usr/local/bin/trivy /usr/local/bin/grype && \
     /opt/venv/bin/python -m compileall -q /opt/blindspot/app
 
 ENV BLINDSPOT_RELEASE=${RELEASE} \
     BLINDSPOT_ENVIRONMENT=production \
     PATH=/opt/venv/bin:/opt/venvs/checkov/bin:/opt/venvs/osint/bin:/opt/venvs/web-tools/bin:\
-/usr/local/bin:/usr/bin:/bin \
+/opt/venvs/semgrep/bin:/usr/local/bin:/usr/bin:/bin \
     PYTHONPATH=/opt/blindspot \
     BLINDSPOT_TOOLS_SOCKET=/run/blindspot-tools/launcher.sock \
+    BLINDSPOT_TOOL_CACHE_DIR=/data/tool-cache \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 

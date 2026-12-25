@@ -1,5 +1,6 @@
 id: b.spider
 name: Site spider
+category: information
 tier: builtin
 execution: builtin
 handler: spider

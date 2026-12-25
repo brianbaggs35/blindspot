@@ -1,5 +1,6 @@
 id: b.inject
 name: Injection probe set
+category: input
 tier: builtin
 execution: builtin
 handler: inject

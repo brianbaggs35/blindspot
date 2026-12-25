@@ -1,5 +1,6 @@
 id: p.waf
 name: wafw00f
+category: information
 tier: pack
 binary: wafw00f
 risk: active

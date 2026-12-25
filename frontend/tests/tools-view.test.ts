@@ -1,7 +1,9 @@
 import { flushPromises } from "@vue/test-utils";
+import { VSnackbar } from "vuetify/components";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ToolSettings, ToolTestResult, User } from "../src/api/types";
+import type { ToolImage, ToolSettings, ToolTestResult, User } from "../src/api/types";
 import ToolsView from "../src/views/ToolsView.vue";
+import ToolSettingsDialog from "../src/views/tools/ToolSettingsDialog.vue";
 import ToolTestDialog from "../src/views/tools/ToolTestDialog.vue";
 import { admin, dialogButton, dialogName, mockApi, mountWithApp, viewer } from "./helpers";
 import { emitFrom, fieldNamed } from "./pentest-fixtures";
@@ -87,7 +89,10 @@ describe("the Tools page", () => {
   });
 
   it("hides the Docker note once Docker is connected", async () => {
-    const { wrapper } = await page({}, toolSettings({ docker: { reachable: true, note: "" } }));
+    const { wrapper } = await page(
+      {},
+      toolSettings({ docker: { reachable: true, note: "", steps: [] } }),
+    );
     expect(wrapper.text()).not.toContain("No Docker socket");
   });
 
@@ -200,6 +205,11 @@ describe("the Tools page", () => {
     });
     expect(document.body.textContent).toContain("The default was saved.");
     expect(wrapper.text()).toContain("Docker, and nothing else.");
+
+    // The notice leaves by itself after a while.
+    wrapper.getComponent(VSnackbar).vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(wrapper.getComponent(VSnackbar).props("modelValue")).toBe(false);
   });
 
   it("says when a default could not be saved", async () => {
@@ -252,6 +262,10 @@ describe("the Tools page", () => {
     expect(document.body.textContent).toContain("/usr/bin/nmap --version");
     expect(document.body.textContent).toContain("exit code 0");
     expect(document.body.textContent).toContain("7.95");
+
+    dialogButton("Close")?.click();
+    await flushPromises();
+    expect(wrapper.getComponent(ToolTestDialog).props("modelValue")).toBe(false);
   });
 
   it("shows why a test could not run", async () => {
@@ -297,5 +311,186 @@ describe("the Tools page", () => {
     dialogButton("Close")?.click();
     await flushPromises();
     expect(custom.id).toBe("x.echo");
+  });
+});
+
+describe("the groups of the Tools page", () => {
+  it("lists tools under their group, in the order of a test", async () => {
+    const { wrapper } = await page();
+    expect(wrapper.findAll("h2").map((one) => one.text())).toEqual([
+      "Information gathering",
+      "Scanners",
+      "Other",
+    ]);
+    const other = wrapper
+      .findAll("section")
+      .find((one) => one.attributes("aria-label") === "Other");
+    expect(other?.findAll("h2 ~ .v-card").map((one) => one.attributes("aria-label"))).toEqual([
+      "Report",
+      "Echo",
+    ]);
+  });
+});
+
+describe("connecting Docker", () => {
+  const steps = [
+    {
+      title: "Add the socket proxy",
+      detail: "Put this in your compose file.",
+      commands: [{ label: "compose.yaml", text: "services:\n  proxy:" }],
+      link: null,
+    },
+  ];
+  const unreachable = toolSettings({
+    docker: { reachable: false, note: "No Docker socket is mounted.", steps },
+  });
+
+  it("shows the steps and checks again when asked", async () => {
+    const { wrapper, calls } = await page({}, unreachable);
+    const connect = card(wrapper, "Connect Docker");
+    expect(connect.text()).toContain("How to get Docker working");
+    expect(connect.text()).toContain("Add the socket proxy");
+    calls.length = 0;
+    await press(wrapper, "Connect Docker", "Check again");
+    expect(calls.map((call) => call.key)).toEqual(["GET /api/tools/settings"]);
+  });
+
+  it("asks for no images while Docker is not there", async () => {
+    const { calls } = await page({}, unreachable);
+    expect(calls.map((call) => call.key)).not.toContain("GET /api/tools/settings/images");
+  });
+});
+
+describe("downloading a tool's image", () => {
+  const connected = toolSettings({ docker: { reachable: true, note: "", steps: [] } });
+  const image: ToolImage = {
+    tool_id: "c.nmap",
+    size_mb: 1082,
+    present: false,
+    running: false,
+    percent: 0,
+    problem: "",
+  };
+  const IMAGES = "GET /api/tools/settings/images";
+  const START = "POST /api/tools/settings/c.nmap/image";
+
+  /** The images as they are answered, one answer after the other; the last one stays. */
+  function answers(...replies: ToolImage[][]) {
+    let next = 0;
+    return () => ({ json: replies[Math.min(next++, replies.length - 1)] });
+  }
+
+  const download = (wrapper: Wrapper) => card(wrapper, "Nmap").find("[data-test=download]").text();
+
+  it("says what is missing and how big it is", async () => {
+    const { wrapper } = await page({ [IMAGES]: answers([image]) }, connected);
+    expect(download(wrapper).replace(/\s+/g, " ")).toBe("Not downloaded yet (1082 MB).");
+    expect(card(wrapper, "Echo").find("[data-test=download]").exists()).toBe(false);
+  });
+
+  it("leaves the size out when it is not known and says what went wrong", async () => {
+    const failed = { ...image, size_mb: null, problem: "There is no room left." };
+    const { wrapper } = await page({ [IMAGES]: answers([failed]) }, connected);
+    expect(download(wrapper).replace(/\s+/g, " ")).toBe(
+      "Not downloaded yet. There is no room left.",
+    );
+  });
+
+  it("follows a download until it is there, then looks at the tools again", async () => {
+    vi.useFakeTimers();
+    try {
+      const running = { ...image, running: true, percent: 40 };
+      const { wrapper, calls } = await page(
+        {
+          [IMAGES]: answers([image], [running], [{ ...image, present: true }]),
+          [START]: { status: 202, json: running },
+        },
+        connected,
+      );
+      await press(wrapper, "Nmap", "Download image");
+      expect(download(wrapper)).toContain("Downloading, 40%");
+      expect(card(wrapper, "Nmap").text()).not.toContain("Download image");
+      calls.length = 0;
+      await vi.advanceTimersByTimeAsync(2000);
+      await flushPromises();
+      expect(download(wrapper)).toBe("The image is on this machine.");
+      expect(calls.map((call) => call.key)).toContain("GET /api/tools/settings");
+      // Nothing is downloading now, so nothing more is asked.
+      calls.length = 0;
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(calls).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps asking when one look fails, and stops when the page is left", async () => {
+    vi.useFakeTimers();
+    try {
+      let looks = 0;
+      const running = { ...image, running: true, percent: 5 };
+      const { wrapper, calls } = await page(
+        {
+          [IMAGES]: () => (++looks === 2 ? { status: 500, json: {} } : { json: [running] }),
+        },
+        connected,
+      );
+      await vi.advanceTimersByTimeAsync(2000); // fails
+      await vi.advanceTimersByTimeAsync(2000); // asks again
+      expect(looks).toBe(3);
+      wrapper.unmount();
+      calls.length = 0;
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(calls).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks nothing more when an answer arrives after the page is left", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: ((reply: Response) => void) | undefined;
+      const { wrapper, fetchMock } = await page({ [IMAGES]: { json: [] } }, connected);
+      fetchMock.mockImplementation((input) =>
+        (input as string).endsWith("/images")
+          ? new Promise<Response>((resolve) => (answer = resolve))
+          : Promise.resolve(new Response(JSON.stringify(connected), { status: 200 })),
+      );
+      await press(wrapper, "Nmap", "Settings");
+      emitFrom(wrapper.getComponent(ToolSettingsDialog), "saved", nmap);
+      await flushPromises();
+      wrapper.unmount();
+      answer?.(new Response(JSON.stringify([{ ...image, running: true }]), { status: 200 }));
+      await flushPromises();
+      fetchMock.mockClear();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the page without downloads when they cannot be listed", async () => {
+    const { wrapper } = await page({ [IMAGES]: { status: 500, json: {} } }, connected);
+    expect(wrapper.text()).toContain("Nmap");
+    expect(wrapper.find("[data-test=download]").exists()).toBe(false);
+  });
+
+  it("says when a download could not be started", async () => {
+    const { wrapper } = await page(
+      {
+        [IMAGES]: answers([image]),
+        [START]: { status: 409, json: { title: "Docker is not connected" } },
+      },
+      connected,
+    );
+    await press(wrapper, "Nmap", "Download image");
+    expect(document.body.textContent).toContain("Could not download it: Docker is not connected");
+  });
+
+  it("offers no download to a viewer", async () => {
+    const { wrapper } = await page({ [IMAGES]: answers([image]) }, connected, viewer);
+    expect(wrapper.findAll("button").map((one) => one.text())).not.toContain("Download image");
   });
 });

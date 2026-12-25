@@ -25,7 +25,7 @@ from app.tools.parsers.trufflehog import parse_trufflehog_jsonl
 from app.tools.parsers.wafw00f import parse_wafw00f_json
 from app.tools.parsers.wapiti import parse_wapiti_json
 from app.tools.parsers.whatweb import parse_whatweb_json
-from app.tools.parsers.zap import parse_zap_json
+from app.tools.parsers.zap import parse_zap_json, parse_zap_xml
 
 PARSERS: dict[str, Parser] = {
     "nmap_xml": parse_nmap_xml,
@@ -38,6 +38,7 @@ PARSERS: dict[str, Parser] = {
     "httpx_jsonl": parse_httpx_jsonl,
     "wapiti_json": parse_wapiti_json,
     "zap_json": parse_zap_json,
+    "zap_xml": parse_zap_xml,
     "semgrep_json": parse_semgrep_json,
     "gitleaks_json": parse_gitleaks_json,
     "trufflehog_jsonl": parse_trufflehog_jsonl,

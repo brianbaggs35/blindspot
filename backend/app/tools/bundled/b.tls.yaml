@@ -1,5 +1,6 @@
 id: b.tls
 name: TLS audit
+category: cryptography
 tier: builtin
 execution: builtin
 handler: tlsaudit

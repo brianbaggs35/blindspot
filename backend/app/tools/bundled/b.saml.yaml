@@ -1,5 +1,6 @@
 id: b.saml
 name: SAML response checker
+category: authentication
 tier: builtin
 execution: builtin
 handler: saml

@@ -1,0 +1,71 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "firm",
+      "detail": "Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks, including Cross Site Scripting (XSS) and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files. Seen 5 times.",
+      "evidence": null,
+      "location": null,
+      "reference": "CWE-693",
+      "severity": "medium",
+      "tags": [
+        "plugin:10038",
+        "wasc:15"
+      ],
+      "target": "GET http://shop.example.test/",
+      "title": "Content Security Policy (CSP) Header Not Set"
+    },
+    {
+      "confidence": "firm",
+      "detail": "The response does not protect against 'ClickJacking' attacks. It should include either Content-Security-Policy with 'frame-ancestors' directive or X-Frame-Options.",
+      "evidence": null,
+      "location": null,
+      "reference": "CWE-1021",
+      "severity": "medium",
+      "tags": [
+        "plugin:10020",
+        "wasc:15"
+      ],
+      "target": "GET http://shop.example.test/ (parameter x-frame-options)",
+      "title": "Missing Anti-clickjacking Header"
+    },
+    {
+      "confidence": "firm",
+      "detail": "The web/application server is leaking version information via the \"Server\" HTTP response header. Access to such information may facilitate attackers identifying other vulnerabilities your web/application server is subject to. Seen 5 times.",
+      "evidence": "SimpleHTTP/0.6 Python/3.13.18",
+      "location": null,
+      "reference": "CWE-497",
+      "severity": "low",
+      "tags": [
+        "plugin:10036",
+        "wasc:13"
+      ],
+      "target": "GET http://shop.example.test/",
+      "title": "Server Leaks Version Information via \"Server\" HTTP Response Header Field"
+    },
+    {
+      "confidence": "firm",
+      "detail": "The Anti-MIME-Sniffing header X-Content-Type-Options was not set to 'nosniff'. This allows older versions of Internet Explorer and Chrome to perform MIME-sniffing on the response body, potentially causing the response body to be interpreted and displayed as a content type other than the declared content type. Current (early 2014) and legacy versions of Firefox will use the declared content type (if one is set), rather than performing MIME-sniffing.",
+      "evidence": null,
+      "location": null,
+      "reference": "CWE-693",
+      "severity": "low",
+      "tags": [
+        "plugin:10021",
+        "wasc:15"
+      ],
+      "target": "GET http://shop.example.test/ (parameter x-content-type-options)",
+      "title": "X-Content-Type-Options Header Missing"
+    }
+  ],
+  "parser": "zap_xml",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

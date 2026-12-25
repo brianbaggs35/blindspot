@@ -1,5 +1,6 @@
 id: b.browser
 name: Instrumented browser
+category: client
 tier: builtin
 execution: builtin
 handler: browser

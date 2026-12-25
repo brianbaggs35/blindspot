@@ -77,5 +77,6 @@ async function copy(text: string) {
 .bs-command code {
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 </style>

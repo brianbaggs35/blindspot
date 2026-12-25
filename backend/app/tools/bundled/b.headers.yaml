@@ -1,5 +1,6 @@
 id: b.headers
 name: Headers and cookies
+category: configuration
 tier: builtin
 execution: builtin
 handler: headers

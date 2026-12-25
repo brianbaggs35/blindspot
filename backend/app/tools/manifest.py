@@ -61,6 +61,24 @@ class Tier(StrEnum):
     CUSTOM = "custom"
 
 
+class Category(StrEnum):
+    """What a tool is for, so that a long list of tools reads as a few short ones. The order is
+    the order of a test: look, check the set-up, then each kind of weakness."""
+
+    INFORMATION = "information"
+    CONFIGURATION = "configuration"
+    AUTHENTICATION = "authentication"
+    SESSION = "session"
+    INPUT = "input"
+    CRYPTOGRAPHY = "cryptography"
+    CLIENT = "client"
+    API = "api"
+    LOGIC = "logic"
+    SCANNERS = "scanners"
+    CODE = "code"
+    OTHER = "other"
+
+
 class Capability(StrEnum):
     """The Linux capabilities a tool may be given. Everything else is always dropped."""
 
@@ -82,6 +100,13 @@ INTERPRETERS = re.compile(
     r"tclsh|expect|pwsh|powershell|osascript|java|deno|bun)$"
 )
 CUSTOM_PREFIX = "x."
+
+
+# A variable a tool is started with. `{cache}` in its value stands for a folder kept from run to
+# run, for a tool that downloads a database.
+EnvName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{0,63}$")]
+EnvValue = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+CACHE = "{cache}"
 
 
 class When(Strict):
@@ -116,6 +141,7 @@ class Manifest(Strict):
 
     id: ToolId
     name: Title
+    category: Category = Category.OTHER
     tier: Tier = Tier.CORE
     execution: Annotated[str, StringConstraints(pattern=r"^(process|builtin)$")] = "process"
     binary: Binary | None = None
@@ -129,6 +155,10 @@ class Manifest(Strict):
     )
     timeout_s: int = Field(default=600, ge=1, le=86400)
     max_output_mb: int = Field(default=10, ge=1, le=512)
+    # The memory a run is held to when an administrator sets none; None is the runner's default.
+    # It bounds the address space, so a program that reserves far more than it uses needs more.
+    memory_mb: int | None = Field(default=None, ge=64, le=8192)
+    env: dict[EnvName, EnvValue] = Field(default_factory=dict[str, str], max_length=8)
     # The exit codes that mean the tool ran and printed its report. A tool that exits with 1 when
     # it finds something (OSV-Scanner) lists 1 here; any other code is a failure.
     ok_exit_codes: list[Annotated[int, Field(ge=0, le=255)]] = Field(
@@ -136,6 +166,8 @@ class Manifest(Strict):
     )
     parsers: list[ParserName] = Field(default_factory=list, max_length=8)
     image: Image | None = None
+    # What the program is called inside `image`, when that is not the name of `binary`.
+    image_program: Binary | None = None
     homepage: Url | None = None
     # The licence of the program, and what the licence means for how Blindspot gets it (shown on
     # the Tools page).
@@ -163,17 +195,30 @@ class Manifest(Strict):
             return None
         if self.binary is None or self.handler is not None:
             return "a tool that runs a program has a binary and no handler"
-        if self.binary.rsplit("/", 1)[-1].lower() in SHELLS:
+        programs = (self.binary, self.image_program or "")
+        if any(one.rsplit("/", 1)[-1].lower() in SHELLS for one in programs):
             return "a shell, or a program that starts other programs, cannot be a tool"
+        if self.image_program and not self.image:
+            return "a program name inside an image needs the image"
         return None
 
     def _custom_problem(self) -> str | None:
         if self.id.startswith(CUSTOM_PREFIX) != (self.tier is Tier.CUSTOM):
             return "only custom tools use ids that start with x."
         if self.tier is Tier.CUSTOM:
-            name = (self.binary or "").rsplit("/", 1)[-1].lower()
-            if self.execution != "process" or INTERPRETERS.match(name) or self.capabilities:
-                return "a custom tool runs a program (not an interpreter) and has no capabilities"
+            names = [
+                one.rsplit("/", 1)[-1].lower() for one in (self.binary, self.image_program) if one
+            ]
+            if (
+                self.execution != "process"
+                or any(map(INTERPRETERS.match, names))
+                or self.capabilities
+                or self.env
+            ):
+                return (
+                    "a custom tool runs a program (not an interpreter), has no capabilities and "
+                    "sets no environment"
+                )
         return None
 
     def _capability_problem(self) -> str | None:

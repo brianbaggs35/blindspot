@@ -1,5 +1,6 @@
 id: p.pd
 name: httpx
+category: information
 tier: pack
 binary: httpx
 risk: passive

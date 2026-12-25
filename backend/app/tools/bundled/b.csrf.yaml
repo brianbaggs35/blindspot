@@ -1,5 +1,6 @@
 id: b.csrf
 name: Cross-site request forgery check
+category: session
 tier: builtin
 execution: builtin
 handler: csrf

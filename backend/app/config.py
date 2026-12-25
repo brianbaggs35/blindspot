@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # The unix socket of the tool launcher (app.tools.runner.launcher), which runs tools as an
     # unprivileged user. Empty outside the container: then there is no local runner.
     tools_socket: str = ""
+    # Where tools that download a database keep it from one run to the next (BLI-70): a folder the
+    # tools' account owns. Empty: each run starts with nothing.
+    tool_cache_dir: str = ""
     # Where Docker is: `unix:///var/run/docker.sock` (a socket mounted into the container) or
     # `tcp://socket-proxy:2375` (a restricted socket proxy). Empty: Docker is not connected.
     docker_host: str = ""

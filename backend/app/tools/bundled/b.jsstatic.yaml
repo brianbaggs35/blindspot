@@ -1,5 +1,6 @@
 id: b.jsstatic
 name: JavaScript static check
+category: client
 tier: builtin
 execution: builtin
 handler: jsstatic

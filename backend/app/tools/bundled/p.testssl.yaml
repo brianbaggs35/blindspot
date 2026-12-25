@@ -1,5 +1,6 @@
 id: p.testssl
 name: testssl.sh
+category: cryptography
 tier: pack
 binary: testssl.sh
 risk: active

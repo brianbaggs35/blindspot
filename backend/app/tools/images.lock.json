@@ -1,6 +1,23 @@
 {
   "schema": 1,
   "version": "0.0.5",
-  "registries": ["ghcr.io"],
-  "images": []
+  "registries": ["docker.io", "ghcr.io"],
+  "images": [
+    {
+      "id": "o.nikto",
+      "registry": "ghcr.io",
+      "repository": "sullo/nikto",
+      "digest": "sha256:f65dd97be358e8260d97a00e784c05c5f37d2ed69b9a9611b14d3889c2b54efa",
+      "third_party": true,
+      "size_mb": 16
+    },
+    {
+      "id": "o.zap",
+      "registry": "docker.io",
+      "repository": "zaproxy/zap-stable",
+      "digest": "sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c",
+      "third_party": true,
+      "size_mb": 1082
+    }
+  ]
 }

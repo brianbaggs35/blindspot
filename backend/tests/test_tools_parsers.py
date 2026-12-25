@@ -38,6 +38,7 @@ CASES = [
     ("httpx_jsonl", "httpx.jsonl"),
     ("wapiti_json", "wapiti.txt"),
     ("zap_json", "zap.json"),
+    ("zap_xml", "zap.xml"),
     ("semgrep_json", "semgrep.json"),
     ("gitleaks_json", "gitleaks.json"),
     ("trufflehog_jsonl", "trufflehog.jsonl"),
@@ -304,6 +305,38 @@ def test_zap_makes_one_issue_for_each_alert_and_leaves_out_false_positives() -> 
     assert xss.tags == ["plugin:40012", "wasc:8"]
     assert comments.tags == ["plugin:10027"]
     assert [i.confidence.value for i in result.issues] == ["firm", "firm", "firm", "tentative"]
+
+
+def test_zap_reads_the_report_its_command_line_prints_among_its_log_lines() -> None:
+    result = parsed("zap_xml", "zap.xml")
+    assert [(i.title, i.severity.value, i.reference) for i in result.issues] == [
+        ("Content Security Policy (CSP) Header Not Set", "medium", "CWE-693"),
+        ("Missing Anti-clickjacking Header", "medium", "CWE-1021"),
+        (
+            'Server Leaks Version Information via "Server" HTTP Response Header Field',
+            "low",
+            "CWE-497",
+        ),
+        ("X-Content-Type-Options Header Missing", "low", "CWE-693"),
+    ]
+    first = result.issues[0]
+    assert first.target == "GET http://shop.example.test/"
+    assert first.detail is not None
+    assert "<p>" not in first.detail
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"Found Java version 17.0.21",
+        b"</OWASPZAPReport><OWASPZAPReport>",
+        b"<OWASPZAPReport><site></OWASPZAPReport>",
+        b'<!DOCTYPE x [<!ENTITY a "b">]><OWASPZAPReport>&a;</OWASPZAPReport>',
+    ],
+)
+def test_output_that_is_not_a_zap_report_is_refused(data: bytes) -> None:
+    with pytest.raises(ParseError):
+        parse_output("zap_xml", "o.zap", data)
 
 
 def test_zap_defaults_and_odd_values_do_not_stop_the_report() -> None:

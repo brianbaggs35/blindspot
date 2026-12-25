@@ -114,6 +114,7 @@ export const AUDIT_ACTIONS: ReadonlyMap<string, string> = new Map(
     "tool.policy.grant": "Gave agents a tool permission",
     "tool.policy.kill_switch": "Switched the kill switch",
     "tool.policy.revoke": "Removed a tool permission",
+    "tool.image.download": "Downloaded a tool's image",
     "tool.settings.default": "Changed where tools run",
     "tool.settings.reset": "Reset a tool's settings",
     "tool.settings.test": "Tested a tool",
