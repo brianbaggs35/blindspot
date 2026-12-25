@@ -24,6 +24,7 @@ from app.errors import install_error_handlers
 from app.log import configure_logging
 from app.routers import ROUTERS
 from app.setup.acme import JobBoard, renewal_loop
+from app.tools.approved import approved_images
 from app.tools.docker.runner import build_docker_runner
 from app.tools.runner import build_runner
 from app.vault import open_vault
@@ -62,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         get_settings().docker_host,
         str(get_settings().docker_lock_file),
         pull_missing=get_settings().docker_pull_missing,
+        approved=partial(approved_images, app.state.database.sessions, get_settings().docker_host),
     )
     # The CVE cache: asked of public services, and its KEV and EPSS lists are downloaded daily.
     app.state.cve = Enrichment.build()

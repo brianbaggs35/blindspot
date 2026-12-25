@@ -43,6 +43,16 @@ def message_of(body: bytes) -> str:
     return found if isinstance(found, str) else "Docker gave no reason."
 
 
+def address_of(host: str) -> tuple[str | None, str]:
+    """The unix socket to connect through, if it is one, and the base URL for a Docker address."""
+    if host.startswith("unix://"):
+        return host.removeprefix("unix://"), "http://docker"
+    if host.startswith("tcp://"):
+        # Docker's API is plain HTTP, to a private proxy address.
+        return None, "http://" + host.removeprefix("tcp://")  # NOSONAR
+    raise ValueError("The Docker address must start with unix:// or tcp://.")
+
+
 class DockerEngine:
     """Calls the Docker Engine. The client's base URL is the engine (`http://docker` over a unix
     socket); the lock and the allow-list decide which images may be pulled and run."""

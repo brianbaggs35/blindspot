@@ -31,6 +31,7 @@ from app.status.service import (
     storage_component,
     versions,
 )
+from app.tools.docker.own import OwnImage
 from app.tools.settings import DockerState
 
 
@@ -134,9 +135,17 @@ class Unreachable:
     def docker(self) -> DockerState:
         return DockerState(False, "Docker did not answer.")
 
+    def own_image(self) -> OwnImage:
+        return OwnImage(None, "No image of its own.")
+
 
 class Counted(Everything):
     asked = 0
+    looked = 0
+
+    def own_image(self) -> OwnImage:
+        self.looked += 1
+        return super().own_image()
 
     def docker(self) -> DockerState:
         self.asked += 1
@@ -157,6 +166,8 @@ def test_docker_is_asked_once() -> None:
     remembered.docker()
     remembered.docker()
     assert counted.asked == 1
+    assert remembered.own_image() == remembered.own_image()
+    assert counted.looked == 1
     assert remembered.locate("nmap") == "/usr/bin/nmap"
 
 

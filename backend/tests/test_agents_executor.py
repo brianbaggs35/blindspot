@@ -13,13 +13,19 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from tests.agents_helpers import SHOP, URL, lookup
 
-from app.agents.executor import NO_RUNNER, NO_SOURCE_IN_DOCKER, ToolExecutor
+from app.agents.executor import (
+    NO_FILES_IN_DOCKER,
+    NO_RUNNER,
+    NO_SOURCE_IN_DOCKER,
+    ToolExecutor,
+)
 from app.db.models import ToolSetting
 from app.pentests.scope import CompiledScope
 from app.tools import analyzers
 from app.tools.analyzers.fetch import Fetcher, FetchError
 from app.tools.analyzers.scoped import ScopedFetcher
 from app.tools.argv import Call, build_call
+from app.tools.docker.own import OwnImage
 from app.tools.manifest import Manifest
 from app.tools.parsers.schema import ToolResult
 from app.tools.parsers.summary import NOT_READ, summarize
@@ -50,12 +56,16 @@ class Probe:
 
     found: bool = True
     reachable: bool = True
+    own: str | None = None
 
     def locate(self, binary: str) -> str | None:
         return f"/opt/{binary.rsplit('/', 1)[-1]}" if self.found else None
 
     def docker(self) -> DockerState:
         return DockerState(self.reachable, "" if self.reachable else "Docker is not reachable.")
+
+    def own_image(self) -> OwnImage:
+        return OwnImage(self.own, "" if self.own else "No image of its own.")
 
 
 def ran(
@@ -240,6 +250,32 @@ async def test_a_program_set_to_docker_runs_in_its_image_by_name(sessions: Sessi
     [request] = docker.asked
     assert request.argv == nmap_call().argv
     assert request.image == PINNED
+
+
+async def test_a_shipped_program_in_docker_runs_from_blindspots_own_image(
+    sessions: Sessions,
+) -> None:
+    await choose(sessions, "c.nmap", mode="docker")
+    docker = FakeRunner()
+    image = "sha256:" + "d" * 64
+    done = await executor(sessions, docker=docker, probe=Probe(own=image)).run(
+        TOOLS["c.nmap"], nmap_call(), SCOPE
+    )
+    assert done.error is None
+    [request] = docker.asked
+    # The program's path in this container is its path in a new one of the same image.
+    assert request.argv == ("/opt/nmap", *nmap_call().argv[1:])
+    assert request.image == image
+
+
+async def test_a_word_list_tool_is_not_run_in_a_container(sessions: Sessions) -> None:
+    await choose(sessions, "p.ffuf", mode="docker", image=PINNED)
+    docker = FakeRunner()
+    values: dict[str, object] = {"url": f"{URL}/FUZZ", "wordlist": "words.txt"}
+    call = build_call(TOOLS["p.ffuf"].manifest, values)
+    done = await executor(sessions, docker=docker).run(TOOLS["p.ffuf"], call, SCOPE)
+    assert done.error == NO_FILES_IN_DOCKER
+    assert docker.asked == []
 
 
 async def test_a_tool_that_cannot_run_says_what_is_wrong(sessions: Sessions) -> None:

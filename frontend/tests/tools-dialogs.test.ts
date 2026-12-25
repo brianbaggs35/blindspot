@@ -52,6 +52,24 @@ describe("the settings of a tool", () => {
     expect(hints).toContain("ending in @sha256: and 64 hex characters");
   });
 
+  it("calls Blindspot's own image by name, not by its fingerprint", async () => {
+    await open({ ...nmap, default_image: "sha256:" + "d".repeat(64) });
+    expect(document.body.textContent).toContain("Empty means Blindspot's own image.");
+  });
+
+  it("warns about an image that somebody names, and not otherwise", async () => {
+    const { wrapper } = await open();
+    const warning = () => document.body.querySelector('[data-test="image-warning"]');
+    expect(warning()).toBeNull();
+    emitFrom(
+      fieldNamed(wrapper, "VTextField", "Image with its digest (Docker)"),
+      "update:modelValue",
+      "reg/nmap@sha256:" + "c".repeat(64),
+    );
+    await flushPromises();
+    expect(warning()?.textContent).toContain("did not build or check this image");
+  });
+
   it("offers only the switch and the limits for a tool that comes built in", async () => {
     await open(builtin);
     expect(labels()).not.toContain("Where it runs");

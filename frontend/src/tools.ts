@@ -86,6 +86,12 @@ export function customised(tool: ToolSetting): boolean {
   return !enabled || Object.values(rest).some((value) => value !== null);
 }
 
+/** An image as a person reads it. Blindspot's own is named by the fingerprint of its contents
+ * (`sha256:...`) and nothing else, which says nothing to anyone. */
+export function imageName(image: string): string {
+  return image.startsWith("sha256:") ? "Blindspot's own image" : image;
+}
+
 /** The form of a tool's settings: numbers are text while they are typed. */
 export interface SettingDraft {
   enabled: boolean;

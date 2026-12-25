@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, cast
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+IMAGE_ID = DIGEST  # how Docker names an image on a machine
 # A registry host (with an optional port) and a lower-case repository path: the shapes Docker
 # accepts, and nothing that could smuggle a query string, a space or a second reference.
 REGISTRY = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*(?::\d{1,5})?", re.ASCII)
@@ -59,6 +60,11 @@ class LockedImage:
         return f"{self.registry}/{self.repository}@{self.digest}"
 
 
+def is_image_id(reference: str) -> bool:
+    """Whether this names an image on a machine by the fingerprint of its contents."""
+    return IMAGE_ID.fullmatch(reference) is not None
+
+
 @dataclass(frozen=True)
 class ImagesLock:
     """The images a release allows, and the registries they may be pulled from."""
@@ -84,7 +90,10 @@ class ImagesLock:
 
     def allows(self, reference: str, allow_list: frozenset[str] = frozenset()) -> bool:
         """Whether this reference may be pulled and run: it is by digest, and it is in the lock
-        (so its registry is one the lock names) or an administrator put it on the allow-list."""
+        (so its registry is one the lock names) or it is on the allow-list. An image id, which
+        is how Blindspot names its own image, is only ever allowed through the allow-list."""
+        if is_image_id(reference):
+            return reference in allow_list
         if split_reference(reference) is None:
             return False
         return reference in self._by_reference or reference in allow_list

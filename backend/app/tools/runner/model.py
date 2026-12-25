@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
-from app.tools.docker.lock import split_reference
+from app.tools.docker.lock import is_image_id, split_reference
 
 MAX_ARGUMENTS = 2000
 MAX_ARGUMENT_BYTES = 8192
@@ -133,7 +133,7 @@ class RunRequest:
         if len(self.stdin) > MAX_STDIN_BYTES:
             raise BadRequestError("the input is too long")
         check_env(self.env)
-        if self.image is not None and split_reference(self.image) is None:
+        if self.image is not None and not (split_reference(self.image) or is_image_id(self.image)):
             raise BadRequestError("the image must be a reference by digest")
         _within("cpus", self.cpus, 0.05, 64)
         if self.network not in ("bridge", "none"):

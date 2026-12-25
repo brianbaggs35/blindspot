@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts a Blindspot image with this machine's Docker socket mounted and the socket's group given
 # with --group-add (compose's group_add), and checks that the API keeps that group and reaches
-# Docker while everything the smoke test holds the container to still holds.
+# Docker while everything the smoke test holds the container to still holds, and that the shipped
+# tools run in Docker from the image's own.
 # Usage: docker-socket-test.sh <image> <container-name> <https-port>
 set -euo pipefail
 
@@ -38,3 +39,8 @@ docker exec "$name" setpriv --reuid=blindspot --regid=blindspot --groups="$group
   python -c 'import sys; from app.tools.docker.probe import check; ok, why = check(sys.argv[1]); print(why or "Docker answers."); sys.exit(not ok)' \
   "$address"
 echo "The API reaches Docker."
+
+# The tools that ship in the image run in Docker from that image, which Blindspot finds by asking
+# Docker about its own container.
+docker exec -i "$name" setpriv --reuid=blindspot --regid=blindspot --groups="$groups" --no-new-privs -- \
+  python - "$address" <"$here/own-image-check.py"

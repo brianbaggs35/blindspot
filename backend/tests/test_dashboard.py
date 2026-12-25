@@ -13,6 +13,7 @@ from tests.test_findings_api import write
 from tests.test_pentest_gate import authorized, move
 
 from app.db.events import connection_string
+from app.tools.docker.own import OwnImage
 from app.tools.settings import DockerState, Probe
 from app.tools.settings_routes import get_probe
 
@@ -28,6 +29,9 @@ class Machine:
     def docker(self) -> DockerState:
         return DockerState(False, "Docker is not connected.")
 
+    def own_image(self) -> OwnImage:
+        return OwnImage(None, "No image of its own.")
+
 
 class Everything:
     """A machine where every program is found."""
@@ -37,6 +41,9 @@ class Everything:
 
     def docker(self) -> DockerState:
         return DockerState(True, "")
+
+    def own_image(self) -> OwnImage:
+        return OwnImage(None, "No image of its own.")
 
 
 def use(admin: TestClient, probe: Probe) -> None:

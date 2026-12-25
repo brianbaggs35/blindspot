@@ -13,6 +13,7 @@ import {
   STATUS_LABELS,
   WHERE_LABELS,
   customised,
+  imageName,
   whereOf,
 } from "../tools";
 import { useAuthStore } from "../stores/auth";
@@ -199,7 +200,7 @@ onMounted(() => load());
               </template>
               <template v-if="tool.image">
                 <dt>Image</dt>
-                <dd class="bs-address">{{ tool.image }}</dd>
+                <dd class="bs-address">{{ imageName(tool.image) }}</dd>
               </template>
               <template v-if="tool.license">
                 <dt>Licence</dt>
