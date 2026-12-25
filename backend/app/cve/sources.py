@@ -324,11 +324,13 @@ class EpssSource:
     async def bulk(
         self, etag: str | None = None, last_modified: str | None = None
     ) -> Download[EpssScore]:
+        # The "current" file is a redirect to the file of the day.
         answer = await self.fetcher.request(
             "GET",
             self.bulk_url,
             headers=_conditional(etag, last_modified),
             accept=NOT_MODIFIED,
+            follow=True,
         )
         if answer.status_code == 304:
             return Download(None, etag, last_modified)

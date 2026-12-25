@@ -26,7 +26,7 @@ Every service is asked politely, and the same way:
 ## The cache
 
 - **A CVE record** (description, CVSS, affected products) is kept for 24 hours. A lookup inside that time costs no request. After that the next lookup asks again.
-- **KEV and EPSS** are downloaded once a day in bulk, in the background, and an administrator can download them now. The download sends the `ETag` and `Last-Modified` the service gave last time, so a day with no change costs one small request that answers 304. The EPSS file has about 240,000 rows; only the CVEs the app follows (a cached record, a KEV entry, a finding's CVE) are kept.
+- **KEV and EPSS** are downloaded once a day in bulk, in the background, and an administrator can download them now. The download sends the `ETag` and `Last-Modified` the service gave last time, so a day with no change costs one small request that answers 304. EPSS answers for its current file with a redirect to the file of the day, which is followed; only a redirect to the same host over HTTPS ever is. The EPSS file has about 240,000 rows; only the CVEs the app follows (a cached record, a KEV entry, a finding's CVE) are kept.
 - A list **older than 36 hours** is out of date. The CVE data page says so, and so does every CVE that uses it.
 - **Offline.** When a service cannot be reached the kept answer is shown, with an **Out of date** mark and a note that says how old it is ("The description and CVSS score are from 3 days ago."). A CVE that was never fetched shows as unknown with the reason ("NVD did not answer.") instead of an error. Nothing fails because a public service is down.
 - Only a few unknown CVEs (five) are asked for at a time; the rest say so and are fetched the next time.
