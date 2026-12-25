@@ -30,6 +30,8 @@ test.describe("accessibility (axe, WCAG 2.2 AA and best practice)", () => {
             await page.setViewportSize({ width, height: 800 });
             await openPage(page, entry);
             await expect(page.locator(".v-application")).toBeVisible();
+            // The views load after the app shell: axe must not scan before the page has drawn.
+            await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
             const results = await axeResults(page);
 
             const isKnown = (rule: string) =>
