@@ -4,7 +4,6 @@ Run inside the built image (see ci.yml): it prints one line per program and exit
 shipped one is missing, or when a program that is found does not answer with its version.
 """
 
-
 # ruff: noqa: T201
 import os
 import re
