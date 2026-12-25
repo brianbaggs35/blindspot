@@ -39,7 +39,7 @@ from app.tools.settings import (
     Probe,
     Resolution,
     Where,
-    image_of,
+    docker_image,
     limits_of,
     resolve,
     run_mode,
@@ -51,6 +51,10 @@ MIN_MEMORY_BYTES = 16 * MEGABYTE
 MIN_CPU_S = 600
 MAX_EVIDENCE = 2 * MEGABYTE
 NO_RUNNER = "No tool runner is connected for this tool."
+NO_FILES_IN_DOCKER = (
+    "This tool reads a file from the data folder, which a container cannot see. "
+    "Set the tool to run locally."
+)
 NO_SOURCE_IN_DOCKER = (
     "This tool reads the imported source code, which a container cannot see. "
     "Set the tool to run locally."
@@ -93,9 +97,12 @@ class ToolExecutor:
         if found.mode is Where.BUILTIN:
             return await self._builtin(manifest, call, scope, limits)
         runner = cast("Runner", self.local if found.mode is Where.LOCAL else self.docker)
-        # The launcher is given the program's full path; a container looks the name up itself.
+        # The launcher and a container of Blindspot's own image are given the program's full
+        # path; a container of another image looks the name up itself.
         argv = (found.path, *call.argv[1:]) if found.path else call.argv
-        image = image_of(manifest, setting) if found.mode is Where.DOCKER else None
+        image = None
+        if found.mode is Where.DOCKER:
+            image = (await asyncio.to_thread(docker_image, manifest, setting, self.probe)).reference
         try:
             ran = await runner.run(_request(argv, limits, image))
         except RunnerError as error:
@@ -128,6 +135,8 @@ class ToolExecutor:
             return NO_RUNNER
         if found.mode is Where.DOCKER and manifest.reads_source():
             return NO_SOURCE_IN_DOCKER
+        if found.mode is Where.DOCKER and manifest.reads_files():
+            return NO_FILES_IN_DOCKER
         return None
 
     async def _builtin(

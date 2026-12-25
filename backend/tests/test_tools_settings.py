@@ -14,6 +14,7 @@ from tests.tools_helpers import CUSTOM, NMAP, manifest
 from app.db.events import connection_string
 from app.tools import registry, settings_routes
 from app.tools import settings as tool_settings
+from app.tools.docker.own import OwnImage
 from app.tools.manifest import Manifest
 from app.tools.registry import Tool, fingerprint
 from app.tools.settings import DockerState, SystemProbe
@@ -63,6 +64,9 @@ class Machine:
 
     def docker(self) -> DockerState:
         return DockerState(self.docker_up, "" if self.docker_up else "Docker is not reachable.")
+
+    def own_image(self) -> OwnImage:
+        return OwnImage(None, "No image of its own.")
 
 
 @pytest.fixture(autouse=True)

@@ -25,9 +25,9 @@ def request(**changes: object) -> RunRequest:
     return RunRequest(**(fields | changes))  # type: ignore[arg-type]
 
 
-async def ready(docker: FakeDocker, **kwargs: bool) -> DockerRunner:
+async def ready(docker: FakeDocker, *, pull_missing: bool = True) -> DockerRunner:
     docker.images[REF] = [REF]
-    return DockerRunner(docker.engine(), **kwargs)
+    return DockerRunner(docker.engine(), pull_missing=pull_missing)
 
 
 async def test_a_call_runs_in_a_container_that_is_removed_after() -> None:
@@ -49,6 +49,8 @@ async def test_a_call_runs_in_a_container_that_is_removed_after() -> None:
     assert docker.removed == ["c0ffee"]
     spec = docker.created[0]
     assert (spec["Entrypoint"], spec["Cmd"]) == (["subfinder"], ["-d", "example.com"])
+    assert spec["Env"] == ["HOME=/tmp"]
+    assert spec["Healthcheck"] == {"Test": ["NONE"]}
     host = spec["HostConfig"]
     assert host["ReadonlyRootfs"] is True
     assert host["CapDrop"] == ["ALL"]
@@ -64,7 +66,7 @@ async def test_a_failing_tool_reports_its_exit_code() -> None:
     docker.exit_code = 3
     result = await (await ready(docker)).run(request(env={"API_TOKEN": "abc"}, network="none"))
     assert (result.exit_code, result.succeeded) == (3, False)
-    assert docker.created[0]["Env"] == ["API_TOKEN=abc"]
+    assert docker.created[0]["Env"] == ["HOME=/tmp", "API_TOKEN=abc"]
     assert docker.created[0]["HostConfig"]["NetworkMode"] == "none"
 
 

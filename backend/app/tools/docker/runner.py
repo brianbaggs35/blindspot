@@ -10,14 +10,15 @@ happened. Nothing from the host is mounted.
 import asyncio
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
 import httpx2
 
 from app.tools.docker import policy
-from app.tools.docker.engine import DockerEngine, DockerError
-from app.tools.docker.lock import load_lock
+from app.tools.docker.engine import DockerEngine, DockerError, address_of
+from app.tools.docker.lock import is_image_id, load_lock
 from app.tools.docker.pull import Report, pull_image
 from app.tools.runner.model import RunnerError, RunRequest, RunResult
 
@@ -28,6 +29,12 @@ SCRATCH_BYTES = 256 * 1024 * 1024
 KILLED = 137  # 128 + SIGKILL, what Docker says about a container that was killed
 SIGKILL = 9
 LOG_GRACE_S = 10.0
+NO_OWN_IMAGE = (
+    "Docker does not have Blindspot's own image. "
+    "The Docker that runs tools must be the one that runs Blindspot."
+)
+# The images that may run or be pulled besides the lock's, asked for before every run.
+Approved = Callable[[], Awaitable[frozenset[str]]]
 
 
 class Collector:
@@ -63,11 +70,17 @@ def spec_for(request: RunRequest, image: str) -> dict[str, Any]:
         "Image": image,
         "Entrypoint": [request.argv[0]],
         "Cmd": list(request.argv[1:]),
-        "Env": [f"{name}={value}" for name, value in request.env.items()],
+        # The one writable place a tool may keep its own files (see SCRATCH_DIRS).
+        "Env": [
+            f"HOME={SCRATCH_DIRS[1]}",
+            *(f"{name}={value}" for name, value in request.env.items()),
+        ],
         "User": policy.RUN_AS,
         "WorkingDir": WORK_DIR,
         "Tty": False,
         "Labels": {"blindspot.tool": "1"},
+        # An image's own health check is for the service it runs, not for one tool call.
+        "Healthcheck": {"Test": ["NONE"]},
         "HostConfig": {
             "ReadonlyRootfs": True,
             "CapDrop": ["ALL"],
@@ -109,9 +122,12 @@ class DockerRunner:
 
     name = "docker"
 
-    def __init__(self, engine: DockerEngine, *, pull_missing: bool = True) -> None:
+    def __init__(
+        self, engine: DockerEngine, *, pull_missing: bool = True, approved: Approved | None = None
+    ) -> None:
         self._engine = engine
         self._pull_missing = pull_missing
+        self._approved = approved
 
     async def aclose(self) -> None:
         """Close the connection to Docker."""
@@ -121,6 +137,8 @@ class DockerRunner:
         """Make sure Docker has the image. A pull that fails is a `RunnerError` in words."""
         if await self._engine.has_image(reference):
             return
+        if is_image_id(reference):  # not a name a registry knows, so there is nothing to pull
+            raise RunnerError(NO_OWN_IMAGE)
         if not self._pull_missing:
             raise RunnerError("The tool's image is not on this machine and pulling is off.")
         outcome = await pull_image(self._engine, reference, report)
@@ -132,6 +150,8 @@ class DockerRunner:
             raise RunnerError("This call names no image to run in.")
         if request.stdin:
             raise RunnerError("A tool in Docker is not given input.")
+        if self._approved is not None:
+            self._engine.allow_list = await self._approved()
         try:
             await self.ensure_image(request.image)
             return await self._run(request, request.image)
@@ -191,24 +211,22 @@ class DockerRunner:
 
 
 def build_docker_runner(
-    host: str, lock_path: str, *, pull_missing: bool = True
+    host: str, lock_path: str, *, pull_missing: bool = True, approved: Approved | None = None
 ) -> DockerRunner | None:
     """The runner for this installation, or None when no Docker address is set. `host` is a unix
     socket (`unix:///var/run/docker.sock`) or a socket proxy (`tcp://name:2375`)."""
     if not host:
         return None
     engine = DockerEngine(client_for(host), load_lock(Path(lock_path)))
-    return DockerRunner(engine, pull_missing=pull_missing)
+    return DockerRunner(engine, pull_missing=pull_missing, approved=approved)
 
 
 def client_for(host: str) -> httpx2.AsyncClient:
     """An HTTP client for the Docker address. It never follows redirects and never uses a proxy
     from the environment: the Engine is a local service."""
-    if host.startswith("unix://"):
-        transport = httpx2.AsyncHTTPTransport(uds=host.removeprefix("unix://"))
-        return httpx2.AsyncClient(transport=transport, base_url="http://docker", trust_env=False)
-    if host.startswith("tcp://"):
-        # Docker's API is plain HTTP, to a private proxy address.
-        address = "http://" + host.removeprefix("tcp://")  # NOSONAR
-        return httpx2.AsyncClient(base_url=address, trust_env=False)
-    raise RunnerError("The Docker address must start with unix:// or tcp://.")
+    try:
+        path, base_url = address_of(host)
+    except ValueError as error:
+        raise RunnerError(str(error)) from None
+    transport = httpx2.AsyncHTTPTransport(uds=path) if path else None
+    return httpx2.AsyncClient(transport=transport, base_url=base_url, trust_env=False)

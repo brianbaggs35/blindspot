@@ -3,7 +3,14 @@ import { computed, ref, watch } from "vue";
 import { api, describe } from "../../api/client";
 import type { ToolSetting } from "../../api/types";
 import FormDialog from "../../components/FormDialog.vue";
-import { MODE_CHOICES, type SettingDraft, bodyOf, draftOf, risksUpTo } from "../../tools";
+import {
+  MODE_CHOICES,
+  type SettingDraft,
+  bodyOf,
+  draftOf,
+  imageName,
+  risksUpTo,
+} from "../../tools";
 
 // How one tool runs: on or off, Local or Docker, the program or image, and the limits. What is
 // left empty is what the tool's own definition says (shown as a hint).
@@ -83,12 +90,23 @@ async function save() {
       label="Image with its digest (Docker)"
       :hint="
         tool.default_image
-          ? `Empty means ${tool.default_image}.`
+          ? `Empty means ${imageName(tool.default_image)}.`
           : 'A reference ending in @sha256: and 64 hex characters.'
       "
       persistent-hint
       class="mt-3"
     />
+    <v-alert
+      v-if="showDocker && draft.image.trim()"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="mt-3"
+      data-test="image-warning"
+    >
+      Blindspot did not build or check this image. Saving it lets Blindspot download and run it, so
+      only name one you trust.
+    </v-alert>
     <h2 class="text-subtitle-1 mt-4 mb-2">Limits</h2>
     <div class="bs-limits">
       <v-text-field

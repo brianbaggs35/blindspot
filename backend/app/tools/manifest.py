@@ -189,6 +189,10 @@ class Manifest(Strict):
         """Whether the tool looks at the pentest's imported source code."""
         return any(param.type is ParamType.SOURCE for param in self.params.values())
 
+    def reads_files(self) -> bool:
+        """Whether the tool is given a file from its data folder, such as a word list."""
+        return any(param.type is ParamType.FILE for param in self.params.values())
+
 
 def _templates(manifest: Manifest) -> Iterator[tuple[str, str | None, tuple[Piece, ...]]]:
     """Every template as (kind, the `when` parameter it sits under, its pieces)."""

@@ -228,11 +228,11 @@ The default for every tool is one of four settings:
 
 A tool can have its own choice (**Follow the default**, **Local** or **Docker**). **An own choice is never switched silently**: a tool set to Docker while Docker is not connected is stopped with the reason (`Docker not reachable`), not run Local. The page then says "It would run Local. Choose that in its settings if you want it." Only the two `Prefer` defaults fall back, and then the tool is shown as running "the other way, as the default allows". A built-in tool runs inside the app and has no mode.
 
-Per tool an administrator can also set: whether the tool may be used at all (a tool switched off is refused by the authorization check whatever else is true), a **program path** (Local; no shell, no interpreter, no `..`), an **image with its digest** (Docker; a reference ending in `@sha256:` and 64 hex characters), the **timeout**, the **output cap**, **requests per second** for each target, **CPUs** and **memory** (Docker), and the **most the tool may do**. That last one can lower a tool's risk class (a tool whose manifest says `intrusive` can be held to `passive`) and never raise it. Empty fields are what the manifest says; **Reset** removes everything set for the tool.
+Per tool an administrator can also set: whether the tool may be used at all (a tool switched off is refused by the authorization check whatever else is true), a **program path** (Local; no shell, no interpreter, no `..`), an **image with its digest** (Docker; a reference ending in `@sha256:` and 64 hex characters, which [lets Blindspot pull and run it](docker.md#which-images-may-run); empty means Blindspot's own image for a tool that ships in it), the **timeout**, the **output cap**, **requests per second** for each target, **CPUs** and **memory** (Docker), and the **most the tool may do**. That last one can lower a tool's risk class (a tool whose manifest says `intrusive` can be held to `passive`) and never raise it. Empty fields are what the manifest says; **Reset** removes everything set for the tool.
 
 ### Test
 
-**Test** runs the tool's version check (the arguments of its manifest, as a list, never through a shell, 10 seconds, a fixed environment, output cut at 4,000 characters) and shows the command, how it ended, how long it took, the version found and what was printed. It is offered where the tool runs Local. Running a tool in Docker, pulling images and showing an image's status come with the Docker runner (BLI-24); until then a Docker setting is stored and checked, not run.
+**Test** runs the tool's version check (the arguments of its manifest, as a list, never through a shell, 10 seconds, a fixed environment, output cut at 4,000 characters) and shows the command, how it ended, how long it took, the version found and what was printed. It is offered where the tool runs Local. A tool set to Docker is not tested from here yet: its image is pulled, if Docker lacks it, the first time the tool runs ([Docker](docker.md)).
 
 ### When a tool cannot run
 
@@ -256,7 +256,7 @@ Blindspot never installs software itself: it does not run a package manager or `
 
 Changes are audited (`tool.settings.default`, `tool.settings.update`, `tool.settings.reset`, `tool.settings.test`). Errors: `tool_not_found` (404), `builtin_tool` and `risk_above_manifest` (422), `cannot_test` (422, with what is wrong) and `no_version_check` (409). Removing a custom tool removes its settings.
 
-Not yet: running in Docker and pulling images, MCP servers, an editor for custom tools, default arguments and wordlists, installing and updating tools for you (the page only shows how), and a network setting for tools.
+Not yet: MCP servers, an editor for custom tools, default arguments and wordlists, installing and updating tools for you (the page only shows how), and a network setting for tools.
 
 ## The scope guard and the permission policy
 

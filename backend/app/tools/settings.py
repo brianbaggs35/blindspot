@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AppSetting, ToolSetting
+from app.tools.docker import own
 from app.tools.docker import probe as docker_probe
 from app.tools.manifest import RISK_ORDER, Manifest, Tier, ToolRisk
 from app.tools.runner.sandbox import SEARCH_PATH
@@ -69,6 +70,10 @@ class Probe(Protocol):
 
     def docker(self) -> DockerState: ...
 
+    def own_image(self) -> own.OwnImage:
+        """The image Blindspot's own container runs, or why it is not known."""
+        ...
+
 
 def _search_path() -> str:
     """Where to look for a program by name: the folders the launcher gives a tool, then the rest
@@ -92,6 +97,9 @@ class SystemProbe:
 
     def docker(self) -> DockerState:
         return DockerState(*docker_probe.check(self.docker_host))
+
+    def own_image(self) -> own.OwnImage:
+        return own.find(self.docker_host)
 
 
 @dataclass(frozen=True)
@@ -140,7 +148,36 @@ def _order(manifest: Manifest, setting: ToolSetting | None, default: RunMode) ->
 
 
 def image_of(manifest: Manifest, setting: ToolSetting | None) -> str | None:
+    """The image set for a tool: an administrator's, or the manifest's."""
     return (setting.image if setting else None) or manifest.image
+
+
+def fits_own_image(manifest: Manifest) -> bool:
+    """Whether a new container of Blindspot's own image can run this tool: it is one that ships
+    with Blindspot, and it needs none of the files this container holds."""
+    shipped = manifest.tier in (Tier.CORE, Tier.PACK) and manifest.image is None
+    return shipped and not manifest.reads_source() and not manifest.reads_files()
+
+
+@dataclass(frozen=True)
+class DockerImage:
+    """What a Docker run of a tool starts from."""
+
+    reference: str | None
+    program: str | None = None  # where the program is, when the image is Blindspot's own
+    problem: str = "This tool has no Docker image. Set one with its digest."
+
+
+def docker_image(manifest: Manifest, setting: ToolSetting | None, probe: Probe) -> DockerImage:
+    """The image set for the tool, or else Blindspot's own when the tool's program is in it."""
+    if chosen := image_of(manifest, setting):
+        return DockerImage(chosen)
+    program = probe.locate(manifest.binary) if manifest.binary else None
+    # Not every core tool is in the image (Nuclei is left out for its size).
+    if program is None or not fits_own_image(manifest) or not probe.docker().reachable:
+        return DockerImage(None)
+    found = probe.own_image()
+    return DockerImage(found.reference, program, found.note)
 
 
 def binary_of(manifest: Manifest, setting: ToolSetting | None) -> str | None:
@@ -156,25 +193,24 @@ def _local(manifest: Manifest, setting: ToolSetting | None, probe: Probe) -> tup
 
 def _docker(
     manifest: Manifest, setting: ToolSetting | None, probe: Probe
-) -> tuple[bool, Status, str]:
+) -> tuple[str | None, Status, str]:
+    """What to start in Docker, or None with what is wrong. That is the program's path when the
+    image is Blindspot's own, and "docker" when the image looks its program up itself."""
     state = probe.docker()
     if not state.reachable:
-        return False, Status.DOCKER_UNREACHABLE, state.note
-    if image_of(manifest, setting) is None:
-        return (
-            False,
-            Status.IMAGE_MISSING,
-            "This tool has no Docker image. Set one with its digest.",
-        )
-    return True, Status.READY, ""
+        return None, Status.DOCKER_UNREACHABLE, state.note
+    image = docker_image(manifest, setting, probe)
+    if image.reference is None:
+        return None, Status.IMAGE_MISSING, image.problem
+    return image.program or "docker", Status.READY, ""
 
 
 def _availability(
     manifest: Manifest, setting: ToolSetting | None, probe: Probe
 ) -> tuple[dict[Where, str | None], dict[Where, tuple[Status, str]]]:
     path, local_problem = _local(manifest, setting, probe)
-    usable, docker_status, docker_problem = _docker(manifest, setting, probe)
-    available = {Where.LOCAL: path, Where.DOCKER: "docker" if usable else None}
+    in_docker, docker_status, docker_problem = _docker(manifest, setting, probe)
+    available = {Where.LOCAL: path, Where.DOCKER: in_docker}
     problems = {
         Where.LOCAL: (Status.BINARY_NOT_FOUND, local_problem),
         Where.DOCKER: (docker_status, docker_problem),
@@ -212,7 +248,7 @@ def resolve(
                 "",
                 index > 0,
                 None,
-                path if where is Where.LOCAL else None,
+                None if path == "docker" else path,
             )
     first = order[0]
     status, why = problems[first]

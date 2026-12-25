@@ -172,7 +172,12 @@ async def create_custom(
 
 
 def _audit_detail(manifest: Manifest) -> dict[str, Any]:
-    return {"risk": manifest.risk.value, "binary": manifest.binary, "name": manifest.name}
+    return {
+        "risk": manifest.risk.value,
+        "binary": manifest.binary,
+        "image": manifest.image,  # an image named here may be run in Docker (approved.py)
+        "name": manifest.name,
+    }
 
 
 @router.put("/tools/custom/{tool_id}")

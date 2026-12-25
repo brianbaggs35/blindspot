@@ -5,6 +5,7 @@ from typing import Any
 from tests.tools_helpers import NMAP, manifest
 
 from app.db.models import ToolSetting
+from app.tools.docker.own import OwnImage
 from app.tools.install_help import DOCKER_INSTALL_URL, install_steps
 from app.tools.manifest import Manifest
 from app.tools.settings import DockerState, Resolution, RunMode, Status, resolve
@@ -22,6 +23,9 @@ class Machine:
 
     def docker(self) -> DockerState:
         return DockerState(self.docker_up, "" if self.docker_up else "Docker is not reachable.")
+
+    def own_image(self) -> OwnImage:
+        return OwnImage(None, "No image of its own.")
 
 
 def steps_for(

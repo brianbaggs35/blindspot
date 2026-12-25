@@ -40,7 +40,7 @@ A running Blindspot picks up a new or renewed pair within about 15 seconds, with
 
 ## Docker-mode tools (optional)
 
-To let Blindspot use Docker on the host, mount its socket and give the container the socket's group (`stat -c %g /var/run/docker.sock`) with compose's `group_add`. The lines are in `compose.yaml`, commented out, and [Docker](docs/how-to/docker.md#mounting-the-socket) walks through them, including the safer choice of a socket proxy.
+To let Blindspot use Docker on the host, mount its socket and give the container the socket's group (`stat -c %g /var/run/docker.sock`) with compose's `group_add`. The lines are in `compose.yaml`, commented out, and [Docker](docs/how-to/docker.md#mounting-the-socket) walks through them, including the safer choice of a socket proxy. A tool that ships with Blindspot then runs in a new, locked-down container of Blindspot's own image.
 
 ## Documentation
 
@@ -59,7 +59,7 @@ To let Blindspot use Docker on the host, mount its socket and give the container
 | [Pentests](docs/how-to/pentests.md)                             | What a pentest holds, how scope is written and compiled, clone, trash, export and the API                                                         |
 | [The app shell](docs/how-to/app-shell.md)                       | The look, the menu, the command palette, effects, sign-in and account pages, users and the audit log                                              |
 | [Tools](docs/how-to/tools.md)                                   | Tool manifests, safe command lines, the registry, the core tool pack, parsers, the scope guard, permissions, where tools run and the API          |
-| [Docker](docs/how-to/docker.md)                                 | Connecting Docker, the locked image list, what a tool container may be, pulls and their failures                                                  |
+| [Docker](docs/how-to/docker.md)                                 | Connecting Docker, which images may run, what a tool container may be, pulls and their failures                                                   |
 | [Results](docs/how-to/results.md)                               | What a result holds, the friendly, technical and raw views, sealed credentials, import and the API                                                |
 | [Agents and missions](docs/how-to/agents.md)                    | How a mission is planned and run, what no model can change, caps, approval, pause and cancel, and the API                                         |
 | [Agent Studio](docs/how-to/agent-studio.md)                     | What each agent is programmed with, where each setting comes from, narrowing it at four levels, versions, rollback and the dry run                |

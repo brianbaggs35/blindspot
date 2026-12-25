@@ -19,6 +19,7 @@ from app.db.models import AiModel, AiProvider, CveFeed, Mission, MissionStep
 from app.setup.acme import installed
 from app.status.schemas import Component, Fact, State, SystemStatus, Version
 from app.tools.docker.lock import LockError, load_lock
+from app.tools.docker.own import OwnImage
 from app.tools.registry import load_registry
 from app.tools.settings import (
     DockerState,
@@ -62,6 +63,7 @@ class RememberedProbe:
     def __init__(self, probe: Probe) -> None:
         self._probe = probe
         self._docker: DockerState | None = None
+        self._own: OwnImage | None = None
 
     def locate(self, binary: str) -> str | None:
         return self._probe.locate(binary)
@@ -70,6 +72,11 @@ class RememberedProbe:
         if self._docker is None:
             self._docker = self._probe.docker()
         return self._docker
+
+    def own_image(self) -> OwnImage:
+        if self._own is None:
+            self._own = self._probe.own_image()
+        return self._own
 
 
 def overall_of(components: list[Component]) -> State:
