@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 from app.tools.manifest import Manifest, Tier
 from app.tools.registry import bundled_tools
@@ -29,7 +30,7 @@ def problem_with(manifest: Manifest, path: str) -> str | None:
         errors="replace",
         timeout=120,
         check=False,
-        env={**os.environ, "HOME": "/tmp"},  # noqa: S108  # nosec B108
+        env={**os.environ, "HOME": tempfile.mkdtemp()},
     )
     output = ran.stdout + ran.stderr
     if re.search(manifest.version.pattern, output):
