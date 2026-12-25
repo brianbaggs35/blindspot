@@ -1,5 +1,6 @@
 id: b.redos
 name: Regular expression denial of service check
+category: input
 tier: builtin
 execution: builtin
 handler: redos

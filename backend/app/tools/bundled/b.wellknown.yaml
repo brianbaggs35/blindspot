@@ -1,5 +1,6 @@
 id: b.wellknown
 name: robots, sitemap and security.txt
+category: information
 tier: builtin
 execution: builtin
 handler: wellknown

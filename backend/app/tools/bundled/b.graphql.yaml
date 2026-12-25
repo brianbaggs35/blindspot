@@ -1,5 +1,6 @@
 id: b.graphql
 name: GraphQL checker
+category: api
 tier: builtin
 execution: builtin
 handler: graphql

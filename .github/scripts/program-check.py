@@ -15,9 +15,6 @@ from app.tools.manifest import Manifest, Tier
 from app.tools.registry import bundled_tools
 from app.tools.settings import SystemProbe
 
-# Not in the image on purpose, because of its size (docs/how-to/tools.md).
-NOT_SHIPPED = {"c.nuclei"}
-
 
 def problem_with(manifest: Manifest, path: str) -> str | None:
     """Why the program at `path` is not the tool the manifest describes, or None."""
@@ -46,7 +43,7 @@ def main() -> int:
         if manifest.execution != "process" or manifest.binary is None:
             continue
         path = probe.locate(manifest.binary)
-        shipped = manifest.tier in (Tier.CORE, Tier.PACK) and manifest.id not in NOT_SHIPPED
+        shipped = manifest.tier in (Tier.CORE, Tier.PACK)
         if path is None:
             if shipped:
                 print(f"::error::{manifest.id}: {manifest.binary} is not in the image")

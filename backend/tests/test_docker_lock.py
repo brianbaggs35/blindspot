@@ -168,4 +168,4 @@ def test_the_lock_that_ships_is_valid() -> None:
     from app.config import get_settings  # noqa: PLC0415
 
     shipped = load_lock(get_settings().docker_lock_file)
-    assert shipped.registries == {"ghcr.io"}
+    assert shipped.registries == {"docker.io", "ghcr.io"}

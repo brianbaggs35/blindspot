@@ -1,5 +1,6 @@
 id: o.whatweb
 name: WhatWeb
+category: information
 tier: optional
 binary: whatweb
 risk: active

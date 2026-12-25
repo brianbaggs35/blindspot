@@ -1,6 +1,7 @@
 id: o.syft
 name: Syft
-tier: optional
+category: code
+tier: core
 binary: syft
 risk: passive
 params:
@@ -18,10 +19,12 @@ argv:
   - -q
 version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 900
+env:
+  SYFT_CHECK_FOR_APP_UPDATE: "false"
 max_output_mb: 50
 parsers: [syft_json]
 license: Apache-2.0
-licensing_note: "Blindspot does not ship Syft. It is installed on its own, and the program runs as a separate process."
+licensing_note: "Syft is Apache-2.0 and comes in the Blindspot image. The program runs as a separate process."
 homepage: https://github.com/anchore/syft
 explain: "Lists every package and library the imported code depends on, with versions: the software bill of materials that vulnerability checks start from."
 could_go_wrong: "It only reads files and sends nothing anywhere. It lists what the project declares, so software added some other way is missing from the list."

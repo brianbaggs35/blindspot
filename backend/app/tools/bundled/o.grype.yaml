@@ -1,6 +1,7 @@
 id: o.grype
 name: Grype
-tier: optional
+category: code
+tier: core
 binary: grype
 risk: passive
 params:
@@ -17,10 +18,15 @@ argv:
   - -q
 version: { args: [version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 900
+# Its database is large, read by mapping the file into memory.
+memory_mb: 8192
+env:
+  GRYPE_DB_CACHE_DIR: "{cache}"
+  GRYPE_CHECK_FOR_APP_UPDATE: "false"
 max_output_mb: 50
 parsers: [grype_json]
 license: Apache-2.0
-licensing_note: "Blindspot does not ship Grype. It is installed on its own, and the program runs as a separate process."
+licensing_note: "Grype is Apache-2.0 and comes in the Blindspot image. The program runs as a separate process."
 homepage: https://github.com/anchore/grype
 explain: "Matches the packages in the imported code against a database of known vulnerabilities and says which ones are affected and which version fixes them."
 could_go_wrong: "It reads files and sends no code anywhere; it downloads its vulnerability database from the vendor's site. A package that is named differently in the database can be missed, and one that is not reachable from the code can still be reported."

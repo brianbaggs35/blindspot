@@ -24,8 +24,19 @@ from app.db.session import SessionDep
 from app.errors import AppError
 from app.methodology.spec import Strict, ToolId
 from app.redact import redact
-from app.tools.install_help import InstallStep, install_steps
-from app.tools.manifest import INTERPRETERS, RISK_ORDER, SHELLS, Binary, Image, Manifest, ToolRisk
+from app.tools.docker.downloads import ImageDownloads
+from app.tools.docker.lock import ImagesLock, LockError, load_lock
+from app.tools.install_help import InstallStep, connect_steps, install_steps
+from app.tools.manifest import (
+    INTERPRETERS,
+    RISK_ORDER,
+    SHELLS,
+    Binary,
+    Category,
+    Image,
+    Manifest,
+    ToolRisk,
+)
 from app.tools.registry import Tool, load_registry
 from app.tools.settings import (
     DockerState,
@@ -58,6 +69,23 @@ def get_probe() -> Probe:
 
 
 ProbeDep = Annotated[Probe, Depends(get_probe)]
+
+
+def get_lock() -> ImagesLock:
+    """The images a release pins. A lock file that cannot be read offers nothing to download; the
+    runner says what is wrong with it."""
+    try:
+        return load_lock(get_settings().docker_lock_file)
+    except LockError:
+        return ImagesLock(version="none")
+
+
+def get_downloads(request: Request) -> ImageDownloads | None:
+    return getattr(request.app.state, "image_downloads", None)
+
+
+LockDep = Annotated[ImagesLock, Depends(get_lock)]
+DownloadsDep = Annotated[ImageDownloads | None, Depends(get_downloads)]
 
 
 class GlobalIn(Strict):
@@ -139,6 +167,7 @@ class LimitsOut(BaseModel):
 class ToolSettingOut(BaseModel):
     id: str
     name: str
+    category: Category
     tier: str
     origin: str
     execution: str
@@ -167,6 +196,19 @@ class SettingsOut(BaseModel):
 class DockerStateOut(BaseModel):
     reachable: bool
     note: str
+    # How to connect one, when none answers.
+    steps: list[InstallStepOut]
+
+
+class ImageOut(BaseModel):
+    """The image a tool runs from when it is downloaded from its maker."""
+
+    tool_id: str
+    size_mb: int | None
+    present: bool
+    running: bool
+    percent: int
+    problem: str
 
 
 class TestOut(BaseModel):
@@ -209,6 +251,7 @@ def _out(tool: Tool, row: ToolSetting | None, default: RunMode, probe: Probe) ->
     return ToolSettingOut(
         id=manifest.id,
         name=manifest.name,
+        category=manifest.category,
         tier=manifest.tier.value,
         origin=tool.origin,
         execution=manifest.execution,
@@ -244,12 +287,79 @@ async def read_settings(_who: SignedIn, session: SessionDep, probe: ProbeDep) ->
     state: DockerState = probe.docker()
     return SettingsOut(
         run_mode=default,
-        docker=DockerStateOut(reachable=state.reachable, note=state.note),
+        docker=DockerStateOut(
+            reachable=state.reachable,
+            note=state.note,
+            steps=[] if state.reachable else [_step(one) for one in connect_steps()],
+        ),
         tools=[
             _out(tool, rows.get(tool.manifest.id), default, probe)
             for tool in (await load_registry(session)).all()
         ],
     )
+
+
+def _image_out(
+    tool_id: str, size_mb: int | None, reference: str, present: bool, downloads: ImageDownloads
+) -> ImageOut:
+    download = downloads.get(reference)
+    running = download is not None and download.running
+    return ImageOut(
+        tool_id=tool_id,
+        size_mb=size_mb,
+        present=present and not running,
+        running=running,
+        percent=download.percent if download else 0,
+        problem=download.problem if download and not present else "",
+    )
+
+
+@router.get("/images")
+async def read_images(
+    _who: SignedIn, session: SessionDep, *, lock: LockDep, downloads: DownloadsDep
+) -> list[ImageOut]:
+    """The tools whose image comes from their maker, and whether Docker has each one yet."""
+    if downloads is None:
+        return []
+    pinned = [
+        (tool.manifest.id, locked)
+        for tool in (await load_registry(session)).all()
+        if tool.origin == "bundled" and (locked := lock.find(tool.manifest.image or ""))
+    ]
+    there = await downloads.present([locked.reference for _, locked in pinned])
+    return [
+        _image_out(tool_id, locked.size_mb, locked.reference, locked.reference in there, downloads)
+        for tool_id, locked in pinned
+    ]
+
+
+@router.post("/{tool_id}/image", status_code=202)
+async def download_image(
+    tool_id: ToolId,
+    request: Request,
+    *,
+    who: Admin,
+    session: SessionDep,
+    lock: LockDep,
+    downloads: DownloadsDep,
+) -> ImageOut:
+    """Start downloading the tool's pinned image."""
+    tool = await _tool(session, tool_id)
+    locked = lock.find(tool.manifest.image or "") if tool.origin == "bundled" else None
+    if locked is None:
+        raise AppError(409, "no_pinned_image", "This tool has no image to download")
+    if downloads is None:
+        raise AppError(409, "docker_not_connected", "Docker is not connected")
+    downloads.start(locked.reference)
+    audit.record(
+        session,
+        request,
+        "tool.image.download",
+        actor=who.user,
+        target=("tool", tool_id),
+        detail={"image": locked.reference},
+    )
+    return _image_out(tool_id, locked.size_mb, locked.reference, False, downloads)
 
 
 @router.put("/default")

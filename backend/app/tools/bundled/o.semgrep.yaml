@@ -1,6 +1,7 @@
 id: o.semgrep
 name: Semgrep
-tier: optional
+category: code
+tier: core
 binary: semgrep
 risk: passive
 params:
@@ -26,10 +27,12 @@ argv:
   - "{path}"
 version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
 timeout_s: 1800
+# Its engine reserves more address space than the usual limit of 2 GB.
+memory_mb: 4096
 max_output_mb: 50
 parsers: [semgrep_json]
 license: LGPL-2.1
-licensing_note: "Blindspot does not ship Semgrep. It is installed on its own, and the program runs as a separate process. The rules in the Semgrep registry are under the Semgrep Rules License, which allows use inside a company but not selling the rules or offering them as a service."
+licensing_note: "Semgrep is LGPL-2.1 and comes in the Blindspot image. The program runs as a separate process. The rules in the Semgrep registry are under the Semgrep Rules License, which allows use inside a company but not selling the rules or offering them as a service."
 homepage: https://semgrep.dev/
 explain: "Reads the imported source code the way a reviewer would and flags code that is written in an unsafe way: injection, unsafe deserialisation, weak cryptography, missing checks."
 could_go_wrong: "It reads the code and sends none of it anywhere; it downloads the rules it was asked for from the Semgrep registry, which learns only the name of the rule set. A rule can flag code that is safe, and it cannot see a flaw it has no rule for."

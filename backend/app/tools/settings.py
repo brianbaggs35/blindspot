@@ -164,14 +164,16 @@ class DockerImage:
     """What a Docker run of a tool starts from."""
 
     reference: str | None
-    program: str | None = None  # where the program is, when the image is Blindspot's own
+    # What to start: the program's path in Blindspot's own image, or its name in the maker's image
+    # where that differs. None: the tool's own name is looked up in the image.
+    program: str | None = None
     problem: str = "This tool has no Docker image. Set one with its digest."
 
 
 def docker_image(manifest: Manifest, setting: ToolSetting | None, probe: Probe) -> DockerImage:
     """The image set for the tool, or else Blindspot's own when the tool's program is in it."""
     if chosen := image_of(manifest, setting):
-        return DockerImage(chosen)
+        return DockerImage(chosen, manifest.image_program if chosen == manifest.image else None)
     program = probe.locate(manifest.binary) if manifest.binary else None
     # Not every core tool is in the image (Nuclei is left out for its size).
     if program is None or not fits_own_image(manifest) or not probe.docker().reachable:
@@ -261,7 +263,7 @@ def limits_of(manifest: Manifest, setting: ToolSetting | None) -> Limits:
     chosen = ToolRisk(setting.max_risk) if setting and setting.max_risk else manifest.risk
     return Limits(
         cpus=float(setting.cpus) if setting and setting.cpus is not None else None,
-        memory_mb=setting.memory_mb if setting else None,
+        memory_mb=(setting.memory_mb if setting else None) or manifest.memory_mb,
         timeout_s=(setting.timeout_s if setting and setting.timeout_s else None)
         or manifest.timeout_s,
         max_output_mb=(setting.max_output_mb if setting and setting.max_output_mb else None)

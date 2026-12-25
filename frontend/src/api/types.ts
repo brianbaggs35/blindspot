@@ -899,9 +899,24 @@ export interface ToolInstallStep {
   link: string | null;
 }
 
+export type ToolCategory =
+  | "information"
+  | "configuration"
+  | "authentication"
+  | "session"
+  | "input"
+  | "cryptography"
+  | "client"
+  | "api"
+  | "logic"
+  | "scanners"
+  | "code"
+  | "other";
+
 export interface ToolSetting {
   id: string;
   name: string;
+  category: ToolCategory;
   tier: string;
   origin: string;
   execution: string;
@@ -923,8 +938,19 @@ export interface ToolSetting {
 
 export interface ToolSettings {
   run_mode: RunMode;
-  docker: { reachable: boolean; note: string };
+  /** `steps` says how to connect Docker; empty once it is reachable. */
+  docker: { reachable: boolean; note: string; steps: ToolInstallStep[] };
   tools: ToolSetting[];
+}
+
+/** The image a tool runs from when it is downloaded from its maker. */
+export interface ToolImage {
+  tool_id: string;
+  size_mb: number | null;
+  present: boolean;
+  running: boolean;
+  percent: number;
+  problem: string;
 }
 
 export interface ToolTestResult {

@@ -6,6 +6,8 @@ Docker is optional. With no Docker address set, tools set to **Local** keep runn
 
 ## Connecting Docker
 
+The Tools page shows these steps in a **Connect Docker** card while no Docker answers. Blindspot runs in a container, so it cannot do them itself.
+
 Set `BLINDSPOT_DOCKER_HOST` to one of:
 
 - `unix:///var/run/docker.sock`: the Docker socket, mounted into the Blindspot container.
@@ -48,9 +50,20 @@ Three kinds of image may run, and nothing else is ever pulled or run.
 
 - **Blindspot's own.** Most tools ship inside the image Blindspot itself runs ([below](#the-tool-pack)), so a tool set to Docker runs in a new container of that image, at the version you have installed. Blindspot finds it by asking Docker which image its own container runs, and names it by its id (`sha256:...`). That works for a pulled image and for one you built. It needs the Docker that runs tools to be the one that runs Blindspot, and Blindspot to be running in Docker; otherwise the Tools page says what is in the way.
 - **One an administrator names.** A tool's settings, and a custom tool's definition, can name an image by its digest, `registry/repository@sha256:...`, never by a tag that can move. Naming it approves it: Blindspot will pull and run it, and the audit log records who did. Blindspot has not built or checked such an image, so name only one you trust. Taking it out of the settings stops it from running.
-- **One in the lock file.** `images.lock.json` lists images by registry, repository and digest, and optionally their size, whether they come from a third party, the checksum of a `docker save` archive (kept for importing an image without a network) and where their signature and SBOM are. A lock file that is malformed, names an unknown registry or uses a tag is refused with the entry and the reason. The list is empty in this release.
+- **One in the lock file.** `images.lock.json` lists images by registry, repository and digest, and optionally their size, whether they come from a third party, the checksum of a `docker save` archive (kept for importing an image without a network) and where their signature and SBOM are. A lock file that is malformed, names an unknown registry or uses a tag is refused with the entry and the reason. This release lists two, both from the tool's maker ([below](#images-from-a-tools-maker)).
 
 After a pull, Blindspot asks Docker for the image it received and compares the digest. A mismatch is refused and the image is not used.
+
+## Images from a tool's maker
+
+OWASP ZAP and Nikto are not in Blindspot's image. `images.lock.json` pins the official image of each by digest, so a tag that moves changes nothing:
+
+| Tool      | Image                          | Download     |
+| --------- | ------------------------------ | ------------ |
+| OWASP ZAP | `docker.io/zaproxy/zap-stable` | about 1.1 GB |
+| Nikto     | `ghcr.io/sullo/nikto`          | about 16 MB  |
+
+Each has a **Download image** button on the Tools page for an administrator, which shows how far it has got and goes on if you leave the page. Without it the image is pulled the first time the tool runs. Blindspot has not built these images; their makers have.
 
 ## What a tool's container may be
 
@@ -82,6 +95,6 @@ Most Docker-mode tools do not have their own image: they ship inside the same `b
 | `ysoserial` | ysoserial                                                                           |
 | `checkov`   | Checkov                                                                             |
 
-A pack tool's build stage pins every upstream tool to an exact version or tag, the same as the rest of the image; the Docker tool runner starts a fresh, throwaway `blindspot` container per tool call and runs the tool as its entrypoint, as `65532:65532` with `HOME=/tmp`, under the same container rules as any other Docker-mode tool above, so a pack tool adds no capability the runner does not already grant A tool that reads the imported source code or a word list stays Local, because a new container cannot see Blindspot's files, and Nuclei is not in the image (it is large), so it needs an image of its own. (naabu's SYN scan needs `CAP_NET_RAW`, which the runner never grants, so only its connect-scan mode works here). That throwaway container is still the isolation boundary between a pentest tool and the app's own secrets and database — folding the tools into one image changed which image the runner uses, not that isolation.
+A pack tool's build stage pins every upstream tool to an exact version or tag, the same as the rest of the image; the Docker tool runner starts a fresh, throwaway `blindspot` container per tool call and runs the tool as its entrypoint, as `65532:65532` with `HOME=/tmp`, under the same container rules as any other Docker-mode tool above, so a pack tool adds no capability the runner does not already grant A tool that reads the imported source code or a word list stays Local, because a new container cannot see Blindspot's files. (naabu's SYN scan needs `CAP_NET_RAW`, which the runner never grants, so only its connect-scan mode works here). That throwaway container is still the isolation boundary between a pentest tool and the app's own secrets and database — folding the tools into one image changed which image the runner uses, not that isolation.
 
-Since the tools live in the main image now, there is no separate pack build or release pipeline: CI's `container` job builds, Trivy-scans and smoke-tests the one image on every pull request (a smoke test runs each tool and fails only if it printed nothing at all, not on its exit code, since several of these print a version and still exit non-zero for an unrecognised flag), and `release.yml` publishes it. The one cost of folding everything in: the image carries a Go toolchain, a JDK, three Python venvs and global npm packages that never run during the app's own normal operation, so it is noticeably larger and has a wider Trivy/CVE surface than an image with only the app in it.
+Since the tools live in the main image now, there is no separate pack build or release pipeline: CI's `container` job builds, Trivy-scans and smoke-tests the one image on every pull request (a smoke test runs each tool and fails only if it printed nothing at all, not on its exit code, since several of these print a version and still exit non-zero for an unrecognised flag), and `release.yml` publishes it. The one cost of folding everything in: the image carries the scanners, a Go toolchain, a JDK, several Python venvs and global npm packages that never run during the app's own normal operation, so it is several GB and has a wider Trivy/CVE surface than an image with only the app in it.

@@ -29,6 +29,16 @@ chown blindspot:blindspot "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/b
 chown blindspot:blindspot-tools "$DATA/source"
 chmod 0710 "$DATA/source"
 find "$DATA/source" -mindepth 1 -maxdepth 1 -type d -exec chmod 0711 {} +
+# Where the scanners that download a vulnerability database keep it, owned by the account they run
+# as. Their temporary files go there too, since /run is small and held in memory; what an
+# interrupted run left behind is removed.
+for tool in grype trivy; do
+    rm -rf "$DATA/tool-cache/$tool/tmp"
+    mkdir -p "$DATA/tool-cache/$tool/tmp"
+    chown blindspot-tools:blindspot-tools "$DATA/tool-cache/$tool" "$DATA/tool-cache/$tool/tmp"
+    chmod 0700 "$DATA/tool-cache/$tool" "$DATA/tool-cache/$tool/tmp"
+done
+chmod 0755 "$DATA/tool-cache"
 # The API writes the certificate it gets from Let's Encrypt into certs/acme; certsync (root)
 # reads it. The API's user has to pass through certs to get there, and can do no more in it
 # than that (the self-signed key beside it is readable by root alone).

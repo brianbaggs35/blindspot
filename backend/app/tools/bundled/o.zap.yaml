@@ -1,23 +1,29 @@
 id: o.zap
 name: OWASP ZAP
+category: scanners
 tier: optional
 binary: zap.sh
+# ZAP 2.17.1, the maker's own image (also in images.lock.json).
+image: docker.io/zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
 risk: intrusive
 params:
   url: { type: target, required: true, description: "The address to scan" }
+# -dir: ZAP keeps its files there; in a container it has no home folder of its own. The report is
+# printed as XML, because -quickout only writes to a real file.
 argv:
+  - -dir
+  - /tmp/zap
   - -cmd
   - -silent
   - -quickurl
   - "{url}"
-  - -quickout
-  - /dev/stdout
-version: { args: [-version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+version: { args: [-dir, /tmp/zap, -version], pattern: "(?m)^([0-9]+\\.[0-9]+\\.[0-9]+)\\s*$" }
 timeout_s: 7200
 max_output_mb: 50
-parsers: [zap_json]
+# The first reads what ZAP prints here; the second a JSON report that is imported by hand.
+parsers: [zap_xml, zap_json]
 license: Apache-2.0
-licensing_note: "ZAP is Apache-2.0 and may be redistributed, but it needs Java and is large, so Blindspot does not ship it: use its official image (ghcr.io/zaproxy/zaproxy) and give the image with its digest in the tool's settings."
+licensing_note: "ZAP is Apache-2.0 and may be redistributed, but it needs Java and is large, so Blindspot does not ship it: the Tools page downloads its official image, pinned by its digest."
 homepage: https://www.zaproxy.org/
 explain: "A full web application scanner: it crawls the site, then runs passive and active checks for injection, broken access control, missing headers and more."
 could_go_wrong: "Its active scan sends thousands of attack requests and can create records, fill forms and slow or break a fragile application. Run it only against a target built or approved for it."

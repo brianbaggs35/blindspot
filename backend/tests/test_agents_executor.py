@@ -18,7 +18,9 @@ from app.agents.executor import (
     NO_RUNNER,
     NO_SOURCE_IN_DOCKER,
     ToolExecutor,
+    run_request,
 )
+from app.config import get_settings
 from app.db.models import ToolSetting
 from app.pentests.scope import CompiledScope
 from app.tools import analyzers
@@ -30,8 +32,8 @@ from app.tools.manifest import Manifest
 from app.tools.parsers.schema import ToolResult
 from app.tools.parsers.summary import NOT_READ, summarize
 from app.tools.registry import Tool, bundled_tools
-from app.tools.runner.model import RunnerError, RunRequest, RunResult
-from app.tools.settings import DockerState
+from app.tools.runner.model import RunLimits, RunnerError, RunRequest, RunResult
+from app.tools.settings import DockerState, limits_of
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -240,6 +242,38 @@ async def test_a_program_runs_through_the_launcher_with_its_full_path_and_limits
     assert request.limits.max_output_bytes == 2 * 1024**2
     assert request.limits.cpu_s == 600
     assert request.cpus == 2.5
+
+
+def test_a_run_gets_the_memory_and_variables_its_manifest_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trivy = TOOLS["o.trivy"].manifest
+    limits = limits_of(trivy, None)
+    monkeypatch.setattr(get_settings(), "tool_cache_dir", "/data/tool-cache")
+    local = run_request(trivy, ("trivy",), limits, None)
+    assert local.env == {"TRIVY_CACHE_DIR": "/data/tool-cache/trivy"}
+    assert local.limits.memory_bytes == 8 * 1024**3
+    assert local.limits.file_bytes == 4 * 1024**3  # its database is bigger than a tool's output
+    elsewhere = run_request(trivy, ("trivy",), limits, PINNED)
+    assert elsewhere.env == {}  # another image has folders of its own
+    assert elsewhere.limits.file_bytes == RunLimits().file_bytes
+
+
+def test_without_a_cache_folder_only_the_other_variables_are_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    grype = TOOLS["o.grype"].manifest
+    monkeypatch.setattr(get_settings(), "tool_cache_dir", "")
+    request = run_request(grype, ("grype",), limits_of(grype, None), None)
+    assert request.env == {"GRYPE_CHECK_FOR_APP_UPDATE": "false"}
+    assert request.limits.file_bytes == RunLimits().file_bytes
+
+
+def test_an_administrators_memory_limit_wins_over_the_manifests() -> None:
+    trivy = TOOLS["o.trivy"].manifest
+    chosen = ToolSetting(tool_id="o.trivy", memory_mb=1024)
+    assert limits_of(trivy, chosen).memory_mb == 1024
+    assert limits_of(trivy, ToolSetting(tool_id="o.trivy")).memory_mb == 8192
 
 
 async def test_a_program_set_to_docker_runs_in_its_image_by_name(sessions: Sessions) -> None:

@@ -37,7 +37,7 @@ CEILING = RunLimits(
     cpu_s=7200,
     memory_bytes=8 * 1024**3,
     processes=1024,
-    file_bytes=2 * 1024**3,
+    file_bytes=4 * 1024**3,
     open_files=8192,
 )
 READ_TIMEOUT_S = 10.0

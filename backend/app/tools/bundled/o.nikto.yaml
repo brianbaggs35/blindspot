@@ -1,7 +1,11 @@
 id: o.nikto
 name: Nikto
+category: scanners
 tier: optional
 binary: nikto
+# Nikto 2.6.1, the maker's own image (also in images.lock.json), where the program is nikto.pl.
+image: ghcr.io/sullo/nikto@sha256:f65dd97be358e8260d97a00e784c05c5f37d2ed69b9a9611b14d3889c2b54efa
+image_program: nikto.pl
 risk: active
 params:
   url: { type: target, required: true, description: "The address to scan" }

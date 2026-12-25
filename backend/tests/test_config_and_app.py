@@ -48,3 +48,4 @@ def test_the_app_closes_the_docker_runner_when_it_stops(monkeypatch: pytest.Monk
     app = create_app()
     with TestClient(app):
         assert app.state.docker_runner is not None
+        assert app.state.image_downloads is not None

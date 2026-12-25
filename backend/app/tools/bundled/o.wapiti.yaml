@@ -1,5 +1,6 @@
 id: o.wapiti
 name: Wapiti
+category: scanners
 tier: optional
 binary: wapiti
 risk: active

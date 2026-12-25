@@ -1,5 +1,6 @@
 id: b.params
 name: Hidden parameter and path discovery
+category: information
 tier: builtin
 execution: builtin
 handler: discovery

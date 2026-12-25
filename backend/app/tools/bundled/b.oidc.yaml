@@ -1,5 +1,6 @@
 id: b.oidc
 name: OpenID provider checker
+category: authentication
 tier: builtin
 execution: builtin
 handler: oidc

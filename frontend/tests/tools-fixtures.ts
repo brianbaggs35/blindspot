@@ -16,6 +16,7 @@ export const noOverrides: ToolSetting["overrides"] = {
 export const nmap: ToolSetting = {
   id: "c.nmap",
   name: "Nmap",
+  category: "information",
   tier: "core",
   origin: "core",
   execution: "command",
@@ -53,6 +54,7 @@ export const nuclei: ToolSetting = {
   ...nmap,
   id: "p.nuclei",
   name: "Nuclei",
+  category: "scanners",
   tier: "extra",
   origin: "plugin",
   risk: "intrusive",
@@ -94,6 +96,7 @@ export const builtin: ToolSetting = {
   ...nmap,
   id: "b.report",
   name: "Report",
+  category: "other",
   origin: "builtin",
   execution: "builtin",
   risk: "passive",
@@ -112,6 +115,7 @@ export const custom: ToolSetting = {
   ...nmap,
   id: "x.echo",
   name: "Echo",
+  category: "other",
   origin: "custom",
   risk: "destructive",
   default_binary: null,
@@ -130,7 +134,7 @@ export const custom: ToolSetting = {
 export function toolSettings(extra: Partial<ToolSettings> = {}): ToolSettings {
   return {
     run_mode: "auto",
-    docker: { reachable: false, note: "No Docker socket is mounted." },
+    docker: { reachable: false, note: "No Docker socket is mounted.", steps: [] },
     tools: [nmap, nuclei, builtin, custom],
     ...extra,
   };

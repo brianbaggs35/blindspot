@@ -14,17 +14,19 @@ from typing import cast
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.ports import Execution
+from app.config import get_settings
 from app.db.models import ToolSetting
 from app.pentests.scope import CompiledScope
 from app.tools.analyzers import HANDLERS, FetchError
 from app.tools.analyzers.scoped import Capture, ScopedFetcher
 from app.tools.argv import Call
-from app.tools.manifest import Manifest
+from app.tools.manifest import CACHE, Manifest
 from app.tools.parsers import ParseError, parse_output
 from app.tools.parsers.schema import ToolResult
 from app.tools.parsers.summary import UNREAD
 from app.tools.registry import Tool
 from app.tools.runner.model import (
+    MAX_FILE_BYTES,
     MAX_MEMORY_BYTES,
     MAX_OUTPUT_BYTES,
     MAX_TIMEOUT_S,
@@ -104,7 +106,7 @@ class ToolExecutor:
         if found.mode is Where.DOCKER:
             image = (await asyncio.to_thread(docker_image, manifest, setting, self.probe)).reference
         try:
-            ran = await runner.run(_request(argv, limits, image))
+            ran = await runner.run(run_request(manifest, argv, limits, image))
         except RunnerError as error:
             return _failed(str(error))
         return _read(manifest, ran, limits)
@@ -177,11 +179,15 @@ def _evidence(captures: list[Capture]) -> str | None:
     return text[:MAX_EVIDENCE] or None
 
 
-def _request(argv: tuple[str, ...], limits: Limits, image: str | None) -> RunRequest:
-    """The run, with the tool's limits held to what a runner accepts."""
+def run_request(
+    manifest: Manifest, argv: tuple[str, ...], limits: Limits, image: str | None
+) -> RunRequest:
+    """The run, with the tool's limits held to what a runner accepts. A run in the app's own
+    container (no `image`) gets the variables the manifest names."""
     defaults = RunLimits()
     timeout = min(float(limits.timeout_s), MAX_TIMEOUT_S)
     memory = limits.memory_mb * MEGABYTE if limits.memory_mb else defaults.memory_bytes
+    env, keeps_files = _environment(manifest) if image is None else ({}, False)
     return RunRequest(
         argv,
         RunLimits(
@@ -189,10 +195,26 @@ def _request(argv: tuple[str, ...], limits: Limits, image: str | None) -> RunReq
             max_output_bytes=min(limits.max_output_mb * MEGABYTE, MAX_OUTPUT_BYTES),
             cpu_s=max(int(timeout), MIN_CPU_S),
             memory_bytes=max(min(memory, MAX_MEMORY_BYTES), MIN_MEMORY_BYTES),
+            # A downloaded vulnerability database is far bigger than anything a tool prints.
+            file_bytes=MAX_FILE_BYTES if keeps_files else defaults.file_bytes,
         ),
+        env,
         image=image,
         cpus=limits.cpus or 1.0,
     )
+
+
+def _environment(manifest: Manifest) -> tuple[dict[str, str], bool]:
+    """The manifest's variables, and whether the tool keeps files between runs. A variable that
+    needs the cache folder is left out where there is none."""
+    cache = get_settings().tool_cache_dir
+    kept = f"{cache}/{manifest.binary}"
+    env = {
+        name: value.replace(CACHE, kept)
+        for name, value in manifest.env.items()
+        if cache or CACHE not in value
+    }
+    return env, bool(cache) and any(CACHE in value for value in manifest.env.values())
 
 
 def _last_line(data: bytes) -> str:
