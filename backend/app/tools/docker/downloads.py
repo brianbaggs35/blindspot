@@ -62,7 +62,7 @@ class ImageDownloads:
         return {one for one, there in zip(references, found, strict=True) if there}
 
     async def _pull(self, reference: str, download: Download) -> None:
-        async def report(progress: PullProgress) -> None:
+        def report(progress: PullProgress) -> None:
             download.percent = progress.percent
 
         engine = self._engine()

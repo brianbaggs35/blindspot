@@ -83,7 +83,7 @@ async def test_a_pull_streams_progress_and_leaves_the_image_ready() -> None:
     docker = FakeDocker()
     seen: list[int] = []
 
-    async def report(progress: PullProgress) -> None:
+    def report(progress: PullProgress) -> None:
         seen.append(progress.percent)
 
     result = await pull_image(docker.engine(), REF, report)

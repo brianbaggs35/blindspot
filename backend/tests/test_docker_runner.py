@@ -107,7 +107,7 @@ async def test_a_missing_image_is_pulled_first_with_progress() -> None:
     runner = DockerRunner(docker.engine())
     seen: list[PullProgress] = []
 
-    async def report(progress: PullProgress) -> None:
+    def report(progress: PullProgress) -> None:
         seen.append(progress)
 
     await runner.ensure_image(REF, report)

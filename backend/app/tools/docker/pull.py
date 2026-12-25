@@ -165,7 +165,7 @@ class PullResult:
         return self.failure is None
 
 
-Report = Callable[[PullProgress], Awaitable[None]]
+Report = Callable[[PullProgress], None]
 
 
 async def _once(
@@ -174,7 +174,7 @@ async def _once(
     async for event in engine.pull_events(reference):
         progress.update(event)
         if report is not None:
-            await report(progress)
+            report(progress)
     digest = (split_reference(reference) or ("", "", ""))[2]
     if not any(one.endswith(f"@{digest}") for one in await engine.repo_digests(reference)):
         raise DockerError(0, "the digest of the pulled image does not match the one asked for")
