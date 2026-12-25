@@ -51,6 +51,12 @@ async def check(runner: Runner, user: str, forbidden: str = KEY_FILE) -> list[st
     if extra:
         problems.append(f"the program's environment has more than it was given: {sorted(extra)}")
 
+    # mktemp is given the whole path of the run's folder (TMPDIR), as a tool uses its HOME.
+    scratch = await runner.run(RunRequest(("mktemp",), limits))
+    if scratch.exit_code != 0:
+        said = scratch.stderr.decode(errors="replace").strip()
+        problems.append(f"the program could not write to its own folder: {said}")
+
     if await asyncio.to_thread(os.path.exists, forbidden):
         secret = await runner.run(RunRequest(("cat", forbidden), limits))
         if secret.exit_code == 0 or secret.stdout:

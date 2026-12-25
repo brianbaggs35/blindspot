@@ -303,7 +303,7 @@ A `Runner` takes a `RunRequest` (the argument list the manifest built, its limit
 
 ### Where it is checked
 
-The unit tests start real processes: shell characters, the timeout and the output cap (each checking that a child the program started is gone), the limits as the process sees them (`/proc/self/limits`), the environment, stopping and the launcher's checks on its socket, with `setpriv` replaced by a stand-in that records what it was told. The **container job** in CI then runs `python -m app.tools.runner.selftest` inside the built image, as the API's account, through the launcher: it has a program print its own `/proc/self/status` and checks that it ran as `blindspot-tools`, with empty capability sets, `NoNewPrivs` set and no groups; that its environment holds nothing it was not given; that it cannot read the app's secret key; and that a program that runs too long is stopped.
+The unit tests start real processes: shell characters, the timeout and the output cap (each checking that a child the program started is gone), the limits as the process sees them (`/proc/self/limits`), the environment, stopping and the launcher's checks on its socket, with `setpriv` replaced by a stand-in that records what it was told. The **container job** in CI then runs `python -m app.tools.runner.selftest` inside the built image, as the API's account, through the launcher: it has a program print its own `/proc/self/status` and checks that it ran as `blindspot-tools`, with empty capability sets, `NoNewPrivs` set and no groups; that its environment holds nothing it was not given; that it can write to its own folder; that it cannot read the app's secret key; and that a program that runs too long is stopped.
 
 ### What it cannot do
 

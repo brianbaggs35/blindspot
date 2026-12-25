@@ -8,6 +8,7 @@ import pwd
 import runpy
 import shutil
 import signal
+import stat
 import sys
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -277,6 +278,17 @@ async def test_the_environment_holds_only_what_was_given(monkeypatch: pytest.Mon
     assert {"PATH", "HOME", "TMPDIR", "LANG", "MY_FLAG"} <= names
     assert names <= {"PATH", "HOME", "TMPDIR", "LANG", "MY_FLAG", "PWD", "SHLVL", "_", "OLDPWD"}
     assert b"do-not-leak" not in result.stdout
+
+
+async def test_the_work_folder_can_be_passed_through_whatever_the_umask(tmp_path: Path) -> None:
+    root = tmp_path / "work"
+    before = os.umask(0o077)  # as the container's entrypoint starts the launcher
+    try:
+        result = await Sandbox(work_root=str(root)).run(request("pwd"))
+    finally:
+        os.umask(before)
+    assert result.exit_code == 0
+    assert stat.S_IMODE(root.stat().st_mode) == 0o711
 
 
 async def test_a_program_runs_in_a_work_directory_that_is_removed(tmp_path: Path) -> None:
@@ -883,6 +895,8 @@ class Pretend:
                 f"NoNewPrivs:\t{'0' if 'nnp' in self.wrong else '1'}\n"
                 f"Groups:\t{'5' if 'groups' in self.wrong else ''}\n"
             ).encode()
+        elif program == "mktemp":
+            code = 1 if "scratch" in self.wrong else 0
         elif program == "env":
             out = b"PATH=/x\nHOME=/y\n" + (b"SECRET=1\n" if "env" in self.wrong else b"")
         elif program == "cat":
@@ -904,9 +918,11 @@ async def test_every_way_of_not_being_sandboxed_is_found(tmp_path: Path) -> None
     key = tmp_path / "secret.key"
     key.write_text("k")
     problems = await selftest.check(
-        Pretend({"uid", "caps", "nnp", "groups", "env", "read", "slow"}), "root", str(key)
+        Pretend({"uid", "caps", "nnp", "groups", "env", "read", "slow", "scratch"}),
+        "root",
+        str(key),
     )
-    assert len(problems) == 7
+    assert len(problems) == 8
     joined = " ".join(problems)
     for word in (
         "ran as",
@@ -916,6 +932,7 @@ async def test_every_way_of_not_being_sandboxed_is_found(tmp_path: Path) -> None
         "environment",
         "read",
         "stopped",
+        "its own folder",
     ):
         assert word in joined
 
