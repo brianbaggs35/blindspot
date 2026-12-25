@@ -23,6 +23,12 @@ mkdir -p "$PGDATA" "$CERTS" "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
 chown blindspot:blindspot "$DATA/acme" "$DATA/evidence" "$DATA/reports" "$DATA/backups" "$DATA/letters" "$DATA/source"
+# The source code tools read a pentest's imported code as blindspot-tools. That group may pass
+# through the folder but not list it, and each pentest's folder inside may be entered (the API's
+# umask would otherwise have shut the tools out of the ones it made).
+chown blindspot:blindspot-tools "$DATA/source"
+chmod 0710 "$DATA/source"
+find "$DATA/source" -mindepth 1 -maxdepth 1 -type d -exec chmod 0711 {} +
 # The API writes the certificate it gets from Let's Encrypt into certs/acme; certsync (root)
 # reads it. The API's user has to pass through certs to get there, and can do no more in it
 # than that (the self-signed key beside it is readable by root alone).

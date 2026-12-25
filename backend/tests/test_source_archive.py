@@ -5,14 +5,18 @@ import bz2
 import gzip
 import io
 import lzma
+import os
+import stat
 import tarfile
+import uuid
 import zipfile
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
 import pytest
 
-from app.source import archive
+from app.config import get_settings
+from app.source import archive, store
 from app.source.archive import ArchiveError, kind_of, unpack
 from app.source.paths import relative_path
 
@@ -260,3 +264,19 @@ def test_a_path_that_got_past_the_name_check_still_cannot_be_written_outside(
     with pytest.raises(ArchiveError, match="leads outside"):
         archive._place(member, root, path, found)  # pyright: ignore[reportPrivateUsage]
     assert not (tmp_path.parent / "x").exists()
+
+
+def test_an_imported_tree_can_be_entered_by_the_account_the_tools_run_as(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    pentest = uuid.uuid4()
+    before = os.umask(0o007)  # as the API runs
+    try:
+        store.import_archive(pentest, zipped({"app/main.py": "print(1)\n"}))
+    finally:
+        os.umask(before)
+    folder = store.folder_for(pentest)
+    tree = store.tree_for(pentest)
+    modes = [stat.S_IMODE(one.stat().st_mode) for one in (folder, tree, tree / "main.py")]
+    assert modes == [0o711, 0o755, 0o644]
