@@ -10,6 +10,7 @@ does not fit is left out rather than guessed.
 - CIRCL: a second place to ask for a CVE when NVD cannot be reached.
 """
 
+import asyncio
 import csv
 import gzip
 import io
@@ -335,7 +336,8 @@ class EpssSource:
         if answer.status_code == 304:
             return Download(None, etag, last_modified)
         return Download(
-            parse_epss_file(answer.content),
+            # Seconds of work for the whole file, so it is kept off the event loop.
+            await asyncio.to_thread(parse_epss_file, answer.content),
             answer.headers.get("etag"),
             answer.headers.get("last-modified"),
         )
