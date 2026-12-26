@@ -629,9 +629,10 @@ jobs:
       # chain can be built. A serialized Java object starts with the bytes ac ed.
       - name: ysoserial builds a payload
         run: |
-          magic="$(docker run --rm --entrypoint ysoserial blindspot:ci CommonsCollections5 id | od -An -N2 -tx1 | tr -d ' \n')"
-          if [[ "$magic" != "aced" ]]; then
-            echo "::error::ysoserial built no serialized object (got '$magic')."
+          # The whole payload is read, so the program never writes into a closed pipe.
+          payload="$(docker run --rm --entrypoint ysoserial blindspot:ci CommonsCollections5 id | od -An -v -tx1 | tr -d ' \n')"
+          if [[ "$payload" != aced* ]]; then
+            echo "::error::ysoserial built no serialized object (got '${payload:0:8}')."
             exit 1
           fi
 
