@@ -1,6 +1,6 @@
 # The database
 
-Blindspot keeps everything in one PostgreSQL 18 database. The app reaches it through
+Blindspot keeps everything in one PostgreSQL 19 database. The app reaches it through
 SQLAlchemy 2 (async) and psycopg 3. Changes to its structure are Alembic migrations.
 
 ## Where it listens
@@ -14,7 +14,7 @@ In the container the server has no network port. The API connects over the unix 
 postgresql+psycopg://blindspot@/blindspot?host=/run/postgresql
 ```
 
-For development, point `BLINDSPOT_DATABASE_URL` at any PostgreSQL 18 server.
+For development, point `BLINDSPOT_DATABASE_URL` at any PostgreSQL 19 server.
 
 ## The pieces
 
@@ -65,7 +65,7 @@ previous release.
 4. Never edit a migration that has shipped. Fix forward with a new one.
 5. Expand, then contract: add the new structure first and drop the old one in a later release.
 
-CI runs this on PostgreSQL 18 and fails the pull request if any step fails:
+CI runs this on PostgreSQL 19 and fails the pull request if any step fails:
 
 ```
 alembic upgrade head
