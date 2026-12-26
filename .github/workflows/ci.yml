@@ -623,7 +623,7 @@ jobs:
           subfinder:-version dnsx:-version /usr/local/bin/httpx:-version katana:-version tlsx:-version naabu:-version
           ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version
           retire:--version commix:--version sstimap:--help graphw00f:--help sqlmap:--version
-          theHarvester:--help ysoserial: checkov:--version
+          theHarvester:--help ysoserial: checkov:--version whatweb:--version wapiti:--version
 
       # Each program is looked for the way the app looks for it, as the account tools run as, and
       # with no capability at all, as the tool launcher starts it.

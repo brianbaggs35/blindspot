@@ -90,9 +90,9 @@ Parameters:
 Recognises the software a site runs (server, framework, content system, scripts) from how it answers.
 
 - **Risk:** active
-- **Comes from:** Your own install
+- **Comes from:** In the Blindspot image
 - **What could go wrong:** At level 3 it sends extra requests that look like probing. Level 1 sends one.
-- **Licence:** Blindspot does not ship WhatWeb. It is installed on its own, and the program runs as a separate process, so its licence does not reach Blindspot.
+- **Licence:** WhatWeb comes in the Blindspot image, built from its published source at the version the Dockerfile names (WHATWEB_VERSION). It runs as a separate process, so its licence does not reach Blindspot.
 
 Parameters:
 
@@ -507,9 +507,9 @@ Parameters:
 Crawls a web application and tries injection and header checks on every form and parameter it finds: cross-site scripting, SQL injection, redirects, missing security headers.
 
 - **Risk:** active
-- **Comes from:** Your own install
+- **Comes from:** In the Blindspot image
 - **What could go wrong:** It sends attack payloads to every parameter it finds, so it is noisy and can fill logs or forms with test data. The modules that run commands, upload files, store scripts or guess passwords are left out.
-- **Licence:** Blindspot does not ship Wapiti. It is installed on its own (a Python package), and the program runs as a separate process, so its licence does not reach Blindspot.
+- **Licence:** Wapiti comes in the Blindspot image, installed from its published source package at the version the Dockerfile names (WAPITI_VERSION). It runs as a separate process, so its licence does not reach Blindspot.
 
 Parameters:
 

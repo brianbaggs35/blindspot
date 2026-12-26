@@ -10,9 +10,9 @@
 # a fresh, throwaway container per tool call — the isolation boundary between a pentest tool and
 # the app's own secrets and database — it just uses this image for that instead of a small one
 # per pack. The real cost of folding it in: this image is now noticeably bigger and its Trivy/CVE
-# surface is wider (a JDK, four separate Python venvs, global npm packages and the scanners that
-# read imported code all live in it now, even though none of that runs during the app's own
-# normal operation). The scanners and Nuclei's templates add well over a gigabyte (BLI-70).
+# surface is wider (a JDK, five separate Python venvs, a Ruby, global npm packages and the
+# scanners that read imported code all live in it now, even though none of that runs during the
+# app's own normal operation). The scanners and Nuclei's templates add well over a gigabyte (BLI-70).
 #
 # Build:  docker build --target runtime -t blindspot .
 # Run:    see compose.yaml (or .github/scripts/run-container.sh for the hardened flags)
@@ -31,6 +31,7 @@ ARG POSTGRES_VERSION=18.7
 # Tool pack versions (BLI-72, formerly BLI-28's 5 separate packs).
 ARG GO_PACKAGE=go-1.27
 ARG NODE_PACKAGE=nodejs-26
+ARG RUBY_PACKAGE=ruby-4.0
 ARG JDK_PACKAGE=openjdk-11
 ARG JRE_PACKAGE=openjdk-25-jre
 
@@ -51,6 +52,12 @@ ARG SSTIMAP_VERSION=v1.4
 ARG GRAPHW00F_VERSION=1.2.1
 ARG SQLMAP_VERSION=1.10.12
 ARG THEHARVESTER_VERSION=4.11.1
+# WhatWeb and the gems its Ruby does not come with, and Wapiti (from PyPI).
+ARG WHATWEB_VERSION=v0.6.4
+ARG ADDRESSABLE_VERSION=2.10.0
+ARG PUBLIC_SUFFIX_VERSION=7.1.0
+ARG GETOPTLONG_VERSION=0.2.1
+ARG WAPITI_VERSION=3.3.8
 ARG CHECKOV_VERSION=3.4.17
 ARG YSOSERIAL_VERSION=v0.0.6
 # The scanners that Wolfi stopped updating (it still packages Gitleaks, Grype, Nuclei, OSV-Scanner
@@ -201,6 +208,7 @@ ARG SSTIMAP_VERSION
 ARG GRAPHW00F_VERSION
 ARG SQLMAP_VERSION
 ARG NUCLEI_TEMPLATES_VERSION
+ARG WHATWEB_VERSION
 RUN git clone --branch "$TESTSSL_VERSION" --depth 1 https://github.com/testssl/testssl.sh.git /opt/testssl && \
     git clone --branch "$COMMIX_VERSION" --depth 1 https://github.com/commixproject/commix.git /opt/commix && \
     git clone --branch "$SSTIMAP_VERSION" --depth 1 https://github.com/vladko312/SSTImap.git /opt/sstimap && \
@@ -208,8 +216,24 @@ RUN git clone --branch "$TESTSSL_VERSION" --depth 1 https://github.com/testssl/t
     git clone --branch "$SQLMAP_VERSION" --depth 1 https://github.com/sqlmapproject/sqlmap.git /opt/sqlmap && \
     git clone --branch "$NUCLEI_TEMPLATES_VERSION" --depth 1 \
         https://github.com/projectdiscovery/nuclei-templates.git /opt/nuclei-templates && \
-    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f /opt/sqlmap /opt/nuclei-templates \
+    git clone --branch "$WHATWEB_VERSION" --depth 1 https://github.com/urbanadventurer/WhatWeb.git /opt/whatweb && \
+    rm -rf /opt/whatweb/test /opt/whatweb/plugin-development /opt/whatweb/plugins-disabled && \
+    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f /opt/sqlmap /opt/nuclei-templates /opt/whatweb \
         -name .git -type d -prune -exec rm -rf {} +
+
+# ---- Tool pack: the gems WhatWeb needs that its Ruby does not come with --------------------
+FROM ${WOLFI_IMAGE} AS whatweb-gems-builder
+ARG APK_REFRESH=dev
+ARG RUBY_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$RUBY_PACKAGE"
+ARG ADDRESSABLE_VERSION
+ARG PUBLIC_SUFFIX_VERSION
+ARG GETOPTLONG_VERSION
+# All three are plain Ruby. Each is named with its exact version, so none pulls in another.
+RUN gem install --no-document --ignore-dependencies --install-dir=/opt/whatweb-gems \
+    "public_suffix:${PUBLIC_SUFFIX_VERSION}" "addressable:${ADDRESSABLE_VERSION}" \
+    "getoptlong:${GETOPTLONG_VERSION}"
 
 # ---- Tool pack: ysoserial, built from source at its one tagged release --------------------
 # The build needs an older JDK than the one it runs on: ysoserial's JenkinsListener class uses
@@ -376,6 +400,20 @@ RUN uv venv --python python3 /opt/venvs/web-tools && \
 RUN VIRTUAL_ENV=/opt/venvs/web-tools uv pip install --no-cache --no-build \
     "argparse==1.4.0" "mechanize==0.4.11" "html5lib==1.1" "requests==2.34.2" "urllib3==2.8.1"
 
+# ---- Tool pack: Wapiti, in its own venv ----------------------------------------------------
+FROM ${WOLFI_IMAGE} AS wapiti-pack-builder
+ARG APK_REFRESH=dev
+ARG PYTHON_VERSION
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.15>=${PYTHON_VERSION}" uv
+ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
+ARG WAPITI_VERSION
+# Playwright's driver (a whole Node.js, about 150 MB) only starts the headless browser, which the
+# tool's arguments never ask for.
+RUN uv venv --python python3 /opt/venvs/wapiti && \
+    VIRTUAL_ENV=/opt/venvs/wapiti uv pip install --no-cache --no-build "wapiti3==${WAPITI_VERSION}" && \
+    rm -rf /opt/venvs/wapiti/lib/python3.*/site-packages/playwright/driver
+
 # ---- The image that runs ------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
 # Empty unless a release or CI stamps it: the app then says the version of its own code.
@@ -389,6 +427,7 @@ ARG NGINX_VERSION
 ARG POSTGRES_VERSION
 ARG NODE_PACKAGE
 ARG JRE_PACKAGE
+ARG RUBY_PACKAGE
 
 # python: the API, and every Python-based pack tool's venv. nodejs/npm: the web app, and retire
 # (a pack tool). nginx: TLS and the web app. postgresql-18: the database; its client (pg_dump)
@@ -400,15 +439,16 @@ ARG JRE_PACKAGE
 # the file capabilities off nmap, and removed again (below). nmap, bind-tools (dig) and whois: the core tools that are small enough to
 # install directly from Wolfi's own packages (sqlmap is not one: Wolfi's needs an older Python than the
 # API's, and the two cannot be installed together). bash: testssl.sh is a shell script. procps,
-# libpcap: shared libraries some pack tools need at runtime. (sqlite-libs also lands in the image, but
-# only as a dependency of python and of libldap through curl and postgresql; nothing here uses SQLite.) openjdk-25-jre: ysoserial (built with
-# an older JDK; see the ysoserial-pack-builder stage). All upgraded at build time.
+# libpcap: shared libraries some pack tools need at runtime. ruby: WhatWeb. (sqlite-libs also
+# lands in the image, but only as a dependency of python and of libldap through curl and
+# postgresql; Wapiti keeps its crawl in it.) openjdk-25-jre: ysoserial (built with an older JDK;
+# see the ysoserial-pack-builder stage). All upgraded at build time.
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk upgrade --no-cache \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
         "python-3.15>=${PYTHON_VERSION}" \
-    && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" acme.sh bash bind-tools \
+    && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" "$RUBY_PACKAGE" acme.sh bash bind-tools \
         ca-certificates-bundle coreutils curl gitleaks grype libcap-utils libpcap \
         nginx-mainline-mime-types nmap npm nuclei openssl "openssl-4.0-libcrypto>=4.0.4-r0" \
         "openssl-4.0-libssl>=4.0.4-r0" osv-scanner postgresql-18-client procps s6 setpriv \
@@ -461,6 +501,9 @@ COPY --from=source-pack-builder /opt/sstimap /opt/sstimap
 COPY --from=source-pack-builder /opt/graphw00f /opt/graphw00f
 COPY --from=source-pack-builder /opt/sqlmap /opt/sqlmap
 COPY --from=source-pack-builder /opt/nuclei-templates /opt/nuclei-templates
+COPY --from=source-pack-builder /opt/whatweb /opt/whatweb
+COPY --from=whatweb-gems-builder /opt/whatweb-gems /opt/whatweb-gems
+COPY --from=wapiti-pack-builder /opt/venvs/wapiti /opt/venvs/wapiti
 COPY --from=semgrep-pack-builder /opt/venvs/semgrep /opt/venvs/semgrep
 
 ARG RETIRE_VERSION
@@ -475,6 +518,9 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         > /usr/local/bin/graphw00f && \
     printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/sqlmap/sqlmap.py "$@"\n' \
         > /usr/local/bin/sqlmap && \
+    printf '#!/bin/sh\nexport GEM_PATH=/opt/whatweb-gems:\nexec /usr/bin/ruby /opt/whatweb/whatweb "$@"\n' \
+        > /usr/local/bin/whatweb && \
+    ln -s /opt/venvs/wapiti/bin/wapiti /usr/local/bin/wapiti && \
     printf '#!/bin/sh\nexec /opt/testssl/testssl.sh "$@"\n' > /usr/local/bin/testssl.sh && \
     java_bin="$(find /usr/lib/jvm -path '*/bin/java' -print -quit)" && test -n "$java_bin" && \
     printf '#!/bin/sh\nexec %s -jar /opt/ysoserial.jar "$@"\n' "$java_bin" \
@@ -489,7 +535,7 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         'exec /usr/bin/grype "$@"' > /usr/local/bin/grype && \
     chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f /usr/local/bin/sqlmap \
         /usr/local/bin/testssl.sh /usr/local/bin/ysoserial /usr/local/bin/nuclei \
-        /usr/local/bin/trivy /usr/local/bin/grype && \
+        /usr/local/bin/trivy /usr/local/bin/grype /usr/local/bin/whatweb && \
     /opt/venv/bin/python -m compileall -q /opt/blindspot/app
 
 ENV BLINDSPOT_RELEASE=${RELEASE} \

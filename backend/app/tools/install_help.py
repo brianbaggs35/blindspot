@@ -36,8 +36,9 @@ def _program_steps(manifest: Manifest, wanted: str) -> list[InstallStep]:
     return [
         InstallStep(
             f"Install {manifest.name} on this machine",
-            "Use the package manager of the system Blindspot runs on. The package may be named "
-            "differently there, so the tool's own page has the exact steps.",
+            "Use the package manager of the system Blindspot runs on. In a container that is "
+            "the container: installing on the computer that runs Docker does not help. The "
+            "package may be named differently, so the tool's own page has the exact steps.",
             (
                 InstallCommand("Debian and Ubuntu", f"sudo apt-get install -y {name}"),
                 InstallCommand("Alpine and Wolfi", f"sudo apk add {name}"),

@@ -13,6 +13,7 @@ The sixth version.
 ### Added
 
 - Administrators can issue, replace and renew the Let's Encrypt certificate at any time, not only in the setup wizard, and set whether and how early it renews by itself. The HTTPS certificate card on the Status page links to it. See [The certificate page](docs/how-to/setup.md#after-setup-the-certificate-page).
+- WhatWeb and Wapiti are in the image, so they run with nothing to install. Before, the Tools page asked for them to be installed inside the container, which a restart would have undone. See [Tools](docs/how-to/tools.md#engines-and-their-licences).
 
 ### Changed
 

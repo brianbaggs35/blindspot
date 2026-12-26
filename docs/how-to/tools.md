@@ -93,9 +93,9 @@ Forty-seven tools ship with the app as YAML manifests in `backend/app/tools/bund
 | `p.testssl`    | testssl.sh, TLS               | active    | `testssl_json`     | yes          |
 | `p.waf`        | wafw00f, firewall detection   | active    | `wafw00f_json`     | yes          |
 | `p.pd`         | httpx, one plain request      | passive   | `httpx_jsonl`      | yes          |
-| `o.whatweb`    | WhatWeb, software recognition | active    | `whatweb_json`     | no           |
+| `o.whatweb`    | WhatWeb, software recognition | active    | `whatweb_json`     | yes          |
 | `o.nikto`      | Nikto, old web scanner        | active    | `nikto_csv`        | no           |
-| `o.wapiti`     | Wapiti, injection scanner     | active    | `wapiti_json`      | no           |
+| `o.wapiti`     | Wapiti, injection scanner     | active    | `wapiti_json`      | yes          |
 | `o.zap`        | OWASP ZAP, full web scanner   | intrusive | `zap_json`         | no           |
 | `o.semgrep`    | Semgrep, code patterns        | passive   | `semgrep_json`     | yes          |
 | `o.gitleaks`   | Gitleaks, secrets in code     | passive   | `gitleaks_json`    | yes          |
@@ -136,14 +136,14 @@ Forty-seven tools ship with the app as YAML manifests in `backend/app/tools/bund
 
 Every tool marked "yes" is in Blindspot's image and runs Local with nothing to install. Nuclei's templates are in the image too, at a pinned release, so it needs no download before its first run. Nothing here is destructive: sqlmap runs at risk level 1 with no stacked queries, Nuclei always leaves out its denial-of-service, fuzzing and brute-force templates, and Nikto is told to skip its denial-of-service group.
 
-### Optional engines and their licences
+### Engines and their licences
 
-Four tools are not in the image: OWASP ZAP, Nikto, Wapiti and WhatWeb. ZAP and Nikto publish an official image, which an administrator downloads with **Download image** on the Tools page and which then runs in Docker ([Images from a tool's maker](docker.md#images-from-a-tools-maker)). Wapiti and WhatWeb publish none, so they are installed by the administrator. The Tools page shows each tool's licence and what it means for how Blindspot gets it. A tool runs as its own process, so its licence does not reach Blindspot.
+Two tools are not in the image: OWASP ZAP and Nikto. Each publishes an official image, which an administrator downloads with **Download image** on the Tools page and which then runs in Docker ([Images from a tool's maker](docker.md#images-from-a-tools-maker)). The Tools page shows each tool's licence and what it means for how Blindspot gets it. A tool runs as its own process, so its licence does not reach Blindspot.
 
-- **Wapiti** (GPL-2.0) crawls a site and tries cross-site scripting, SQL injection, redirects, CRLF injection and header checks. It is asked for a fixed list of modules; the ones that run commands, upload files, store scripts or guess passwords (`exec`, `file`, `upload`, `permanentxss`, `brute_login_form`, `timesql`) are left out, which is why it is `active`. Its parser reads the JSON report from among the banner and summary it prints. The fixture is real output (Wapiti 3.3.5 against a small local server).
+- **Wapiti** (GPL-2.0, in the image) crawls a site and tries cross-site scripting, SQL injection, redirects, CRLF injection and header checks. It is asked for a fixed list of modules; the ones that run commands, upload files, store scripts or guess passwords (`exec`, `file`, `upload`, `permanentxss`, `brute_login_form`, `timesql`) are left out, which is why it is `active`. Its parser reads the JSON report from among the banner and summary it prints. The fixture is real output (Wapiti 3.3.5 against a small local server). Its software recognition downloads its list of signatures from the internet on each run, and finds nothing without it. Its headless browser is not included.
 - **OWASP ZAP** (Apache-2.0) runs its quick scan from the command line, with the crawler and the active scanner, so it is `intrusive`. It is large (the image is about 1.1 GB) and needs Java, which its image has. Its parsers read the XML and `traditional-json` reports. The fixtures are written from ZAP's documented report formats, and the arguments are the documented quick-scan options: neither has been checked against a running ZAP yet.
 - **Nikto** (the program is GPL-2.0) is never bundled. Its vulnerability databases may only come with the official package or image, so Blindspot never contains them (a test checks that no Dockerfile or database file of Nikto is in the repository). Download its official image from the Tools page, or install the official package.
-- **WhatWeb** (GPL-2.0 or later) identifies the software of a site.
+- **WhatWeb** (GPL-2.0 or later, in the image) identifies the software of a site.
 
 Not yet: SearXNG.
 
