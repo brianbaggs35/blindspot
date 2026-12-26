@@ -378,7 +378,8 @@ RUN VIRTUAL_ENV=/opt/venvs/web-tools uv pip install --no-cache --no-build \
 
 # ---- The image that runs ------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS runtime
-ARG RELEASE=dev
+# Empty unless a release or CI stamps it: the app then says the version of its own code.
+ARG RELEASE=
 ARG COMMIT=unknown
 ARG BUILT_AT=unknown
 ARG APK_REFRESH=dev
@@ -435,6 +436,7 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
 COPY --from=python /opt/venv /opt/venv
 COPY --from=web /src/frontend/dist /usr/share/blindspot/web
 COPY backend/app /opt/blindspot/app
+COPY backend/pyproject.toml /opt/blindspot/pyproject.toml
 COPY backend/alembic.ini /opt/blindspot/alembic.ini
 COPY backend/migrations /opt/blindspot/migrations
 COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf

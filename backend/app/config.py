@@ -1,5 +1,6 @@
 """Settings, read from the environment (variables start with BLINDSPOT_)."""
 
+import tomllib
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,6 +18,14 @@ SOCKET_DATABASE_URL = URL.create(
     query={"host": "/run/postgresql"},
 ).render_as_string()
 
+# The project file is beside the app's folder, in the source tree and in the image alike.
+PROJECT_FILE = Path(__file__).resolve().parents[1] / "pyproject.toml"
+
+
+def project_version() -> str:
+    """The version of the code that is running."""
+    return str(tomllib.loads(PROJECT_FILE.read_text(encoding="utf-8"))["project"]["version"])
+
 
 class Settings(BaseSettings):
     """Everything the app can be told from outside. Secrets never have a default here."""
@@ -29,7 +38,9 @@ class Settings(BaseSettings):
     )
 
     environment: str = Field(default="production", pattern="^(production|development|test)$")
-    release: str = "dev"
+    # What this build calls itself. A release is stamped with it; an image built from source
+    # says the version of its own code.
+    release: str = Field(default_factory=project_version)
     log_level: str = Field(default="INFO", pattern="^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$")
     # Where the app keeps what must survive a restart (the container mounts a volume here).
     data_dir: Path = Path("/data")
