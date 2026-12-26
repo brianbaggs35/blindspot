@@ -24,7 +24,7 @@ ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e
 # older, so a base image or repository that falls behind fails the build instead of shipping an
 # old Python, nginx or PostgreSQL. CI uses the same Python and PostgreSQL, and
 # .github/scripts/check-runtime-versions.sh checks they agree and that the running container has them.
-ARG PYTHON_VERSION=3.14.11
+ARG PYTHON_VERSION=3.15.3
 ARG NGINX_VERSION=1.31.11
 ARG POSTGRES_VERSION=18.7
 
@@ -80,7 +80,7 @@ FROM ${WOLFI_IMAGE} AS python
 ARG APK_REFRESH=dev
 ARG PYTHON_VERSION
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.15>=${PYTHON_VERSION}" uv
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON_PREFERENCE=only-system \
@@ -302,7 +302,7 @@ FROM ${WOLFI_IMAGE} AS checkov-pack-builder
 ARG APK_REFRESH=dev
 ARG PYTHON_VERSION
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.15>=${PYTHON_VERSION}" uv
 ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
 ARG CHECKOV_VERSION
 # uv rather than Wolfi's py3-pip: py3-pip pulls in a second, unwanted Python as a dependency, and
@@ -318,7 +318,7 @@ FROM ${WOLFI_IMAGE} AS semgrep-pack-builder
 ARG APK_REFRESH=dev
 ARG PYTHON_VERSION
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.15>=${PYTHON_VERSION}" uv
 ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
 ARG SEMGREP_VERSION
 ARG SEMGREP_MCP_VERSION
@@ -337,27 +337,27 @@ FROM ${WOLFI_IMAGE} AS osint-pack-builder
 ARG APK_REFRESH=dev
 ARG PYTHON_VERSION
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache git "python-3.14>=${PYTHON_VERSION}" uv
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache git "python-3.15>=${PYTHON_VERSION}" uv
 ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
 ARG THEHARVESTER_VERSION
-# theHarvester 4.11.1 pins exact, already-fixed versions of aiohttp, dnspython and certifi; the
-# upgrade afterwards pins the same libraries to their current, already-patched exact release
-# instead, which theHarvester uses through its ordinary, stable APIs. theHarvester itself has no
-# published wheel (PyPI's "theHarvester" name is an unrelated 0.0.1 placeholder), so it is
-# installed from its own git tag; that install can't use uv's --no-build, since one of its own
-# transitive dependencies (shodan) also has no wheel on PyPI and needs its own sdist build.
-RUN uv venv --python python3 /opt/venvs/osint && \
-    VIRTUAL_ENV=/opt/venvs/osint uv pip install --no-cache \
-    "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}" && \
-    VIRTUAL_ENV=/opt/venvs/osint uv pip install --no-cache --no-build --upgrade \
-    "aiohttp==3.14.5" "dnspython==2.9.2" "certifi==2026.11.20"
+# theHarvester 4.11.1 pins exact versions, so the ones named here replace its pins: aiohttp,
+# dnspython and certifi with their current, already-patched releases, and lxml, ujson, uvloop and
+# PyYAML with releases that have wheels for this Python. theHarvester itself has no published
+# wheel (PyPI's "theHarvester" name is an unrelated 0.0.1 placeholder), so it is installed from
+# its own git tag; that install can't use uv's --no-build, since one of its own transitive
+# dependencies (shodan) also has no wheel on PyPI and needs its own sdist build.
+RUN printf '%s\n' 'aiohttp==3.14.5' 'dnspython==2.9.2' 'certifi==2026.11.20' 'lxml==6.2.1' \
+        'ujson==6.1.0' 'uvloop==0.24.0' 'pyyaml==6.0.5' > /tmp/overrides.txt && \
+    uv venv --python python3 /opt/venvs/osint && \
+    VIRTUAL_ENV=/opt/venvs/osint uv pip install --no-cache --override /tmp/overrides.txt \
+    "theHarvester @ git+https://github.com/laramies/theHarvester.git@${THEHARVESTER_VERSION}"
 
 # ---- Tool pack: wafw00f, schemathesis and sstimap's own pinned dependencies, in their own venv
 FROM ${WOLFI_IMAGE} AS web-pack-venv-builder
 ARG APK_REFRESH=dev
 ARG PYTHON_VERSION
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.14>=${PYTHON_VERSION}" uv
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "python-3.15>=${PYTHON_VERSION}" uv
 ENV UV_PYTHON_DOWNLOADS=never UV_PYTHON_PREFERENCE=only-system UV_LINK_MODE=copy
 ARG WAFW00F_VERSION
 ARG SCHEMATHESIS_VERSION
@@ -402,7 +402,7 @@ ARG JRE_PACKAGE
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk upgrade --no-cache \
     && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
-        "python-3.14>=${PYTHON_VERSION}" \
+        "python-3.15>=${PYTHON_VERSION}" \
     && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" acme.sh bash bind-tools \
         ca-certificates-bundle coreutils curl gitleaks grype libcap-utils libpcap \
         nginx-mainline-mime-types nmap npm nuclei openssl "openssl-4.0-libcrypto>=4.0.4-r0" \
