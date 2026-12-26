@@ -622,7 +622,7 @@ jobs:
           ./.github/scripts/pack-smoke-test.sh blindspot:ci
           subfinder:-version dnsx:-version /usr/local/bin/httpx:-version katana:-version tlsx:-version naabu:-version
           ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version
-          retire:--version commix:--version sstimap:--help graphw00f:--help
+          retire:--version commix:--version sstimap:--help graphw00f:--help sqlmap:--version
           theHarvester:--help ysoserial: checkov:--version
 
       # Each program is looked for the way the app looks for it, as the account tools run as, and

@@ -49,6 +49,7 @@ ARG RETIRE_VERSION=6.1.3
 ARG COMMIX_VERSION=v4.2
 ARG SSTIMAP_VERSION=v1.4
 ARG GRAPHW00F_VERSION=1.2.1
+ARG SQLMAP_VERSION=1.10.12
 ARG THEHARVESTER_VERSION=4.11.1
 ARG CHECKOV_VERSION=3.4.17
 ARG YSOSERIAL_VERSION=v0.0.6
@@ -198,14 +199,16 @@ ARG TESTSSL_VERSION
 ARG COMMIX_VERSION
 ARG SSTIMAP_VERSION
 ARG GRAPHW00F_VERSION
+ARG SQLMAP_VERSION
 ARG NUCLEI_TEMPLATES_VERSION
 RUN git clone --branch "$TESTSSL_VERSION" --depth 1 https://github.com/testssl/testssl.sh.git /opt/testssl && \
     git clone --branch "$COMMIX_VERSION" --depth 1 https://github.com/commixproject/commix.git /opt/commix && \
     git clone --branch "$SSTIMAP_VERSION" --depth 1 https://github.com/vladko312/SSTImap.git /opt/sstimap && \
     git clone --branch "$GRAPHW00F_VERSION" --depth 1 https://github.com/dolevf/graphw00f.git /opt/graphw00f && \
+    git clone --branch "$SQLMAP_VERSION" --depth 1 https://github.com/sqlmapproject/sqlmap.git /opt/sqlmap && \
     git clone --branch "$NUCLEI_TEMPLATES_VERSION" --depth 1 \
         https://github.com/projectdiscovery/nuclei-templates.git /opt/nuclei-templates && \
-    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f /opt/nuclei-templates \
+    find /opt/testssl /opt/commix /opt/sstimap /opt/graphw00f /opt/sqlmap /opt/nuclei-templates \
         -name .git -type d -prune -exec rm -rf {} +
 
 # ---- Tool pack: ysoserial, built from source at its one tagged release --------------------
@@ -393,8 +396,9 @@ ARG JRE_PACKAGE
 # acme.sh: gets a Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the
 # health check. gitleaks, grype, nuclei, osv-scanner and syft: scanners Wolfi keeps current. coreutils:
 # testssl.sh refuses busybox's dd and friends. libcap-utils: only to take
-# the file capabilities off nmap, and removed again (below). nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
-# install directly from Wolfi's own packages. bash: testssl.sh is a shell script. procps,
+# the file capabilities off nmap, and removed again (below). nmap, bind-tools (dig) and whois: the core tools that are small enough to
+# install directly from Wolfi's own packages (sqlmap is not one: Wolfi's needs an older Python than the
+# API's, and the two cannot be installed together). bash: testssl.sh is a shell script. procps,
 # libpcap: shared libraries some pack tools need at runtime. (sqlite-libs also lands in the image, but
 # only as a dependency of python and of libldap through curl and postgresql; nothing here uses SQLite.) openjdk-25-jre: ysoserial (built with
 # an older JDK; see the ysoserial-pack-builder stage). All upgraded at build time.
@@ -406,7 +410,7 @@ RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" acme.sh bash bind-tools \
         ca-certificates-bundle coreutils curl gitleaks grype libcap-utils libpcap \
         nginx-mainline-mime-types nmap npm nuclei openssl "openssl-4.0-libcrypto>=4.0.4-r0" \
-        "openssl-4.0-libssl>=4.0.4-r0" osv-scanner postgresql-18-client procps s6 setpriv sqlmap \
+        "openssl-4.0-libssl>=4.0.4-r0" osv-scanner postgresql-18-client procps s6 setpriv \
         syft tini uv whois \
     # Wolfi gives nmap file capabilities (raw sockets and more). The container drops them, and
     # the kernel then refuses to start the program at all, so they come off: it scans as an
@@ -453,6 +457,7 @@ COPY --from=source-pack-builder /opt/testssl /opt/testssl
 COPY --from=source-pack-builder /opt/commix /opt/commix
 COPY --from=source-pack-builder /opt/sstimap /opt/sstimap
 COPY --from=source-pack-builder /opt/graphw00f /opt/graphw00f
+COPY --from=source-pack-builder /opt/sqlmap /opt/sqlmap
 COPY --from=source-pack-builder /opt/nuclei-templates /opt/nuclei-templates
 COPY --from=semgrep-pack-builder /opt/venvs/semgrep /opt/venvs/semgrep
 
@@ -466,6 +471,8 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         > /usr/local/bin/sstimap && \
     printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/graphw00f/main.py "$@"\n' \
         > /usr/local/bin/graphw00f && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/sqlmap/sqlmap.py "$@"\n' \
+        > /usr/local/bin/sqlmap && \
     printf '#!/bin/sh\nexec /opt/testssl/testssl.sh "$@"\n' > /usr/local/bin/testssl.sh && \
     java_bin="$(find /usr/lib/jvm -path '*/bin/java' -print -quit)" && test -n "$java_bin" && \
     printf '#!/bin/sh\nexec %s -jar /opt/ysoserial.jar "$@"\n' "$java_bin" \
@@ -478,7 +485,7 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         'exec /usr/local/libexec/trivy "$@"' > /usr/local/bin/trivy && \
     printf '%s\n' '#!/bin/sh' '[ -n "$GRYPE_DB_CACHE_DIR" ] && export TMPDIR="$GRYPE_DB_CACHE_DIR/tmp"' \
         'exec /usr/bin/grype "$@"' > /usr/local/bin/grype && \
-    chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f \
+    chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f /usr/local/bin/sqlmap \
         /usr/local/bin/testssl.sh /usr/local/bin/ysoserial /usr/local/bin/nuclei \
         /usr/local/bin/trivy /usr/local/bin/grype && \
     /opt/venv/bin/python -m compileall -q /opt/blindspot/app
