@@ -22,6 +22,7 @@ export const pages: readonly PageEntry[] = [
   { name: "users", path: "/users" },
   { name: "audit log", path: "/audit" },
   { name: "status", path: "/status" },
+  { name: "certificate", path: "/certificate" },
   { name: "account", path: "/account" },
   { name: "no access", path: "/forbidden" },
   { name: "not found", path: "/no-such-page" },

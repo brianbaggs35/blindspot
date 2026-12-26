@@ -75,8 +75,13 @@ export function askCheck(setupCode: string, jobId: string): Promise<CertificateJ
   });
 }
 
-export function startIssue(host: string, provider: string): Promise<CertificateJob> {
-  return api<CertificateJob>("POST", "/api/certificates/issue", { host, provider });
+/** Without an email the administrator's own is used. */
+export function startIssue(
+  host: string,
+  provider: string,
+  email?: string,
+): Promise<CertificateJob> {
+  return api<CertificateJob>("POST", "/api/certificates/issue", { host, provider, email });
 }
 
 export function askIssue(jobId: string): Promise<CertificateJob> {

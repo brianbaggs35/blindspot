@@ -16,6 +16,10 @@ Open `https://localhost` (or the port you set), enter the setup code, make the f
 
 The image is several GB, because the security tools are in it.
 
+## HTTPS certificate
+
+To get or renew a Let's Encrypt certificate at any time, open **Status** and choose **Open HTTPS certificate**. See [The certificate page](how-to/setup.md#after-setup-the-certificate-page).
+
 ## Set up AI providers
 
 Add Anthropic, OpenAI or Ollama under **AI providers**, fetch the models, choose a model for each role and set budgets. See [AI providers and spend](how-to/ai-providers.md). Prompts, caps and tool lists can be narrowed in [Agent Studio](how-to/agent-studio.md).

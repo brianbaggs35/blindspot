@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { mdiRefresh } from "@mdi/js";
+import { useRouter } from "vue-router";
 import PageHeader from "../components/PageHeader.vue";
 import StateView from "../components/StateView.vue";
 import { formatWhen } from "../format";
 import { OVERALL_WORDS, stateLook, useStatus } from "../status";
+import { useAuthStore } from "../stores/auth";
 
 // Whether each part of the installation works, and the versions it runs. It asks again every few
 // seconds while it is on screen (see useStatus).
 const { data, failure, state, checking, refresh } = useStatus();
+const router = useRouter();
+const auth = useAuthStore();
+
+// A link to a page only administrators may open is left out for everyone else.
+function mayOpen(href: string): boolean {
+  return auth.isAdmin || router.resolve(href).meta.access !== "admin";
+}
 </script>
 
 <template>
@@ -53,7 +62,11 @@ const { data, failure, state, checking, refresh } = useStatus();
                     <dd>{{ fact.value }}</dd>
                   </template>
                 </dl>
-                <router-link v-if="part.href" :to="part.href" class="d-inline-block mt-2">
+                <router-link
+                  v-if="part.href && mayOpen(part.href)"
+                  :to="part.href"
+                  class="d-inline-block mt-2"
+                >
                   Open {{ part.name }}
                 </router-link>
               </v-card-text>

@@ -17,4 +17,6 @@ Each part is **Working**, **Needs attention**, **Not working** or **Off** (nobod
 | CVE data          | When the CISA KEV and EPSS lists were last downloaded, and any failure     |
 | HTTPS certificate | The certificate installed from Blindspot, and when it ends (from 14 days)  |
 
+On the _HTTPS certificate_ card, administrators have a link to the [certificate page](setup.md#after-setup-the-certificate-page).
+
 Below them are the versions that are running: Blindspot, Python, PostgreSQL and the libraries the agents and tools use. The same information is at `GET /api/status`.

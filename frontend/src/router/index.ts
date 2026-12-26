@@ -217,6 +217,12 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/certificate",
+    name: "certificate",
+    component: () => import("../views/CertificateView.vue"),
+    meta: { title: "HTTPS certificate", access: "admin" },
+  },
+  {
     path: "/account",
     name: "account",
     component: () => import("../views/AccountView.vue"),

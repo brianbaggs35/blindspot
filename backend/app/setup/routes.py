@@ -23,8 +23,17 @@ from app.auth.setup_code import SetupGate
 from app.config import Settings, get_settings
 from app.db.session import SessionDep
 from app.errors import AppError, problem
-from app.setup.acme import Job, JobBoard, installed, start_job
+from app.setup.acme import FULLCHAIN, PRIVATE_KEY, Job, JobBoard, installed, start_job
 from app.setup.providers import BY_ID, PROVIDERS, missing, present, valid_host
+from app.setup.renewal import (
+    MAX_DAYS_BEFORE,
+    MIN_DAYS_BEFORE,
+    Renewal,
+    due_at,
+    read_renewal,
+    save_renewal,
+    start_renewal,
+)
 
 setup_router = APIRouter(prefix="/api/setup", tags=["setup"])
 router = APIRouter(prefix="/api/certificates", tags=["certificates"])
@@ -87,8 +96,23 @@ class InstalledOut(BaseModel):
     days_left: int
 
 
+class RenewalOut(BaseModel):
+    """Whether the certificate renews by itself, how early, and when that is next."""
+
+    automatic: bool
+    days_before: int
+    next_at: str | None
+    min_days: int
+    max_days: int
+
+
 class CertificatesOut(OptionsOut):
     installed: InstalledOut | None
+    renewal: RenewalOut
+    # Your own certificate is in the certs folder, so it is served whatever is made here.
+    own_certificate: bool
+    # The certificate job started last, so a page opened again can carry on following it.
+    job: JobOut | None
 
 
 class CodeIn(Strict):
@@ -109,6 +133,11 @@ class IssueIn(Strict):
     host: Annotated[str, Field(min_length=3, max_length=253)]
     provider: Annotated[str, Field(min_length=1, max_length=32)]
     email: Email | None = None
+
+
+class RenewalIn(Strict):
+    automatic: bool
+    days_before: Annotated[int, Field(ge=MIN_DAYS_BEFORE, le=MAX_DAYS_BEFORE)]
 
 
 def _board(request: Request) -> JobBoard:
@@ -262,11 +291,77 @@ def _installed_out(settings: Settings) -> InstalledOut | None:
     )
 
 
+def _renewal_out(settings: Settings, renewal: Renewal) -> RenewalOut:
+    current = installed(settings)
+    next_at = due_at(current, renewal) if current and renewal.automatic else None
+    return RenewalOut(
+        automatic=renewal.automatic,
+        days_before=renewal.days_before,
+        next_at=next_at.isoformat() if next_at else None,
+        min_days=MIN_DAYS_BEFORE,
+        max_days=MAX_DAYS_BEFORE,
+    )
+
+
+def _has_own_certificate(settings: Settings) -> bool:
+    folder = settings.own_certs_dir
+    return (folder / FULLCHAIN).is_file() and (folder / PRIVATE_KEY).is_file()
+
+
 @router.get("")
-async def certificates(_: Admin) -> CertificatesOut:
-    """The certificate the app installed, if any, and what a new one can use."""
+async def certificates(request: Request, _: Admin, session: SessionDep) -> CertificatesOut:
+    """The certificate the app installed, if any, how it is renewed and what a new one can use."""
     settings = get_settings()
-    return CertificatesOut(**options(settings).model_dump(), installed=_installed_out(settings))
+    latest = _board(request).latest("admin")
+    return CertificatesOut(
+        **options(settings).model_dump(),
+        installed=_installed_out(settings),
+        renewal=_renewal_out(settings, await read_renewal(session)),
+        own_certificate=_has_own_certificate(settings),
+        job=job_out(latest) if latest else None,
+    )
+
+
+@router.put("/renewal")
+async def change_renewal(
+    body: RenewalIn, request: Request, who: Admin, session: SessionDep
+) -> RenewalOut:
+    """Switch renewing by itself on or off, and say how many days before the end it happens."""
+    renewal = Renewal(body.automatic, body.days_before)
+    await save_renewal(session, renewal)
+    audit.record(
+        session,
+        request,
+        "certificate.renewal",
+        actor=who.user,
+        detail={"automatic": renewal.automatic, "days_before": renewal.days_before},
+    )
+    return _renewal_out(get_settings(), renewal)
+
+
+@router.post("/renew", status_code=202)
+async def renew(request: Request, who: Admin, session: SessionDep) -> JobOut:
+    """Renew the installed certificate now, however long it still lasts."""
+    settings = get_settings()
+    current = installed(settings)
+    if current is None:
+        raise AppError(
+            409,
+            "nothing_installed",
+            "There is no certificate to renew",
+            "Issue one first.",
+        )
+    _check_target(settings, current.host, current.provider)
+    job = start_renewal(_board(request), settings, current)
+    audit.record(
+        session,
+        request,
+        "certificate.renew",
+        actor=who.user,
+        target=("certificate", current.host),
+        detail={"host": current.host, "provider": current.provider},
+    )
+    return job_out(job)
 
 
 @router.post("/issue", status_code=202)

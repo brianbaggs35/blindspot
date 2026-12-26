@@ -88,7 +88,6 @@ STEPS: tuple[tuple[str, str, re.Pattern[str] | None], ...] = (
 INSTALL_STEP = ("install", "Installing the certificate")
 LOG_LINES = 300
 MAX_JOBS = 20
-RENEW_WHEN_DAYS_LEFT = 30
 
 
 @dataclass
@@ -187,6 +186,10 @@ class JobBoard:
             if oldest is None:
                 break
             del self.jobs[oldest.id]
+
+    def latest(self, scope: Literal["setup", "admin"]) -> Job | None:
+        """The job started last in this part of the app, running or not."""
+        return next((job for job in reversed(self.jobs.values()) if job.scope == scope), None)
 
     def get(self, job_id: str, scope: Literal["setup", "admin"]) -> Job | None:
         """A job by id, only when it belongs to this part of the app."""
@@ -505,35 +508,3 @@ def installed(settings: Settings) -> Installed | None:
         )
     except OSError, ValueError, KeyError, TypeError:
         return None
-
-
-def renew_if_due(board: JobBoard, settings: Settings) -> Job | None:
-    """Renew the installed certificate when it has 30 days or less left. Returns the job, or None
-    when nothing was due (or it could not be started)."""
-    current = installed(settings)
-    if current is None or current.days_left > RENEW_WHEN_DAYS_LEFT or current.provider not in BY_ID:
-        return None
-    try:
-        return start_job(
-            board,
-            settings,
-            kind="renew",
-            host=current.host,
-            provider_id=current.provider,
-            email=current.email,
-            scope="admin",
-        )
-    except AppError:
-        return None  # another job is running; the next check tries again
-
-
-async def renewal_loop(
-    board: JobBoard, settings: Settings, every_seconds: float = 12 * 3600
-) -> None:
-    """Check twice a day whether the certificate is due. Ends only when cancelled."""
-    while True:
-        await asyncio.sleep(every_seconds)
-        try:
-            renew_if_due(board, settings)
-        except Exception:  # the loop must outlive one bad check
-            log.exception("renewal_check_failed")

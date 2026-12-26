@@ -54,7 +54,7 @@ docker compose up -d
 
 A running Blindspot picks up a new or renewed pair within about 15 seconds, with no restart. Use `cp -L`, because the files in `/etc/letsencrypt/live` are links that lead nowhere inside the container. A certificate in `certs/` wins over any other. [More about it](docs/how-to/container.md#your-own-certificate).
 
-**Or let the setup wizard get one** from Let's Encrypt through your DNS provider, and renew it for you. See [Setup wizard and HTTPS](docs/how-to/setup.md).
+**Or let the setup wizard get one** from Let's Encrypt through your DNS provider, and renew it for you. See [Setup wizard and HTTPS](docs/how-to/setup.md). Skipped it? Administrators can issue and renew the certificate later, from the Status page.
 
 ## Docker-mode tools (optional)
 
