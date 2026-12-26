@@ -61,7 +61,7 @@ fi
 echo "acme.sh $version"
 
 # The certificate watcher is running next to nginx, the API and the database.
-if ! docker exec "$container" s6-svstat /run/s6/services/certsync | grep -q '^up '; then
+if ! grep -q '^up ' <<<"$(docker exec "$container" s6-svstat /run/s6/services/certsync)"; then
   echo "::error::The certsync service is not running."
   exit 1
 fi
@@ -78,7 +78,7 @@ echo "Let's Encrypt certificates can be saved"
 # The local tool runner: the launcher is up, and a program started through it, as the API's user
 # would, runs as blindspot-tools with no capabilities, no-new-privileges, a clean environment, no
 # access to the app's secrets, and is stopped when it runs too long (docs/how-to/tools.md).
-if ! docker exec "$container" s6-svstat /run/s6/services/toolrunner | grep -q '^up '; then
+if ! grep -q '^up ' <<<"$(docker exec "$container" s6-svstat /run/s6/services/toolrunner)"; then
   echo "::error::The toolrunner service is not running."
   exit 1
 fi
@@ -100,7 +100,7 @@ fi
 echo "TCP ports: $listening"
 
 # The server must not announce itself.
-if curl --silent --insecure --max-time 10 --head "$base/" | grep -qi '^server:.*[0-9]'; then
+if grep -qi '^server:.*[0-9]' <<<"$(curl --silent --insecure --max-time 10 --head "$base/")"; then
   echo "::error::The Server header reveals a version number."
   exit 1
 fi
