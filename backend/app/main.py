@@ -23,7 +23,8 @@ from app.db.session import Database
 from app.errors import install_error_handlers
 from app.log import configure_logging
 from app.routers import ROUTERS
-from app.setup.acme import JobBoard, renewal_loop
+from app.setup.acme import JobBoard
+from app.setup.renewal import renewal_loop
 from app.tools.approved import approved_images
 from app.tools.docker.downloads import ImageDownloads
 from app.tools.docker.runner import build_docker_runner, engine_for
@@ -89,7 +90,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         else None
     )
     # A certificate that app installed is renewed when it is nearly due (see app.setup.acme).
-    renewals = asyncio.create_task(renewal_loop(app.state.acme_jobs, get_settings()))
+    renewals = asyncio.create_task(
+        renewal_loop(app.state.acme_jobs, get_settings(), app.state.database)
+    )
     downloads = asyncio.create_task(
         refresh_loop(app.state.cve, app.state.database, get_settings().cve_refresh_hours)
     )

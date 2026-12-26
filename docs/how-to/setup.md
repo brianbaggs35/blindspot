@@ -41,15 +41,25 @@ The names are the ones acme.sh's DNS plugins read, so its documentation applies.
 
 Before anything is created, **Test the keys with Let's Encrypt** runs the whole challenge against Let's Encrypt's _staging_ service: it adds and removes the DNS record and proves the keys work, installs nothing and uses none of the real rate limits. A progress bar and a list of steps show what is happening (and what acme.sh printed, with every key scrubbed). Continue is only possible after a test passes, if you chose Let's Encrypt.
 
-After the account is created the same job runs against the real service and installs the certificate. If it fails you can try again or carry on with the self-signed certificate; an administrator can start it again later through the API (below).
+After the account is created the same job runs against the real service and installs the certificate. If it fails you can try again or carry on with the self-signed certificate; an administrator can start it again later on the certificate page (below).
 
 ### How it is installed and renewed
 
 - The API (an unprivileged user) writes `fullchain.pem` and `privkey.pem` to `/data/certs/acme/` only after checking that the certificate names your host and matches its key and has not expired.
 - A small service in the container, `certsync`, runs as root, checks the pair again, copies it to where nginx reads it and reloads nginx, so no restart is needed. A certificate in `./certs` ([your own](container.md#your-own-certificate)) always wins.
 - At start the container uses the installed certificate if it is valid.
-- Twice a day the API checks the installed certificate and renews it when 30 days or less are left, with the same keys from the environment. Keep them in `.env`.
+- Twice a day the API checks the installed certificate and renews it when 30 days or less are left, with the same keys from the environment. Keep them in `.env`. The number of days can be changed, and renewing switched off, on the certificate page.
 - acme.sh's own state (account key, a record of each certificate) is in `/data/acme`, separate for staging and production. It is part of the `data` volume.
+
+### After setup: the certificate page
+
+Administrators can get, replace and renew the certificate at any time. Open **Status** and, on the _HTTPS certificate_ card, choose **Open HTTPS certificate** (or go to `/certificate`). Nothing from the setup wizard is needed again, only the DNS provider's keys in `.env`; after adding them, run `docker compose up -d` and reload the page.
+
+- **Current certificate:** the host name, DNS provider, email, dates and days left, with **Renew now**.
+- **Issue a new certificate:** the host name, DNS provider and the email Let's Encrypt writes to. This goes straight to the real service, so a mistake counts towards Let's Encrypt's [rate limits](https://letsencrypt.org/docs/rate-limits/). The setup wizard's rehearsal is not part of this page.
+- **Automatic renewal:** on or off, and how many days before the end it happens (1 to 60, 30 to start with). A certificate is never renewed by itself before a third of its lifetime has passed, so a large number cannot ask for a new one at every check.
+
+A renewal that fails is tried again at the next check, and the page shows the last failed job until Blindspot restarts.
 
 ### What is and is not protected
 
@@ -62,7 +72,9 @@ The setup routes, before an administrator exists, answer only to the setup code.
 | `POST /api/setup/check`           | setup code    | Whether the code is right; the providers (which variables are set), the host and the port |
 | `POST /api/setup/tls/verify`      | setup code    | Start a test of the keys against the staging service; answers `202` with a job            |
 | `POST /api/setup/tls/status`      | setup code    | `{setup_code, job_id}`: the job's progress, steps, log and error                          |
-| `GET /api/certificates`           | administrator | The installed certificate (host, provider, expiry, days left) and what a new one can use  |
+| `GET /api/certificates`           | administrator | The installed certificate, the renewal settings, the last job and what a new one can use  |
+| `PUT /api/certificates/renewal`   | administrator | `{automatic, days_before}`: change how the certificate renews                             |
+| `POST /api/certificates/renew`    | administrator | Renew the installed certificate now; answers `202` with a job                             |
 | `POST /api/certificates/issue`    | administrator | `{host, provider, email?}`: get and install a certificate; answers `202` with a job       |
 | `GET /api/certificates/jobs/{id}` | administrator | A job's progress                                                                          |
 

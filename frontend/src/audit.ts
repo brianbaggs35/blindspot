@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS: ReadonlyMap<string, string> = new Map(
     "agents.techniques": "Changed the agents' techniques",
     "ai.role_default": "Chose the model for a role",
     "certificate.issue": "Issued a certificate",
+  "certificate.renew": "Renewed the certificate",
+  "certificate.renewal": "Changed certificate renewal",
     "cve.refresh": "Refreshed the CVE data",
     "cve.settings": "Changed the CVE settings",
     "finding.bulk_delete": "Deleted several findings",

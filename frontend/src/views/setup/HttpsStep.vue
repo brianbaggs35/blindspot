@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { describe } from "../../api/client";
+import ProviderKeys from "../../components/ProviderKeys.vue";
 import {
   askCheck,
   isHostName,
-  missingVariables,
   startCheck,
   type HttpsChoice,
   type SetupOptions,
@@ -122,31 +122,9 @@ watch(
         label="Where your DNS is hosted"
         @update:model-value="change({ provider: String($event) })"
       />
-      <div v-if="provider">
-        <p class="text-body-2">
-          Make a key at: {{ provider.where }}. Put it in the <code>.env</code> file next to
-          <code>compose.yaml</code> under these names, then restart Blindspot with
-          <code>docker compose up -d</code>:
-        </p>
-        <ul class="bs-rules text-body-2 mb-2" aria-label="Keys in the environment">
-          <li v-for="variable in provider.variables" :key="variable.name">
-            <code>{{ variable.name }}</code> ({{ variable.label }}):
-            <strong :class="variable.set ? 'text-success' : variable.required ? 'text-error' : ''">
-              {{ variable.set ? "found" : variable.required ? "not set" : "not set (optional)" }}
-            </strong>
-          </li>
-        </ul>
-        <v-alert
-          v-if="missingVariables(provider).length > 0"
-          type="warning"
-          variant="tonal"
-          class="mb-3"
-        >
-          Still missing: {{ missingVariables(provider).join(", ") }}. After you restart, reload this
-          page. If you did not choose the setup code yourself, it is a new one: read it in the log
-          again.
-        </v-alert>
-      </div>
+      <ProviderKeys v-if="provider" :provider="provider">
+        If you did not choose the setup code yourself, it is a new one: read it in the log again.
+      </ProviderKeys>
       <v-alert v-if="startFailure" type="error" variant="tonal" class="mb-3" role="alert">
         {{ startFailure }}
       </v-alert>

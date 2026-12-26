@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # run may take (DNS can be slow to update). Tests and development point this at a stand-in.
     acme_bin: str = "acme.sh"
     acme_timeout_seconds: int = Field(default=900, ge=10, le=7200)
+    # Where the container looks for your own certificate (docker/tls.sh), which wins over any
+    # other. The certificate page only looks whether one is there.
+    own_certs_dir: Path = Path("/certs")
     # The unix socket of the tool launcher (app.tools.runner.launcher), which runs tools as an
     # unprivileged user. Empty outside the container: then there is no local runner.
     tools_socket: str = ""
