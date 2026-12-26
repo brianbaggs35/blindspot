@@ -32,7 +32,7 @@ ARG POSTGRES_VERSION=18.7
 ARG GO_PACKAGE=go-1.27
 ARG NODE_PACKAGE=nodejs-26
 ARG JDK_PACKAGE=openjdk-11
-ARG JRE_PACKAGE=openjdk-21-jre
+ARG JRE_PACKAGE=openjdk-25-jre
 
 ARG SUBFINDER_VERSION=v2.17.0
 ARG DNSX_VERSION=v1.3.1
@@ -41,16 +41,16 @@ ARG KATANA_VERSION=v1.9.0
 ARG TLSX_VERSION=v1.5.4
 ARG NAABU_VERSION=v2.8.0
 ARG FFUF_VERSION=v2.3.0
-ARG DALFOX_VERSION=v2.13.1
+ARG DALFOX_VERSION=v2.13.2
 ARG TESTSSL_VERSION=v3.2.5
 ARG WAFW00F_VERSION=2.4.2
 ARG SCHEMATHESIS_VERSION=4.36.5
 ARG RETIRE_VERSION=6.1.3
-ARG COMMIX_VERSION=v4.1
+ARG COMMIX_VERSION=v4.2
 ARG SSTIMAP_VERSION=v1.4
 ARG GRAPHW00F_VERSION=1.2.1
 ARG THEHARVESTER_VERSION=4.11.1
-ARG CHECKOV_VERSION=3.4.16
+ARG CHECKOV_VERSION=3.4.17
 ARG YSOSERIAL_VERSION=v0.0.6
 # The scanners that Wolfi stopped updating (it still packages Gitleaks, Grype, Nuclei, OSV-Scanner
 # and Syft, so those come from there), and Nuclei's checks.
@@ -396,7 +396,7 @@ ARG JRE_PACKAGE
 # the file capabilities off nmap, and removed again (below). nmap, sqlmap, bind-tools (dig) and whois: the core tools that are small enough to
 # install directly from Wolfi's own packages. bash: testssl.sh is a shell script. procps,
 # libpcap: shared libraries some pack tools need at runtime. (sqlite-libs also lands in the image, but
-# only as a dependency of python and of libldap through curl and postgresql; nothing here uses SQLite.) openjdk-21-jre: ysoserial (built with
+# only as a dependency of python and of libldap through curl and postgresql; nothing here uses SQLite.) openjdk-25-jre: ysoserial (built with
 # an older JDK; see the ysoserial-pack-builder stage). All upgraded at build time.
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
