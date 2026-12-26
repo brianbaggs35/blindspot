@@ -1,5 +1,8 @@
 """Settings and the application factory."""
 
+import tomllib
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -49,3 +52,19 @@ def test_the_app_closes_the_docker_runner_when_it_stops(monkeypatch: pytest.Monk
     with TestClient(app):
         assert app.state.docker_runner is not None
         assert app.state.image_downloads is not None
+
+
+@pytest.mark.parametrize("stamped", [None, ""])
+def test_an_unstamped_build_says_the_version_of_its_code(
+    monkeypatch: pytest.MonkeyPatch, stamped: str | None
+) -> None:
+    if stamped is None:
+        monkeypatch.delenv("BLINDSPOT_RELEASE")
+    else:
+        monkeypatch.setenv("BLINDSPOT_RELEASE", stamped)
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text("utf-8"))
+    assert Settings().release == project["project"]["version"]
+
+
+def test_a_stamped_build_says_its_stamp() -> None:
+    assert Settings().release == "1.2.3"
