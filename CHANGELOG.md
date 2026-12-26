@@ -17,11 +17,12 @@ The sixth version.
 
 ### Changed
 
-- The packages Blindspot is built from are updated: the web app's and the API's libraries, the actions and linters CI runs, and in the image Dalfox 2.13.2, Commix 4.2, Checkov 3.4.17, sqlmap 1.10.12 (now from its own release rather than Wolfi, which builds it for an older Python), the Go libraries the Go tools are built with, and Java 25 to run ysoserial. The image and CI move to Python 3.15.3. TypeScript stays on 6.0.3.
+- The packages Blindspot is built from are updated: the web app's and the API's libraries, the actions and linters CI runs, and in the image Dalfox 2.13.2, Commix 4.2, Checkov 3.4.17, sqlmap 1.10.12 (now from its own release rather than Wolfi, which builds it for an older Python) and the Go libraries the Go tools are built with. The image and CI move to Python 3.15.3. TypeScript stays on 6.0.3.
 
 ### Fixed
 
 - The Status page of an image built from source says the version of the code instead of `dev`.
+- ysoserial in the image builds payloads again: most gadget chains built nothing on a current Java, so it now runs on Java 8.
 
 ## [0.0.5] - 2026-12-23
 

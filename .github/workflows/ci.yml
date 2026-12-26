@@ -625,6 +625,17 @@ jobs:
           retire:--version commix:--version sstimap:--help graphw00f:--help sqlmap:--version
           theHarvester:--help ysoserial: checkov:--version whatweb:--version wapiti:--version
 
+      # Printing something is not enough for ysoserial: it prints its usage even when no gadget
+      # chain can be built. A serialized Java object starts with the bytes ac ed.
+      - name: ysoserial builds a payload
+        run: |
+          # The whole payload is read, so the program never writes into a closed pipe.
+          payload="$(docker run --rm --entrypoint ysoserial blindspot:ci CommonsCollections5 id | od -An -v -tx1 | tr -d ' \n')"
+          if [[ "$payload" != aced* ]]; then
+            echo "::error::ysoserial built no serialized object (got '${payload:0:8}')."
+            exit 1
+          fi
+
       # Each program is looked for the way the app looks for it, as the account tools run as, and
       # with no capability at all, as the tool launcher starts it.
       - name: Every shipped program is found and answers its version check
