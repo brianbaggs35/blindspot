@@ -33,7 +33,9 @@ ARG GO_PACKAGE=go-1.27
 ARG NODE_PACKAGE=nodejs-26
 ARG RUBY_PACKAGE=ruby-4.0
 ARG JDK_PACKAGE=openjdk-11
-ARG JRE_PACKAGE=openjdk-25-jre
+# Java 8 on purpose: ysoserial reaches into the JDK's own classes to build its payloads, and newer
+# releases refuse that or have changed those classes, so most gadget chains build nothing there.
+ARG JRE_PACKAGE=openjdk-8-jre
 
 ARG SUBFINDER_VERSION=v2.17.0
 ARG DNSX_VERSION=v1.3.1
@@ -238,7 +240,7 @@ RUN gem install --no-document --ignore-dependencies --install-dir=/opt/whatweb-g
 # ---- Tool pack: ysoserial, built from source at its one tagged release --------------------
 # The build needs an older JDK than the one it runs on: ysoserial's JenkinsListener class uses
 # java.rmi.activation, which JEP 407 removed from the JDK entirely in 17. 11 is the newest JDK
-# that still has it; the runtime JRE stays current, since a JVM runs older bytecode fine.
+# that still has it; it targets Java 8 bytecode, which is what runs it (JRE_PACKAGE).
 # ysoserial only generates a payload; it never deserializes one, so this build carries no risk of
 # the gadget chains it builds actually running inside Blindspot's own container.
 FROM ${WOLFI_IMAGE} AS ysoserial-pack-builder
@@ -441,8 +443,8 @@ ARG RUBY_PACKAGE
 # API's, and the two cannot be installed together). bash: testssl.sh is a shell script. procps,
 # libpcap: shared libraries some pack tools need at runtime. ruby: WhatWeb. (sqlite-libs also
 # lands in the image, but only as a dependency of python and of libldap through curl and
-# postgresql; Wapiti keeps its crawl in it.) openjdk-25-jre: ysoserial (built with an older JDK;
-# see the ysoserial-pack-builder stage). All upgraded at build time.
+# postgresql; Wapiti keeps its crawl in it.) openjdk-8-jre: ysoserial (see JRE_PACKAGE and
+# the ysoserial-pack-builder stage). All upgraded at build time.
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk upgrade --no-cache \
