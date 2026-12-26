@@ -36,7 +36,7 @@ Open `https://localhost`, accept the warning about the self-signed certificate, 
 - **Security tools behind one checked path**: Nmap, Nuclei, ffuf, sqlmap and more, sandboxed, permissioned and held to the scope, with an optional Docker runner for stronger isolation.
 - **Results anyone can read**: friendly, technical and raw views; findings rated with CVSS and linked to CVEs with EPSS and CISA KEV priority; reports as PDF, HTML, Markdown or JSON.
 - **Your choice of AI**: Anthropic, OpenAI and Ollama (local and cloud), with prompt caching and token and cost tracking for each agent and run.
-- **Secure by design**: one hardened container (nginx with TLS, API, PostgreSQL 18 on a unix socket), passkey sign-in, secrets encrypted at rest.
+- **Secure by design**: one hardened container (nginx with TLS, API, PostgreSQL 19 on a unix socket), passkey sign-in, secrets encrypted at rest.
 
 The current version is 0.0.6, an early release: see the [changelog](CHANGELOG.md). Work is tracked on the BLI board in Jira, one ticket for each pull request.
 

@@ -17,6 +17,7 @@ The sixth version.
 
 ### Changed
 
+- The database is PostgreSQL 19. **A data volume made by 0.0.5 or earlier cannot be opened and is not converted:** keep running that version, or remove the volume with `make delete`, which deletes its data. See [Restarts and upgrades](docs/how-to/container.md#restarts-and-upgrades).
 - The packages Blindspot is built from are updated: the web app's and the API's libraries, the actions and linters CI runs, and in the image Dalfox 2.13.2, Commix 4.2, Checkov 3.4.17, sqlmap 1.10.12 (now from its own release rather than Wolfi, which builds it for an older Python) and the Go libraries the Go tools are built with. The image and CI move to Python 3.15.3. TypeScript stays on 6.0.3.
 
 ### Fixed

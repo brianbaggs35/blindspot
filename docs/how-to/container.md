@@ -1,6 +1,6 @@
 # Running Blindspot in a container
 
-Blindspot is one container: nginx (TLS), the API and PostgreSQL 18, supervised by s6. The database has no TCP port and no password; the API talks to it over a unix socket and PostgreSQL checks who is asking with the kernel (peer authentication).
+Blindspot is one container: nginx (TLS), the API and PostgreSQL 19, supervised by s6. The database has no TCP port and no password; the API talks to it over a unix socket and PostgreSQL checks who is asking with the kernel (peer authentication).
 
 ## Start it
 
@@ -44,7 +44,7 @@ Then run `make up` (or `docker compose up -d`) and open `https://localhost:8443`
 
 ## Versions
 
-The image runs **Python 3.15.3**, **nginx 1.31.11** (mainline) and **PostgreSQL 18.7**, the latest patch releases when they were chosen. The Dockerfile asks for them as minimums (`ARG PYTHON_VERSION`, `NGINX_VERSION` and `POSTGRES_VERSION`), and `apk` refuses to install anything older, so a base image that falls behind fails the build instead of shipping an old version. The smoke test then asks the running container for its versions, and CI uses the same Python and PostgreSQL (`.github/scripts/check-runtime-versions.sh` fails when they differ). To move to newer versions, change the three ARGs, the `python-version` and `postgres` image in the workflows, and the numbers in this guide, in one pull request.
+The image runs **Python 3.15.3**, **nginx 1.31.11** (mainline) and **PostgreSQL 19.0**, the latest patch releases when they were chosen. The Dockerfile asks for them as minimums (`ARG PYTHON_VERSION`, `NGINX_VERSION` and `POSTGRES_VERSION`), and `apk` refuses to install anything older, so a base image that falls behind fails the build instead of shipping an old version. The smoke test then asks the running container for its versions, and CI uses the same Python and PostgreSQL (`.github/scripts/check-runtime-versions.sh` fails when they differ). To move to newer versions, change the three ARGs, the `python-version` and `postgres` image in the workflows, and the numbers in this guide, in one pull request.
 
 ## Certificates
 
@@ -108,8 +108,10 @@ The image is built on Chainguard's Wolfi and upgrades every package at build tim
 
 ### Why `sqlite-libs` is installed
 
-Blindspot stores everything in PostgreSQL and never opens a SQLite file, but `apk add` still installs Wolfi's `sqlite-libs`. It is not something we ask for: it arrives as a dependency of two things the image needs. Wolfi's `python-3.14-base` depends on it (the standard library's `sqlite3` module links against it, and it is the Python that runs the API and the Python tools), and so does `cyrus-sasl-mit-libs`, which `libldap-2.6` needs, which `curl`, `acme.sh` and the PostgreSQL client pull in. Removing it would mean removing Python and curl, so it stays. It is a shared library only: nothing in the image starts a SQLite database, and a Trivy finding in it is judged like any other package's.
+Blindspot stores everything in PostgreSQL and never opens a SQLite file, but `apk add` still installs Wolfi's `sqlite-libs`. It is not something we ask for: it arrives as a dependency of two things the image needs. Wolfi's `python-3.15-base` depends on it (the standard library's `sqlite3` module links against it, and it is the Python that runs the API and the Python tools), and so does `cyrus-sasl-mit-libs`, which `libldap-2.6` needs, which `curl`, `acme.sh` and the PostgreSQL client pull in. Removing it would mean removing Python and curl, so it stays. It is a shared library only: nothing in the image starts a SQLite database, and a Trivy finding in it is judged like any other package's.
 
 ## Restarts and upgrades
+
+A newer major version of PostgreSQL cannot open the files of an older one, and the container does not convert them. A `data` volume made by Blindspot 0.0.5 or earlier (PostgreSQL 18) therefore does not start: the logs say the database files are incompatible with the server. Keep running the old version, or remove the volume with `make delete`, which deletes everything in it.
 
 Every step of the entrypoint is safe to repeat. The database is created in a side directory and moved into place only when it is complete, so a crash during the first start leaves nothing half-made. The database is migrated at every start, before the API serves anything, and a copy of it is written to `/data/backups` first when the migration will change it (see [the database](database.md)). Migrations are idempotent too.

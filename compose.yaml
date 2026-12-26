@@ -1,4 +1,4 @@
-# Blindspot in one container: nginx (TLS), the API and PostgreSQL 18 (unix socket only).
+# Blindspot in one container: nginx (TLS), the API and PostgreSQL 19 (unix socket only).
 #
 #   docker compose up -d        then open https://localhost
 #

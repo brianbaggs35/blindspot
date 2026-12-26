@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# One container holds everything: nginx (TLS), the API, PostgreSQL 18 on a unix socket, and the
+# One container holds everything: nginx (TLS), the API, PostgreSQL 19 on a unix socket, and the
 # whole pentest tool pack (recon, web, OSINT, deserialization and IaC-scan tools), supervised by
 # s6. Built on Chainguard's Wolfi, which is rebuilt daily with fixes; every package is upgraded
 # at build time, so nothing comes from a stale layer.
@@ -26,7 +26,7 @@ ARG WOLFI_IMAGE=cgr.dev/chainguard/wolfi-base@sha256:0832f44406b8c9adac5783a829e
 # .github/scripts/check-runtime-versions.sh checks they agree and that the running container has them.
 ARG PYTHON_VERSION=3.15.3
 ARG NGINX_VERSION=1.31.11
-ARG POSTGRES_VERSION=18.7
+ARG POSTGRES_VERSION=19.0
 
 # Tool pack versions (BLI-72, formerly BLI-28's 5 separate packs).
 ARG GO_PACKAGE=go-1.27
@@ -432,7 +432,7 @@ ARG JRE_PACKAGE
 ARG RUBY_PACKAGE
 
 # python: the API, and every Python-based pack tool's venv. nodejs/npm: the web app, and retire
-# (a pack tool). nginx: TLS and the web app. postgresql-18: the database; its client (pg_dump)
+# (a pack tool). nginx: TLS and the web app. postgresql-19: the database; its client (pg_dump)
 # copies the database before a migration. s6: supervises the three. setpriv: drops each service
 # to its own user. tini: the first process. openssl: the first-start certificate, and testssl.sh.
 # acme.sh: gets a Let's Encrypt certificate for the setup wizard (docs/how-to/setup.md). curl: the
@@ -448,12 +448,12 @@ ARG RUBY_PACKAGE
 # hadolint ignore=DL3018
 RUN echo "$APK_REFRESH $IMAGE_REFRESH" > /dev/null \
     && apk upgrade --no-cache \
-    && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-18>=${POSTGRES_VERSION}" \
+    && apk add --no-cache "nginx-mainline>=${NGINX_VERSION}" "postgresql-19>=${POSTGRES_VERSION}" \
         "python-3.15>=${PYTHON_VERSION}" \
     && apk add --no-cache "$JRE_PACKAGE" "$NODE_PACKAGE" "$RUBY_PACKAGE" acme.sh bash bind-tools \
         ca-certificates-bundle coreutils curl gitleaks grype libcap-utils libpcap \
         nginx-mainline-mime-types nmap npm nuclei openssl "openssl-4.0-libcrypto>=4.0.4-r0" \
-        "openssl-4.0-libssl>=4.0.4-r0" osv-scanner postgresql-18-client procps s6 setpriv \
+        "openssl-4.0-libssl>=4.0.4-r0" osv-scanner postgresql-19-client procps s6 setpriv \
         syft tini uv whois \
     # Wolfi gives nmap file capabilities (raw sockets and more). The container drops them, and
     # the kernel then refuses to start the program at all, so they come off: it scans as an

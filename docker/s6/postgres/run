@@ -1,5 +1,5 @@
 #!/bin/sh
-# PostgreSQL 18, with no TCP port: the unix socket in /run/postgresql, readable by the pgsock
+# PostgreSQL 19, with no TCP port: the unix socket in /run/postgresql, readable by the pgsock
 # group (the API) only, and no password (docker/pg_hba.conf).
 exec setpriv --reuid=postgres --regid=postgres --init-groups --no-new-privs -- \
   postgres -D /data/postgres \

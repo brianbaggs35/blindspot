@@ -17,7 +17,7 @@ How Blindspot is put together. [The plan](PLAN.md) records why it was designed t
                 └───┬──────────────────┬────────┘
          unix socket│                  │unix socket
             ┌───────▼──────┐    ┌──────▼──────┐
-            │ PostgreSQL 18│    │ tool runner │──► the tools, as their own user
+            │ PostgreSQL 19│    │ tool runner │──► the tools, as their own user
             └──────────────┘    └─────────────┘
 ```
 
