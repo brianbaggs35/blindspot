@@ -10,6 +10,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The sixth version.
 
+### Changed
+
+- The packages Blindspot is built from are updated: the web app's and the API's libraries, the actions and linters CI runs, and in the image Dalfox 2.13.2, Commix 4.2, Checkov 3.4.17, the Go libraries the Go tools are built with, and Java 25 to run ysoserial. TypeScript stays on 6.0.3.
+
 ## [0.0.5] - 2026-12-23
 
 The fifth version.
