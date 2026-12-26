@@ -38,7 +38,7 @@ Open `https://localhost`, accept the warning about the self-signed certificate, 
 - **Your choice of AI**: Anthropic, OpenAI and Ollama (local and cloud), with prompt caching and token and cost tracking for each agent and run.
 - **Secure by design**: one hardened container (nginx with TLS, API, PostgreSQL 18 on a unix socket), passkey sign-in, secrets encrypted at rest.
 
-The current version is 0.0.5, an early release: see the [changelog](CHANGELOG.md). Work is tracked on the BLI board in Jira, one ticket for each pull request.
+The current version is 0.0.6, an early release: see the [changelog](CHANGELOG.md). Work is tracked on the BLI board in Jira, one ticket for each pull request.
 
 ## HTTPS certificate
 
