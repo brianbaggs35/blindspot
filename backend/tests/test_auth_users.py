@@ -207,6 +207,8 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("POST", "/api/setup/tls/status"): "public",
         ("GET", "/api/certificates"): "admin",
         ("POST", "/api/certificates/issue"): "admin",
+        ("PUT", "/api/certificates/renewal"): "admin",
+        ("POST", "/api/certificates/renew"): "admin",
         ("GET", "/api/certificates/jobs/{job_id}"): "admin",
         ("POST", "/api/auth/login"): "public",
         ("POST", "/api/auth/logout"): "user",
