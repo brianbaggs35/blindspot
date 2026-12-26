@@ -24,6 +24,7 @@ The sixth version.
 
 - The Status page of an image built from source says the version of the code instead of `dev`.
 - ysoserial in the image builds payloads again: most gadget chains built nothing on a current Java, so it now runs on Java 8.
+- Loading spinners, in buttons too, are announced by screen readers as "Loading" instead of an unnamed progress bar.
 
 ## [0.0.5] - 2026-12-23
 

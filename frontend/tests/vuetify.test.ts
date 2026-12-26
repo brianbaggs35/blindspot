@@ -1,5 +1,7 @@
-import { createApp } from "vue";
+import { mount } from "@vue/test-utils";
+import { createApp, h } from "vue";
 import { describe, expect, it } from "vitest";
+import { VBtn, VProgressCircular } from "vuetify/components";
 import { createBlindspotVuetify, daylight, midnight } from "../src/plugins/vuetify";
 
 // WCAG contrast ratio between two #rrggbb colours.
@@ -65,5 +67,27 @@ describe("themes", () => {
       app.unmount();
       document.head.innerHTML = "";
     }
+  });
+
+  it("names the spinner a loading button draws, so it can be announced", () => {
+    const wrapper = mount(
+      { render: () => h(VBtn, { loading: true }, () => "Check again") },
+      { global: { plugins: [createBlindspotVuetify()] } },
+    );
+
+    expect(wrapper.get('[role="progressbar"]').attributes("aria-label")).toBe("Loading");
+    wrapper.unmount();
+  });
+
+  it("leaves the name a spinner was given", () => {
+    const wrapper = mount(
+      { render: () => h(VProgressCircular, { "aria-label": "Waiting for the answer" }) },
+      { global: { plugins: [createBlindspotVuetify()] } },
+    );
+
+    expect(wrapper.get('[role="progressbar"]').attributes("aria-label")).toBe(
+      "Waiting for the answer",
+    );
+    wrapper.unmount();
   });
 });
