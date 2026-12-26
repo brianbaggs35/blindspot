@@ -4,9 +4,9 @@ version = "0.0.6"
 description = "A self-hosted platform for web application penetration tests with AI agents"
 readme = "../README.md"
 license = "Apache-2.0"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = [
-  "fastapi==0.168.4",
+  "fastapi==0.168.5",
   "uvicorn==0.58.0",
   "pydantic-settings==2.16.4",
   "structlog==26.1.0",
@@ -21,7 +21,7 @@ dependencies = [
   "lxml==6.2.1",
   "cvss==3.6",
   "ollama==0.6.5",
-  "httpx2[http2]==2.18.1",
+  "httpx2[http2]==2.18.2",
   "sslyze==7.0.1",
   "dnspython==2.9.2",
   "playwright==1.66.1",
@@ -46,7 +46,7 @@ no-build = true
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py315"
 src = ["app", "tests"]
 
 [tool.ruff.lint]
@@ -71,7 +71,7 @@ max-positional-args = 5
 
 [tool.pyright]
 include = ["app", "tests"]
-pythonVersion = "3.14"
+pythonVersion = "3.15"
 typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"

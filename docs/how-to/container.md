@@ -44,7 +44,7 @@ Then run `make up` (or `docker compose up -d`) and open `https://localhost:8443`
 
 ## Versions
 
-The image runs **Python 3.14.11**, **nginx 1.31.11** (mainline) and **PostgreSQL 18.7**, the latest patch releases when they were chosen. The Dockerfile asks for them as minimums (`ARG PYTHON_VERSION`, `NGINX_VERSION` and `POSTGRES_VERSION`), and `apk` refuses to install anything older, so a base image that falls behind fails the build instead of shipping an old version. The smoke test then asks the running container for its versions, and CI uses the same Python and PostgreSQL (`.github/scripts/check-runtime-versions.sh` fails when they differ). To move to newer versions, change the three ARGs, the `python-version` and `postgres` image in the workflows, and the numbers in this guide, in one pull request.
+The image runs **Python 3.15.3**, **nginx 1.31.11** (mainline) and **PostgreSQL 18.7**, the latest patch releases when they were chosen. The Dockerfile asks for them as minimums (`ARG PYTHON_VERSION`, `NGINX_VERSION` and `POSTGRES_VERSION`), and `apk` refuses to install anything older, so a base image that falls behind fails the build instead of shipping an old version. The smoke test then asks the running container for its versions, and CI uses the same Python and PostgreSQL (`.github/scripts/check-runtime-versions.sh` fails when they differ). To move to newer versions, change the three ARGs, the `python-version` and `postgres` image in the workflows, and the numbers in this guide, in one pull request.
 
 ## Certificates
 
