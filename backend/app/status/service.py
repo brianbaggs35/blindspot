@@ -35,6 +35,7 @@ SOCKET_SECONDS = 2.0
 DISK_WARNING_PERCENT = 90
 CERTIFICATE_WARNING_DAYS = 14
 TOOLS_PAGE = "/tools"
+CERTIFICATE_PAGE = "/certificate"
 PACKAGES = (
     ("FastAPI", "fastapi"),
     ("Uvicorn", "uvicorn"),
@@ -322,6 +323,7 @@ def certificate_component(settings: Settings) -> Component:
             name=name,
             state=State.OFF,
             summary="No certificate was installed from here, so the server's own is in use.",
+            href=CERTIFICATE_PAGE,
         )
     ending = found.days_left < CERTIFICATE_WARNING_DAYS
     return Component(
@@ -334,6 +336,7 @@ def certificate_component(settings: Settings) -> Component:
             Fact(label="Ends", value=f"{found.expires_at:%Y-%m-%d}"),
             Fact(label="Days left", value=str(found.days_left)),
         ],
+        href=CERTIFICATE_PAGE,
     )
 
 

@@ -2,7 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OVERALL_WORDS, REFRESH_MS, stateLook, type SystemStatus } from "../src/status";
 import StatusView from "../src/views/StatusView.vue";
-import { mockApi, mountWithApp } from "./helpers";
+import { admin, mockApi, mountWithApp, viewer } from "./helpers";
 
 const found: SystemStatus = {
   overall: "warning",
@@ -68,6 +68,25 @@ describe("the status page", () => {
     expect(tools.text()).toContain("Needs attention");
     expect(tools.get("a").attributes("href")).toBe("/tools");
     expect(wrapper.get("tbody").text()).toContain("3.14.6");
+    wrapper.unmount();
+  });
+
+  it.each([
+    ["an administrator", admin, true],
+    ["a viewer", viewer, false],
+  ])("links %s to the certificate page only if they may open it", async (_, user, linked) => {
+    const certificate = {
+      id: "certificate",
+      name: "HTTPS certificate",
+      state: "ok",
+      summary: "Valid.",
+      facts: [],
+      href: "/certificate",
+    };
+    mockApi({ "GET /api/status": { json: { ...found, components: [certificate] } } });
+    const { wrapper } = await mountWithApp(StatusView, "/status", {}, { user });
+    await flushPromises();
+    expect(wrapper.find('[data-test="part-certificate"] a').exists()).toBe(linked);
     wrapper.unmount();
   });
 

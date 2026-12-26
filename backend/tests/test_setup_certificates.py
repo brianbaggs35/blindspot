@@ -26,19 +26,30 @@ from tests.conftest import (
 )
 
 from app.config import Settings, get_settings
-from app.setup import acme
+from app.db.migrate import upgrade
+from app.db.models import AppSetting
+from app.db.session import Database
+from app.setup import acme, renewal
 from app.setup.acme import (
+    Installed,
     JobBoard,
     Run,
     acme_paths,
     check_certificate,
     installed,
     new_job,
-    renew_if_due,
-    renewal_loop,
     start_job,
 )
 from app.setup.providers import BY_ID, PROVIDERS, missing, present, secrets_of, valid_host
+from app.setup.renewal import (
+    RENEWAL_KEY,
+    Renewal,
+    due_at,
+    read_renewal,
+    renew_if_due,
+    renewal_loop,
+    save_renewal,
+)
 
 FAKE = Path(__file__).parent / "fakes" / "acme.sh"
 GOOD_KEY = "okay-secret-key"
@@ -54,6 +65,12 @@ def acme_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("IONOS_SECRET", GOOD_KEY)
     get_settings.cache_clear()
     return tmp_path
+
+
+@pytest.fixture
+def migrated(database_url: str) -> str:
+    upgrade(database_url)
+    return database_url
 
 
 def settings_for(**changes: object) -> Settings:
@@ -360,6 +377,9 @@ def test_a_viewer_cannot_get_or_follow_certificates(
         == 403
     )
     assert viewer.get("/api/certificates/jobs/x").status_code == 403
+    assert viewer.post("/api/certificates/renew").status_code == 403
+    change = {"automatic": False, "days_before": 30}
+    assert viewer.put("/api/certificates/renewal", json=change).status_code == 403
 
 
 def test_issuing_needs_an_email_from_somewhere(api: TestClient, acme_env: Path) -> None:
@@ -399,6 +419,83 @@ def test_unknown_jobs_and_jobs_of_the_other_scope_are_not_found(
     job = new_job("verify", HOST, BY_ID["ionos"], "setup")
     board.add(job)
     assert admin_with_email.get(f"/api/certificates/jobs/{job.id}").status_code == 404
+
+
+def issue_and_wait(client: TestClient) -> None:
+    job = client.post("/api/certificates/issue", json={"host": HOST, "provider": "ionos"}).json()
+    done = finished(client, f"/api/certificates/jobs/{job['id']}")
+    assert done["status"] == "succeeded", done
+
+
+def test_the_page_says_how_the_certificate_is_renewed_and_follows_the_last_job(
+    admin_with_email: TestClient, acme_env: Path
+) -> None:
+    client = admin_with_email
+    before = client.get("/api/certificates").json()
+    assert before["renewal"] == {
+        "automatic": True,
+        "days_before": 30,
+        "next_at": None,
+        "min_days": 1,
+        "max_days": 60,
+    }
+    assert before["job"] is None
+    assert before["own_certificate"] is False
+
+    issue_and_wait(client)
+    after = client.get("/api/certificates").json()
+    assert after["job"]["kind"] == "issue"
+    ends = datetime.fromisoformat(after["installed"]["expires_at"])
+    assert datetime.fromisoformat(after["renewal"]["next_at"]) == ends - timedelta(days=30)
+
+
+def test_your_own_certificate_is_pointed_out(
+    admin_with_email: TestClient, acme_env: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    own = tmp_path / "own"
+    own.mkdir()
+    monkeypatch.setenv("BLINDSPOT_OWN_CERTS_DIR", str(own))
+    get_settings.cache_clear()
+    (own / "fullchain.pem").write_text("chain")
+    assert admin_with_email.get("/api/certificates").json()["own_certificate"] is False
+    (own / "privkey.pem").write_text("key")
+    assert admin_with_email.get("/api/certificates").json()["own_certificate"] is True
+
+
+def test_an_administrator_changes_the_renewal(admin_with_email: TestClient, acme_env: Path) -> None:
+    client = admin_with_email
+    changed = client.put("/api/certificates/renewal", json={"automatic": False, "days_before": 14})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["next_at"] is None
+    kept = client.get("/api/certificates").json()["renewal"]
+    assert (kept["automatic"], kept["days_before"]) == (False, 14)
+    assert "certificate.renewal" in json.dumps(client.get("/api/audit").json())
+
+
+@pytest.mark.parametrize("days", [0, 61, "soon"])
+def test_a_renewal_out_of_range_is_refused(
+    admin_with_email: TestClient, acme_env: Path, days: object
+) -> None:
+    answer = admin_with_email.put(
+        "/api/certificates/renewal", json={"automatic": True, "days_before": days}
+    )
+    assert answer.status_code == 422
+
+
+def test_an_administrator_renews_the_installed_certificate(
+    admin_with_email: TestClient, acme_env: Path
+) -> None:
+    client = admin_with_email
+    nothing = client.post("/api/certificates/renew")
+    assert (nothing.status_code, nothing.json()["code"]) == (409, "nothing_installed")
+
+    issue_and_wait(client)
+    started = client.post("/api/certificates/renew")
+    assert started.status_code == 202, started.text
+    assert started.json()["kind"] == "renew"
+    done = finished(client, f"/api/certificates/jobs/{started.json()['id']}")
+    assert done["status"] == "succeeded", done
+    assert "certificate.renew" in json.dumps(client.get("/api/audit").json())
 
 
 # ---- jobs, steps and the board ----
@@ -611,39 +708,90 @@ def test_what_is_installed_comes_from_the_record_and_a_bad_record_is_nothing(
 
 
 async def test_a_certificate_with_30_days_or_less_is_renewed(acme_env: Path) -> None:
-    settings, board = get_settings(), JobBoard()
-    assert renew_if_due(board, settings) is None  # nothing installed
+    settings, board, by_default = get_settings(), JobBoard(), Renewal()
+    assert renew_if_due(board, settings, by_default) is None  # nothing installed
     write_record(settings, days_left=45)
-    assert renew_if_due(board, settings) is None  # not due
+    assert renew_if_due(board, settings, by_default) is None  # not due
     write_record(settings, days_left=29, provider="gone")
-    assert renew_if_due(board, settings) is None  # a provider that is no longer offered
+    assert renew_if_due(board, settings, by_default) is None  # a provider no longer offered
     write_record(settings, days_left=29)
-    job = renew_if_due(board, settings)
+    job = renew_if_due(board, settings, by_default)
     assert job is not None
     assert (job.kind, job.host, job.scope) == ("renew", HOST, "admin")
-    assert renew_if_due(board, settings) is None  # one is running already
+    assert renew_if_due(board, settings, by_default) is None  # one is running already
     await board.stop()
 
 
-async def test_the_renewal_loop_checks_again_and_survives_a_failure(
-    acme_env: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls: list[int] = []
+async def test_the_administrators_choice_decides_when_and_whether(acme_env: Path) -> None:
+    settings, board = get_settings(), JobBoard()
+    write_record(settings, days_left=45)
+    assert renew_if_due(board, settings, Renewal(automatic=False, days_before=60)) is None
+    assert renew_if_due(board, settings, Renewal(days_before=44)) is None
+    assert renew_if_due(board, settings, Renewal(days_before=46)) is not None
+    await board.stop()
 
-    def check(_board: JobBoard, _settings: Settings) -> None:
-        calls.append(1)
+
+def installed_for(*, lifetime: int) -> Installed:
+    issued = datetime(2026, 1, 1, tzinfo=UTC)
+    return Installed(HOST, "ionos", "me@example.com", issued, issued + timedelta(days=lifetime))
+
+
+def test_a_long_wait_never_renews_a_short_certificate_over_and_over() -> None:
+    ninety, short = installed_for(lifetime=90), installed_for(lifetime=45)
+    assert due_at(ninety, Renewal(days_before=30)) == ninety.expires_at - timedelta(days=30)
+    assert due_at(short, Renewal(days_before=60)) == short.issued_at + timedelta(days=15)
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        "off",
+        {"automatic": "no", "days_before": 10},
+        {"automatic": False},
+        {"automatic": False, "days_before": 0},
+        {"automatic": False, "days_before": 61},
+    ],
+)
+async def test_a_choice_that_cannot_be_read_counts_as_the_default(
+    migrated: str, stored: object
+) -> None:
+    database = Database(migrated)
+    try:
+        async with database.sessions.begin() as session:
+            assert await read_renewal(session) == Renewal()
+            session.add(AppSetting(key=RENEWAL_KEY, value=stored))
+            await session.flush()
+            assert await read_renewal(session) == Renewal()
+            await save_renewal(session, Renewal(automatic=False, days_before=10))
+            session.expire_all()
+            assert await read_renewal(session) == Renewal(automatic=False, days_before=10)
+    finally:
+        await database.close()
+
+
+async def test_the_renewal_loop_checks_again_and_survives_a_failure(
+    migrated: str, acme_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[Renewal] = []
+
+    def check(_board: JobBoard, _settings: Settings, chosen: Renewal) -> None:
+        calls.append(chosen)
         if len(calls) == 1:
             raise RuntimeError("one bad check")
 
-    monkeypatch.setattr(acme, "renew_if_due", check)
-    task = asyncio.ensure_future(renewal_loop(JobBoard(), get_settings(), every_seconds=0.01))
+    monkeypatch.setattr(renewal, "renew_if_due", check)
+    database = Database(migrated)
+    task = asyncio.ensure_future(
+        renewal_loop(JobBoard(), get_settings(), database, every_seconds=0.01, first_delay=0)
+    )
     for _ in range(100):
         if len(calls) >= 2:
             break
         await asyncio.sleep(0.02)
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
-    assert len(calls) >= 2
+    await database.close()
+    assert calls[:2] == [Renewal(), Renewal()]
 
 
 async def test_start_job_refuses_a_second_run_and_stop_cancels_the_first(
