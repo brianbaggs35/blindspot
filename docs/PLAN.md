@@ -42,7 +42,7 @@ Blindspot is a self-hosted platform where one person can run a complete web appl
 - **The name is the feature.** The central Mission Control view is a *blindspot radar*: every test is a segment; tested ones light up, untested ones glow amber. You always see what has **not** been looked at.
 - **Safe by construction.** Scope, risk level, approvals and budgets are enforced by deterministic code the model cannot override. Nothing runs before a written-authorization attestation.
 - **Understandable by default.** Every tool result has a plain-language view for anyone, a technical view, and the raw output for experts.
-- **One container.** nginx with TLS, the API, PostgreSQL 18 (unix socket, no TCP) and the web app in one hardened image. Optional isolated tool containers for stronger sandboxing ([section 7](#7-tools-execution-isolation-and-permissions)).
+- **One container.** nginx with TLS, the API, PostgreSQL 19 (unix socket, no TCP) and the web app in one hardened image. Optional isolated tool containers for stronger sandboxing ([section 7](#7-tools-execution-isolation-and-permissions)).
 
 ### Who it is for
 
@@ -65,7 +65,7 @@ Multi-tenant SaaS, scheduled continuous scanning, non-web targets (network, mobi
 | Agent framework | **Pydantic AI 2.x** with our own deterministic mission engine | Multi-provider, typed outputs, per-call cache/token usage, very active, Python 3.14 compatible. [Comparison](research/agent-frameworks.md) |
 | UI library | **Vuetify 4** (Material Design 3) | You suggested it, AresGate already uses it, best-in-class data tables, theming and accessibility. Alternative: PrimeVue 5 (see [open questions](#21-open-questions-and-things-i-could-not-verify)) |
 | Language versions | Python 3.14, **TypeScript 6.0.3**, Vue 3.5, Vite 8 | npm's current `latest` is TypeScript **7.0.2**; we pin 6 as requested and track 7 in a ticket |
-| Database | PostgreSQL 18 over a **unix socket**, peer authentication, no TCP listener | No password to leak, nothing to attack over the network |
+| Database | PostgreSQL 19 over a **unix socket**, peer authentication, no TCP listener | No password to leak, nothing to attack over the network |
 | Web server | nginx mainline, TLS 1.3, Let's Encrypt or bring-your-own | As requested |
 | Secrets | AES-256-GCM sealing with HKDF per-purpose keys; Argon2id password hashes; passkeys | Passwords are hashed (one-way), API keys and credentials encrypted (reversible only with the app key) |
 | Tool isolation | **Pluggable runner**: in-container sandbox by default, **optional Docker runner** through a restricted socket proxy | Keeps the "one container" promise while allowing real per-tool isolation. Needs your decision, see [7.2](#72-where-tools-run-the-single-container-question) |
@@ -95,7 +95,7 @@ Multi-tenant SaaS, scheduled continuous scanning, non-web targets (network, mobi
  │    │                     serves the built Vue app, proxies /api + SSE   │
  │    ├─ api                FastAPI (uvicorn): REST + Server-Sent Events   │
  │    ├─ worker             mission engine: runs agents and tools          │
- │    └─ postgres 18        listen_addresses='' (unix socket only)         │
+ │    └─ postgres 19        listen_addresses='' (unix socket only)         │
  │                                                                         │
  │   /run/postgresql  ◄── socket, group-restricted: api + worker only      │
  │   /data            ◄── volume: database, vault key, evidence, reports   │
@@ -198,7 +198,7 @@ Chainguard Wolfi base image. Package names and versions read from the Wolfi x86_
 | Need | Wolfi package | Version |
 | --- | --- | --- |
 | Web server | `nginx-mainline` | 1.31.9 |
-| Database | `postgresql-18` | 18.7 |
+| Database | `postgresql-19` | 19.0 |
 | Runtime | `python-3.14` | 3.14.10 |
 | Frontend build stage | `nodejs-26` | 26.15.0 |
 | Process supervisor | `s6` | 2.15.1.1 |
