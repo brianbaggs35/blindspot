@@ -1,4 +1,5 @@
 import { aliases, mdi } from "vuetify/iconsets/mdi-svg";
+import type { ComponentOptions, ComponentPublicInstance } from "vue";
 import { createVuetify, type ThemeDefinition } from "vuetify";
 import { cspNonce } from "../csp";
 
@@ -38,9 +39,19 @@ export const daylight: ThemeDefinition = {
   variables: { "medium-emphasis-opacity": 0.75, "high-emphasis-opacity": 0.92 },
 };
 
+// A spinner is announced as a progress bar, which needs a name. A loading button draws its own and
+// takes neither a name nor a default for it, so each spinner without one is named as it appears.
+const nameSpinners: ComponentOptions = {
+  mounted(this: ComponentPublicInstance) {
+    if (this.$options.name !== "VProgressCircular") return;
+    const spinner = this.$el as Element;
+    if (!spinner.hasAttribute("aria-label")) spinner.setAttribute("aria-label", "Loading");
+  },
+};
+
 export function createBlindspotVuetify(defaultTheme: "midnight" | "daylight" = "midnight") {
   const nonce = cspNonce();
-  return createVuetify({
+  const vuetify = createVuetify({
     icons: { defaultSet: "mdi", aliases, sets: { mdi } },
     theme: {
       defaultTheme,
@@ -52,4 +63,10 @@ export function createBlindspotVuetify(defaultTheme: "midnight" | "daylight" = "
       VCard: { rounded: "lg" },
     },
   });
+  const { install } = vuetify;
+  vuetify.install = (app) => {
+    install(app);
+    app.mixin(nameSpinners);
+  };
+  return vuetify;
 }
