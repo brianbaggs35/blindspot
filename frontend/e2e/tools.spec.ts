@@ -61,7 +61,9 @@ test.describe("Tools (administrator)", () => {
 
       const wapiti = page.getByLabel("Wapiti", { exact: true });
       await expect(wapiti.locator("[data-test=licence]")).toContainText("GPL-2.0");
-      await expect(wapiti.locator("[data-test=licence]")).toContainText("does not ship Wapiti");
+      await expect(wapiti.locator("[data-test=licence]")).toContainText(
+        "comes in the Blindspot image",
+      );
       await expect(
         page.getByLabel("Nikto", { exact: true }).locator("[data-test=licence]"),
       ).toContainText("never contains them");

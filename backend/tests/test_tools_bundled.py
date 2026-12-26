@@ -80,6 +80,8 @@ STATIC_TOOLS = (
     "o.grype",
     "o.checkov",
 )
+# The engines with an "o." id that come in the image too.
+SHIPPED_ENGINES = ("o.whatweb", "o.wapiti")
 
 
 SOURCE_ROOT = "/data/source/3f6c/blindspot-source"
@@ -92,8 +94,8 @@ def test_the_core_pack_is_there() -> None:
 def test_the_pack_follows_the_id_prefixes_of_the_methodology() -> None:
     tiers = {"c": Tier.CORE, "p": Tier.PACK, "o": Tier.OPTIONAL, "b": Tier.BUILTIN}
     assert {tool: manifest.tier for tool, manifest in TOOLS.items()} == {
-        # The scanners that read imported code come in the image (BLI-70).
-        tool: Tier.CORE if tool in STATIC_TOOLS else tiers[tool[0]]
+        # The scanners that read imported code come in the image (BLI-70), and so do some engines.
+        tool: Tier.CORE if tool in (*STATIC_TOOLS, *SHIPPED_ENGINES) else tiers[tool[0]]
         for tool in TOOLS
     }
 
@@ -244,16 +246,16 @@ def test_nikto_is_never_bundled_and_its_databases_are_not_in_the_repository() ->
 
 def test_every_optional_engine_says_what_its_licence_means_for_how_it_is_obtained() -> None:
     optional = [m for m in TOOLS.values() if m.tier is Tier.OPTIONAL]
-    assert {m.id for m in optional} == {"o.whatweb", "o.nikto", "o.wapiti", "o.zap"}
+    assert {m.id for m in optional} == {"o.nikto", "o.zap"}
     for manifest in [*optional, *(TOOLS[tool] for tool in STATIC_TOOLS)]:
         assert manifest.license, manifest.id
         assert len(manifest.licensing_note or "") > 40, manifest.id
-    # The two whose makers publish an image can be downloaded from the Tools page.
-    assert {m.id for m in optional if m.image} == {"o.nikto", "o.zap"}
+    # Their makers publish an image, which can be downloaded from the Tools page.
+    assert all(m.image for m in optional)
 
 
 def test_a_shipped_scanner_says_it_comes_in_the_image() -> None:
-    for tool in STATIC_TOOLS:
+    for tool in (*STATIC_TOOLS, *SHIPPED_ENGINES):
         assert "comes in the Blindspot image" in (TOOLS[tool].licensing_note or ""), tool
 
 
