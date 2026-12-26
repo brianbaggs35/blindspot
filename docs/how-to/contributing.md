@@ -30,7 +30,7 @@ Coverage rules: pytest and Vitest stay at 100% (the build fails below 95%); Play
 
 ## Releases
 
-The version is in four files that must agree: `backend/pyproject.toml`, `backend/uv.lock` (the `blindspot` entry), `frontend/package.json` and `frontend/package-lock.json` (twice). `CHANGELOG.md` holds what changed, newest first, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style: add each user-visible change under `## [Unreleased]` in the pull request that makes it.
+The version is in four files that must agree: `backend/pyproject.toml`, `backend/uv.lock` (the `blindspot` entry), `frontend/package.json` and `frontend/package-lock.json` (twice). `backend/app/tools/images.lock.json` carries it too. `CHANGELOG.md` holds what changed, newest first, in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style: add each user-visible change under `## [Unreleased]` in the pull request that makes it.
 
 To release version `x.y.z`:
 
