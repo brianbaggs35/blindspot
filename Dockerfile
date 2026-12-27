@@ -530,6 +530,12 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         > /usr/local/bin/graphw00f && \
     printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/python3 /opt/sqlmap/sqlmap.py "$@"\n' \
         > /usr/local/bin/sqlmap && \
+    # theHarvester and Schemathesis are venv scripts, in venvs that are on the API server's own
+    # PATH but not the tool runner's (BLI-114): wrapped the same way as the tools above.
+    printf '#!/bin/sh\nexec /opt/venvs/osint/bin/theHarvester "$@"\n' \
+        > /usr/local/bin/theHarvester && \
+    printf '#!/bin/sh\nexec /opt/venvs/web-tools/bin/schemathesis "$@"\n' \
+        > /usr/local/bin/schemathesis && \
     printf '#!/bin/sh\nexport GEM_PATH=/opt/whatweb-gems:\nexec /usr/bin/ruby /opt/whatweb/whatweb "$@"\n' \
         > /usr/local/bin/whatweb && \
     ln -s /opt/venvs/wapiti/bin/wapiti /usr/local/bin/wapiti && \
@@ -547,7 +553,8 @@ RUN npm install --global --ignore-scripts "retire@${RETIRE_VERSION}" && npm cach
         'exec /usr/bin/grype "$@"' > /usr/local/bin/grype && \
     chmod +x /usr/local/bin/commix /usr/local/bin/sstimap /usr/local/bin/graphw00f /usr/local/bin/sqlmap \
         /usr/local/bin/testssl.sh /usr/local/bin/ysoserial /usr/local/bin/nuclei \
-        /usr/local/bin/trivy /usr/local/bin/grype /usr/local/bin/whatweb && \
+        /usr/local/bin/trivy /usr/local/bin/grype /usr/local/bin/whatweb \
+        /usr/local/bin/theHarvester /usr/local/bin/schemathesis && \
     /opt/venv/bin/python -m compileall -q /opt/blindspot/app
 
 ENV BLINDSPOT_RELEASE=${RELEASE} \

@@ -1,0 +1,28 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "ServerError",
+      "evidence": null,
+      "location": null,
+      "reference": "ST101",
+      "severity": "critical",
+      "tags": [
+        "api"
+      ],
+      "target": "GET /api/items",
+      "title": "Server error"
+    }
+  ],
+  "parser": "schemathesis_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

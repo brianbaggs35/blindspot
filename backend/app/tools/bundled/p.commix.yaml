@@ -1,0 +1,33 @@
+id: p.commix
+name: commix
+category: injection
+tier: pack
+binary: commix
+risk: active
+params:
+  url:
+    {
+      type: target,
+      required: true,
+      description: "The address, with the parameter to test in its query string",
+    }
+  level:
+    type: enum
+    values: ["1", "2", "3"]
+    default: "1"
+    description: "How hard to look: higher levels try more, slower payloads"
+argv:
+  - --url
+  - "{url}"
+  - --batch
+  - --skip-technique=f
+  - --level
+  - "{level}"
+ok_exit_codes: [0]
+version: { args: [--version], pattern: "([0-9]+(?:\\.[0-9]+)+)" }
+timeout_s: 900
+max_output_mb: 10
+parsers: [commix_text]
+homepage: https://github.com/commixproject/commix
+explain: "Tries to make a parameter run an operating system command and checks whether the response shows it did, the way sqlmap checks for a database."
+could_go_wrong: "Sends shell metacharacters and, if a command actually runs, their side effects happen on the target. The file-based technique, which would write a file to the server to read the result, is always left out."

@@ -1,0 +1,28 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "DOM verification successful for param q (DOM marker)",
+      "evidence": null,
+      "location": null,
+      "reference": "CWE-79",
+      "severity": "high",
+      "tags": [
+        "xss"
+      ],
+      "target": "http://vuln:8000/search?q=%3Csvg%20onload%3Dalert%281%29%20class%3Ddlx59cc649c%3E",
+      "title": "Triggered XSS Payload (DOM marker): q=<svg onload=alert(1) class=dlx59cc649c>"
+    }
+  ],
+  "parser": "dalfox_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

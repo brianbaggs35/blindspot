@@ -1,0 +1,45 @@
+id: p.schemathesis
+name: Schemathesis
+category: api
+tier: pack
+binary: schemathesis
+risk: active
+params:
+  schema: { type: target, required: true, description: "The OpenAPI or GraphQL schema, as a URL" }
+  url:
+    {
+      type: target,
+      required: true,
+      description: "The API's base address, if the schema does not say",
+    }
+  max_examples:
+    {
+      type: integer,
+      minimum: 1,
+      maximum: 200,
+      default: 20,
+      description: "Most test cases to try for each operation",
+    }
+argv:
+  - run
+  - "{schema}"
+  - --url
+  - "{url}"
+  - --checks
+  - not_a_server_error
+  - --phases
+  - examples,coverage
+  - --max-examples
+  - "{max_examples}"
+  - --report
+  - json
+  - --report-json-path
+  - /dev/stdout
+ok_exit_codes: [0, 1, 2]
+version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 900
+max_output_mb: 20
+parsers: [schemathesis_json]
+homepage: https://github.com/schemathesis/schemathesis
+explain: "Reads an API's own OpenAPI or GraphQL schema and generates requests from it, checking only that the server never answers its own documented shape with an unhandled server error."
+could_go_wrong: "Sends generated, sometimes malformed requests to every operation the schema describes, which can fill logs and, on an API with side effects, create real records."

@@ -43,6 +43,13 @@ FILES = {
     "grype_json": "grype.json",
     "checkov_json": "checkov.json",
     "sqlmap_text": "sqlmap.txt",
+    "dalfox_json": "dalfox.json",
+    "retire_json": "retire.json",
+    "graphw00f_csv": "graphw00f.csv",
+    "schemathesis_json": "schemathesis.json",
+    "commix_text": "commix.txt",
+    "sstimap_text": "sstimap.txt",
+    "theharvester_text": "theharvester.txt",
 }
 TOKEN = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.c2lnbmF0dXJl"
 

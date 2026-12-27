@@ -1,0 +1,28 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "SSTImap rendered template code through this parameter using Jinja2.",
+      "evidence": "SSTImap identified the following injection point:\n\n  Query parameter: name\n  Engine: Jinja2\n  Injection: *\n  Context: text\n  OS: posix-linux\n  Technique: rendered\n  Capabilities:\n\n    Shell command execution: ok\n    Bind and reverse shell: ok\n    File write: ok\n    File read: ok\n    Code evaluation: ok, python code\n\n[+] Rerun SSTImap providing one of the following options:\n    --interactive                Run SSTImap in interactive mode to switch between exploitation modes without losing progress.\n    --save-vuln DEST             Save the detected vulnerability to file to use later\n    --os-shell                   Prompt for an interactive operating system shell.\n    --os-cmd                     Execute an operating system command.\n    --eval-shell                 Prompt for an interactive shell on the template engine base language.\n    --eval-cmd                   Evaluate code in the template engine base language.\n    --tpl-shell                  Prompt for an interactive shell on the template engine.\n    --tpl-cmd                    Inject code in the template engine.\n    --bind-shell PORT            Connect to a shell bind to a target port.\n    --reverse-shell HOST PORT    Send a shell back to the attacker's port.\n    --upload LOCAL REMOTE        Upload files to the server.\n    --download REMOTE LOCAL      Download remote files.",
+      "location": null,
+      "reference": null,
+      "severity": "critical",
+      "tags": [
+        "ssti"
+      ],
+      "target": null,
+      "title": "Server-side template injection in the query parameter name"
+    }
+  ],
+  "parser": "sstimap_text",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

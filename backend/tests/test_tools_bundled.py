@@ -66,6 +66,16 @@ EXAMPLES: dict[str, dict[str, Any]] = {
     "b.jsstatic": {"url": "https://app.example.com/app.js"},
     "b.wasm": {"url": "https://app.example.com/app.wasm"},
     "b.oast": {"url": "https://app.example.com/", "callback": "abc123.oast.fun"},
+    "p.dalfox": {"url": "https://app.example.com/search?q=1"},
+    "p.commix": {"url": "https://app.example.com/ping?host=1"},
+    "p.sstimap": {"url": "https://app.example.com/hello?name=1"},
+    "p.schemathesis": {
+        "schema": "https://app.example.com/openapi.json",
+        "url": "https://app.example.com/",
+    },
+    "p.graphql": {"url": "https://app.example.com/graphql"},
+    "p.osint": {"domain": "app.example.com", "source": "crtsh"},
+    "p.retire": {"path": "src"},
 }
 
 
@@ -79,6 +89,7 @@ STATIC_TOOLS = (
     "o.syft",
     "o.grype",
     "o.checkov",
+    "p.retire",
 )
 # The engines with an "o." id that come in the image too.
 SHIPPED_ENGINES = ("o.whatweb", "o.wapiti")
@@ -135,6 +146,7 @@ def test_risk_classes_are_honest() -> None:
         "b.jsstatic",
         "b.wasm",
         "p.pd",
+        "p.osint",
     } | set(STATIC_TOOLS)
 
 
@@ -202,6 +214,19 @@ def test_the_commands_are_the_ones_the_tools_expect() -> None:
     assert argv("o.syft")[:3] == ["syft", "scan", f"dir:{root}"]
     assert argv("o.grype")[:2] == ["grype", f"dir:{root}"]
     assert argv("o.checkov")[:3] == ["checkov", "-d", f"{root}/infra"]
+    assert argv("p.dalfox")[:3] == ["dalfox", "scan", "https://app.example.com/search?q=1"]
+    assert argv("p.graphql") == [
+        "graphw00f",
+        "-d",
+        "-f",
+        "-r",
+        "-t",
+        "https://app.example.com/graphql",
+        "-o",
+        "/dev/stdout",
+    ]
+    assert argv("p.retire")[:2] == ["retire", "--path"]
+    assert argv("p.retire")[2] == f"{root}/src"
 
 
 def test_the_defaults_never_ask_for_the_gentlest_setting_to_be_exceeded() -> None:
@@ -287,4 +312,11 @@ def test_a_static_tool_never_sends_code_or_secrets_anywhere() -> None:
 
 def test_a_tool_that_exits_with_one_when_it_finds_something_says_so() -> None:
     assert TOOLS["o.osv"].ok_exit_codes == [0, 1]
-    assert [t for t, m in TOOLS.items() if m.ok_exit_codes != [0]] == ["o.osv"]
+    assert {t: m.ok_exit_codes for t, m in TOOLS.items() if m.ok_exit_codes != [0]} == {
+        "o.osv": [0, 1],
+        # Each means a clean run too, the way `o.osv` finding nothing still exits 0.
+        "p.dalfox": [0, 1],  # 1 when a target cannot be reached at all is still an error
+        "p.graphql": [0, 1],  # 1 is "no GraphQL endpoint found", a clean result
+        "p.schemathesis": [0, 1, 2],  # 1 is a failed check, 2 is "every operation was skipped"
+        "p.retire": [0, 13],  # retire's own code for "a known-vulnerable library was found"
+    }

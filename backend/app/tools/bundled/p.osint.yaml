@@ -1,0 +1,47 @@
+id: p.osint
+name: theHarvester
+category: information
+tier: pack
+binary: theHarvester
+risk: passive
+params:
+  domain: { type: target, required: true, description: "The company name or domain to search for" }
+  source:
+    type: enum
+    values:
+      [
+        bufferoverun,
+        certspotter,
+        crtsh,
+        dnsdumpster,
+        duckduckgo,
+        hackertarget,
+        otx,
+        rapiddns,
+        subdomaincenter,
+        urlscan,
+      ]
+    default: crtsh
+    description: "The public source to search. None of these need an API key."
+  limit:
+    {
+      type: integer,
+      minimum: 1,
+      maximum: 1000,
+      default: 200,
+      description: "Most results to read from the source",
+    }
+argv:
+  - --domain
+  - "{domain}"
+  - --source
+  - "{source}"
+  - --limit
+  - "{limit}"
+version: { args: [--help], pattern: "theHarvester ([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 300
+max_output_mb: 5
+parsers: [theharvester_text]
+homepage: https://github.com/laramies/theHarvester
+explain: "Asks a public source (certificate logs, a search engine, a DNS archive) what it knows about a domain: subdomains, hosts, email addresses and the people named alongside them."
+could_go_wrong: "Nothing is sent to the target itself; the question goes to the public source named above, which then knows the target was asked about."

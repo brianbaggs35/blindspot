@@ -50,6 +50,13 @@ CASES = [
     ("checkov_json", "checkov.json"),
     ("sqlmap_text", "sqlmap.txt"),
     ("sqlmap_text", "sqlmap-clean.txt"),
+    ("dalfox_json", "dalfox.json"),
+    ("retire_json", "retire.json"),
+    ("graphw00f_csv", "graphw00f.csv"),
+    ("schemathesis_json", "schemathesis.json"),
+    ("commix_text", "commix.txt"),
+    ("sstimap_text", "sstimap.txt"),
+    ("theharvester_text", "theharvester.txt"),
 ]
 
 

@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 from app.methodology.packs import bundled
-from app.tools.planned import NOT_DRIVEN, PLANNED, label
+from app.tools.planned import NOT_SHIPPED, PLANNED, label
 from app.tools.registry import bundled_tools
 
 
@@ -29,12 +29,12 @@ def test_every_entry_says_what_it_is_and_why_it_is_missing() -> None:
 
 
 def test_a_planned_tool_is_labelled_with_its_name() -> None:
-    assert label("p.osint") == "theHarvester (p.osint)"
+    assert label("c.hydra") == "THC Hydra (c.hydra)"
     assert label("c.nmap") == "c.nmap"
 
 
 def test_the_planned_tools_are_listed(admin: TestClient) -> None:
     listed = {one["id"]: one for one in admin.get("/api/tools/planned").json()}
     assert set(listed) == set(PLANNED)
-    assert listed["p.dalfox"]["name"] == "Dalfox"
-    assert listed["p.dalfox"]["reason"] == NOT_DRIVEN
+    assert listed["c.hydra"]["name"] == "THC Hydra"
+    assert listed["c.hydra"]["reason"] == NOT_SHIPPED

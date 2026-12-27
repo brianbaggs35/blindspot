@@ -1,0 +1,29 @@
+id: p.graphql
+name: graphw00f
+category: api
+tier: pack
+binary: graphw00f
+risk: active
+params:
+  url:
+    {
+      type: target,
+      required: true,
+      description: "The address to check, with or without its GraphQL path",
+    }
+argv:
+  - -d
+  - -f
+  - -r
+  - -t
+  - "{url}"
+  - -o
+  - /dev/stdout
+ok_exit_codes: [0, 1]
+version: { args: [--version], pattern: "([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 300
+max_output_mb: 5
+parsers: [graphw00f_csv]
+homepage: https://github.com/dolevf/graphw00f
+explain: "Looks for a GraphQL endpoint at the common paths under an address and, when it finds one, works out which GraphQL engine answers it from how it reacts to a few test queries."
+could_go_wrong: "Tries about twenty common paths and sends each a handful of GraphQL queries, which is as visible as a person poking around the API by hand."

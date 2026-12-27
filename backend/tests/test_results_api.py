@@ -144,6 +144,13 @@ def test_every_parser_belongs_to_a_bundled_tool() -> None:
         "o.syft",
         "o.grype",
         "o.checkov",
+        "p.dalfox",
+        "p.commix",
+        "p.sstimap",
+        "p.schemathesis",
+        "p.graphql",
+        "p.osint",
+        "p.retire",
     }
 
 

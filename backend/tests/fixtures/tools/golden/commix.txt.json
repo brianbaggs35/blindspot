@@ -1,0 +1,28 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "commix changed this parameter and the server ran what it sent.",
+      "evidence": "Technique: Results-based\nType: Classic command injection\nPayload: test\";printf \\\\40%s QVBIER$((87+73))$(printf QVBIER)QVBIER;\"\nTechnique: Boolean-based\nType: Blind command injection\nPayload: test\"|printf %s OAUDRK|tail -c +$(( ($(printf %s \"$(printf PBGAPK)\"|wc -c)==6) ? 1 : 7 ))\"",
+      "location": null,
+      "reference": null,
+      "severity": "critical",
+      "tags": [
+        "command-injection"
+      ],
+      "target": null,
+      "title": "Command injection in the GET parameter host"
+    }
+  ],
+  "parser": "commix_text",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}
