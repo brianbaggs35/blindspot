@@ -194,7 +194,8 @@ RUN git clone --branch "$TRUFFLEHOG_VERSION" --depth 1 \
 
 # ---- Tool pack: Dalfox (XSS), a Rust program since version 3 -------------------------------
 # Built from the pinned tag with its own committed Cargo.lock, so --locked fixes every crate and
-# its recorded checksum.
+# its recorded checksum. Upstream's release profile optimises the whole program as one unit, which
+# alone takes about twenty minutes on a CI runner, so Cargo's usual parallel units are used.
 FROM ${WOLFI_IMAGE} AS dalfox-pack-builder
 ARG APK_REFRESH=dev
 ARG RUST_PACKAGE
@@ -203,6 +204,7 @@ RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$RUST_PACKAGE" build-
 ARG DALFOX_VERSION
 WORKDIR /src/dalfox
 RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git . && \
+    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
     cargo build --release --locked --bin dalfox && \
     cp target/release/dalfox /opt/dalfox
 
