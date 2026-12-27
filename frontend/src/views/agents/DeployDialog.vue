@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { BUDGET_FIELDS, RISK_COLORS, RISK_LABELS, budgetProblem, dollars } from "../../agents";
+import { useToolRegistry } from "../../toolRegistry";
 import { api, describe } from "../../api/client";
 import type {
   AgentSettings,
@@ -17,6 +18,7 @@ const props = withDefaults(
   { only: () => [] },
 );
 const emit = defineEmits<{ started: [mission: Mission] }>();
+const { loadTools, toolName } = useToolRegistry();
 const open = defineModel<boolean>({ required: true });
 
 const step = ref<"choose" | "caps" | "review">("choose");
@@ -47,6 +49,7 @@ async function begin() {
   failure.value = "";
   preview.value = null;
   picked.value = [...props.only];
+  void loadTools();
   busy.value = true;
   try {
     const [current, tree] = await Promise.all([
@@ -224,7 +227,7 @@ async function start() {
               }}
             </li>
             <li v-if="preview.summary.tools.length > 0">
-              Tools: {{ preview.summary.tools.join(", ") }}.
+              Tools: {{ preview.summary.tools.map(toolName).join(", ") }}.
             </li>
             <li v-for="skip in preview.summary.skips" :key="skip.reason">
               {{ skip.tests }} skipped: {{ skip.reason }}

@@ -316,6 +316,14 @@ export interface ToolSummary {
   explain: string;
 }
 
+/** A tool a methodology names that Blindspot cannot run yet. */
+export interface PlannedTool {
+  id: string;
+  name: string;
+  explain: string;
+  reason: string;
+}
+
 export interface ReloadResult {
   added: string[];
   updates_available: string[];

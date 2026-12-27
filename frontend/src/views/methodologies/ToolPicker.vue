@@ -10,6 +10,7 @@ const props = defineProps<{
   tools: ToolSummary[] | null;
   missing: (id: string) => boolean;
   toolTitle: (id: string) => string;
+  whyMissing: (id: string) => string;
 }>();
 const chosen = defineModel<string[]>({ required: true });
 
@@ -42,6 +43,9 @@ function remove(at: number) {
             <v-chip v-if="missing(id)" size="x-small" color="warning" class="ms-1">
               Not available
             </v-chip>
+            <span v-if="whyMissing(id)" class="d-block text-medium-emphasis">
+              {{ whyMissing(id) }}
+            </span>
           </span>
           <MoveButtons
             :label="id"
