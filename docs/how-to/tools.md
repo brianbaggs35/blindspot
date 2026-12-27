@@ -34,7 +34,7 @@ explain: Looks for open network doors (ports) on a server and what listens behin
 could_go_wrong: Active scanning can trigger alerts and, rarely, upset fragile devices.
 ```
 
-`explain` and `could_go_wrong` are plain-language text for the Tools page. `category` puts the tool in one of the page's groups (`other` when left out). `memory_mb` is the memory limit a run gets when an administrator sets none. `env` sets up to eight variables for a Local run, where `{cache}` in a value becomes a folder that is kept from run to run; a custom tool may set none. `image_program` is the program's name inside `image` when it differs from `binary`. A tool written in Python inside the app has `execution: builtin` and a `handler` instead of a binary and arguments. `Manifest.model_json_schema()` is the JSON Schema.
+`explain` and `could_go_wrong` are plain-language text for the Tools page. `category` puts the tool in one of the page's groups: `information`, `configuration`, `identity`, `authentication`, `authorization`, `session`, `injection`, `errors`, `cryptography`, `logic`, `client`, `api`, `wasm`, `scanners`, `code` or `other` (`other` when left out). `memory_mb` is the memory limit a run gets when an administrator sets none. `env` sets up to eight variables for a Local run, where `{cache}` in a value becomes a folder that is kept from run to run; a custom tool may set none. `image_program` is the program's name inside `image` when it differs from `binary`. A tool written in Python inside the app has `execution: builtin` and a `handler` instead of a binary and arguments. `Manifest.model_json_schema()` is the JSON Schema.
 
 ### Parameter types
 
@@ -215,7 +215,7 @@ The runner calls `HANDLERS[manifest.handler](values, fetcher)`.
 
 ## The Tools page: where a tool runs, and its limits
 
-**Tools** in the menu (under System) lists every tool with its risk class, where it runs now, what is wrong if it cannot run, the program or image, and the limits it runs under. The tools are grouped by what they test, in the order of a test: information gathering, configuration, authentication, session management, input validation, cryptography, client side, APIs, business logic, general scanners, source code and other (a custom tool that names no category). Everyone signed in can read it; only an administrator can change anything.
+**Tools** in the menu (under System) lists every tool with its risk class, where it runs now, what is wrong if it cannot run, the program or image, and the limits it runs under. The tools are grouped into the categories of the OWASP WSTG, in its order: information gathering, configuration and deployment, identity management, authentication, authorization, session management, injection, error handling, cryptography, business logic, client side, API testing and WebAssembly. Then come vulnerability scanners that cover many of those, source code analysis and other (a custom tool that names no category). A category with no tool is not shown. Everyone signed in can read it; only an administrator can change anything.
 
 When no Docker answers, a **Connect Docker** card above the list gives the steps to connect one, with a **Check again** button.
 

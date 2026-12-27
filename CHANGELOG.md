@@ -12,6 +12,7 @@ The seventh version.
 
 ### Changed
 
+- Tools are grouped into the categories of the OWASP WSTG, in its order, with vulnerability scanners and source code analysis after them, and a custom tool can be filed under any of them. The old `input` category is now `injection`, and several tools moved to the category their tests belong to.
 - The packages Blindspot is built from are updated: FastAPI 0.169.0, the web app's fonts and type checker, and in the image Dalfox 3.4.0 (rewritten upstream in Rust, so it is now built from source with Cargo), Checkov 3.4.18, the Nuclei templates 10.5.5 and the Go libraries the Go tools are built with. TypeScript stays on 6.0.3.
 
 ### Security

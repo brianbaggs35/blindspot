@@ -6,7 +6,8 @@ import pytest
 from pydantic import ValidationError
 from tests.tools_helpers import CUSTOM, NMAP, manifest
 
-from app.tools.manifest import Manifest
+from app.tools.manifest import Category, Manifest
+from app.tools.registry import bundled_tools
 from app.tools.template import parse_template, starts_with_value
 
 
@@ -184,3 +185,38 @@ def test_a_template_is_understood_piece_by_piece() -> None:
 def test_a_tool_says_which_exit_codes_mean_it_printed_its_report() -> None:
     assert load(manifest(NMAP)).ok_exit_codes == [0]
     assert load(manifest(NMAP, ok_exit_codes=[0, 1])).ok_exit_codes == [0, 1]
+
+
+def test_every_bundled_tool_is_filed_under_a_category() -> None:
+    unfiled = [
+        tool.manifest.id for tool in bundled_tools() if tool.manifest.category is Category.OTHER
+    ]
+    assert unfiled == []
+
+
+def test_the_categories_cover_the_wstg_in_its_order() -> None:
+    assert [category.value for category in Category][:13] == [
+        "information",
+        "configuration",
+        "identity",
+        "authentication",
+        "authorization",
+        "session",
+        "injection",
+        "errors",
+        "cryptography",
+        "logic",
+        "client",
+        "api",
+        "wasm",
+    ]
+
+
+def test_a_category_saved_under_its_old_name_is_still_read() -> None:
+    assert load(manifest(category="input")).category is Category.INJECTION
+
+
+def test_a_category_that_does_not_exist_is_refused() -> None:
+    document = manifest(category="whatever")
+    with pytest.raises(ValidationError, match="category"):
+        load(document)
