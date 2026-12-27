@@ -27,6 +27,15 @@ const items = computed(() => {
   });
 });
 
+// A default whose model or provider was turned off is still the default, so it is named in its
+// own list instead of showing as an id.
+function itemsFor(role: RoleDefault) {
+  const chosen = role.model_ref;
+  if (chosen === null || items.value.some((item) => item.value === chosen)) return items.value;
+  const title = `${String(role.provider_name)} · ${String(role.model_id)} (turned off)`;
+  return [...items.value, { title, value: chosen, props: { disabled: true } }];
+}
+
 async function choose(role: RoleDefault, value: string | null) {
   failure.value = "";
   busyRole.value = role.role;
@@ -55,7 +64,7 @@ async function choose(role: RoleDefault, value: string | null) {
           v-for="role in roles"
           :key="role.role"
           :model-value="role.model_ref"
-          :items="items"
+          :items="itemsFor(role)"
           :label="role.label"
           :disabled="!canEdit"
           :loading="busyRole === role.role"

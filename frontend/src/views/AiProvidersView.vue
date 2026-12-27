@@ -62,6 +62,12 @@ function openForm(provider: Provider | null) {
   editing.value = provider;
   formOpen.value = true;
 }
+// The lists show what the server holds, so a new default is read back before it is announced.
+async function defaultSaved(job: string) {
+  await load(true);
+  tell(`Saved the default for ${job.toLowerCase()}.`);
+}
+
 async function saved(provider: Provider) {
   const added = editing.value === null;
   await load(true);
@@ -148,7 +154,7 @@ onMounted(() => load());
         :providers="providers"
         :models="models"
         :can-edit="canEdit"
-        @changed="(job) => tell(`Saved the default for ${job.toLowerCase()}.`)"
+        @changed="defaultSaved"
       />
     </StateView>
 

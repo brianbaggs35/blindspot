@@ -958,6 +958,35 @@ describe("The default model for each job", () => {
     expect(chat?.props("modelValue")).toBe("m-1");
   });
 
+  it("shows the model that was just chosen", async () => {
+    const { wrapper } = await page({ "PUT /api/ai/role-defaults/commander": { status: 204 } });
+    expect(selects(wrapper)[0]?.props("modelValue")).toBeNull();
+    const chosen = { ...roles[0], model_ref: "m-1", provider_name: "Anthropic" };
+    mockApi(
+      handlers({
+        "PUT /api/ai/role-defaults/commander": { status: 204 },
+        "GET /api/ai/role-defaults": { json: [chosen, roles[1]] },
+      }),
+    );
+    await selects(wrapper)[0]?.setValue("m-1");
+    await flushPromises();
+    expect(selects(wrapper)[0]?.props("modelValue")).toBe("m-1");
+    expect(selects(wrapper)[0]?.text()).toContain("Anthropic · Claude Opus 5.5");
+  });
+
+  it("names a default whose model was turned off", async () => {
+    const off = { ...roles[1], model_ref: "m-9", provider_name: "Anthropic", model_id: "old-one" };
+    const { wrapper } = await page({ "GET /api/ai/role-defaults": { json: [roles[0], off] } });
+    const chat = selects(wrapper)[1];
+    expect(chat?.text()).toContain("Anthropic · old-one (turned off)");
+    expect(chat?.props("items")).toContainEqual({
+      title: "Anthropic · old-one (turned off)",
+      value: "m-9",
+      props: { disabled: true },
+    });
+    expect(selects(wrapper)[0]?.props("items")).toHaveLength(1);
+  });
+
   it("saves a choice the moment it is made, and clears it", async () => {
     const { wrapper, calls } = await page({
       "PUT /api/ai/role-defaults/commander": { status: 204 },
