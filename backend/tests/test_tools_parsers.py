@@ -388,6 +388,10 @@ EMPTY = [
     ("syft_json", b'{"artifacts": []}'),
     ("grype_json", b'{"matches": []}'),
     ("checkov_json", b'[{"check_type": "terraform", "results": {"failed_checks": []}}]'),
+    ("dalfox_json", b'{"findings": []}'),
+    ("retire_json", b'{"data": []}'),
+    ("graphw00f_csv", b"Could not find GraphQL anywhere on this target.\n"),
+    ("schemathesis_json", b'{"operations": {}, "failures": []}'),
 ]
 
 
@@ -429,6 +433,13 @@ MALFORMED = [
     ("grype_json", b'{"matches": {}}'),
     ("checkov_json", b'{"a": 1}'),
     ("checkov_json", b"[1]"),
+    ("dalfox_json", b"[]"),
+    ("dalfox_json", b'{"a": 1}'),
+    ("retire_json", b"[]"),
+    ("retire_json", b'{"data": "nope"}'),
+    ("graphw00f_csv", b"not a graphw00f report"),
+    ("graphw00f_csv", b"url,detected_engine,timestamp\n"),
+    ("schemathesis_json", b"no json here at all"),
 ]
 
 
@@ -679,3 +690,97 @@ def test_sqlmap_reads_a_custom_place() -> None:
     found = parse_output("sqlmap_text", "c.sqlmap", output)
     assert found.issues[0].title == "SQL injection in the (custom) POST parameter JSON id"
     assert found.technologies == []
+
+
+def test_dalfox_skips_findings_it_cannot_read() -> None:
+    output = json.dumps(
+        {"findings": [1, {"type": "V", "message_str": "Reflected XSS", "severity": "high"}]}
+    ).encode()
+    found = parse_output("dalfox_json", "p.dalfox", output)
+    assert [i.title for i in found.issues] == ["Reflected XSS"]
+
+
+def test_retire_skips_entries_it_cannot_read() -> None:
+    output = json.dumps(
+        {
+            "data": [
+                "not an object",
+                {
+                    "file": "a.js",
+                    "results": [
+                        "not an object",
+                        {
+                            "component": "jquery",
+                            "version": "1.0",
+                            "vulnerabilities": ["not an object", {"severity": "low"}],
+                        },
+                    ],
+                },
+            ]
+        }
+    ).encode()
+    found = parse_output("retire_json", "p.retire", output)
+    assert [i.title for i in found.issues] == ["jquery 1.0 has a known vulnerability"]
+
+
+def test_schemathesis_skips_failures_it_cannot_read() -> None:
+    output = json.dumps(
+        {"operations": {}, "failures": ["not an object", {"title": "Server error"}]}
+    ).encode()
+    found = parse_output("schemathesis_json", "p.schemathesis", output)
+    assert [i.title for i in found.issues] == ["Server error"]
+
+
+def test_commix_without_an_injectable_parameter_is_clean() -> None:
+    output = b"[info] GET parameter 'q' does not seem to be injectable.\n"
+    assert parse_output("commix_text", "p.commix", output).is_empty()
+
+
+@pytest.mark.parametrize(
+    "output",
+    [b"not a commix report at all", b""],
+)
+def test_commix_output_that_is_not_a_report_is_refused(output: bytes) -> None:
+    with pytest.raises(ParseError, match="not a commix report"):
+        parse_output("commix_text", "p.commix", output)
+
+
+def test_sstimap_without_an_injectable_parameter_is_clean() -> None:
+    output = b"[*] All tested parameters appear to be not injectable.\n"
+    assert parse_output("sstimap_text", "p.sstimap", output).is_empty()
+
+
+@pytest.mark.parametrize(
+    "output",
+    [b"not an sstimap report at all", b""],
+)
+def test_sstimap_output_that_is_not_a_report_is_refused(output: bytes) -> None:
+    with pytest.raises(ParseError, match="not an SSTImap report"):
+        parse_output("sstimap_text", "p.sstimap", output)
+
+
+def test_theharvester_lists_what_it_found_in_each_section() -> None:
+    output = (
+        b"[*] Target: example.com \n\n"
+        b"[*] Hosts found: 2 \n"
+        b"---------------------\n"
+        b"host1.example.com:1.2.3.4\n"
+        b"host2.example.com:5.6.7.8\n"
+        b"\n"
+        b"[*] IPs found: 0 \n\n"
+        b"[*] Emails found: 1 \n"
+        b"---------------------\n"
+        b"person@example.com\n"
+        b"\n"
+        b"[*] People found: 0 \n\n"
+    )
+    found = parse_output("theharvester_text", "p.osint", output)
+    assert {i.title for i in found.issues} == {"2 hosts found", "1 emails found"}
+    hosts = next(i for i in found.issues if i.title == "2 hosts found")
+    assert hosts.tags == ["osint", "subdomain"]
+    assert "host1.example.com:1.2.3.4" in (hosts.evidence or "")
+
+
+def test_theharvester_output_that_is_not_a_report_is_refused() -> None:
+    with pytest.raises(ParseError, match="not a theHarvester report"):
+        parse_output("theharvester_text", "p.osint", b"not a theHarvester report at all")
