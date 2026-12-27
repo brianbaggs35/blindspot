@@ -67,14 +67,45 @@ Checked when the manifest loads: every placeholder names a parameter that will h
 
 ## Custom tools
 
-An administrator can define a tool with the API (the Tools page shows custom tools and sets how they run, but it has no editor for their definition yet). A custom tool:
+A tool Blindspot does not ship with can be added by an administrator. Choose **Custom tools** on the Tools page, then **Add a tool**. The same form edits a tool, and each tool has a page that shows its definition, how it runs, and the exact command a set of values would make.
 
-- has an id that starts with `x.`, so it can never replace a bundled tool, and the tier is always `custom` whatever the request says;
-- runs a program that is not an interpreter (`python`, `perl`, `node`, `awk`, `sed` and the like are refused, because `-c` or `-e` would turn every value into code);
-- asks for no capabilities;
-- goes through exactly the same checks as a bundled manifest, and later through the same scope guard, permissions and audit as every other tool.
+The form asks for:
 
-At most 100 custom tools can exist. Creating, changing and removing one is in the audit trail (`tool.custom.create`, `tool.custom.update`, `tool.custom.delete`), with the risk class and binary but never any value.
+- **What it is:** a name, an id, the category it is for (the WSTG categories, or a group for tools that fit none), the most it can do (passive, active, intrusive or destructive), what it does and what could go wrong. The id starts with `x.`, cannot change later and can never replace a bundled tool.
+- **Where it runs:** a Docker image, or a program installed in the Blindspot container (below).
+- **Values it takes:** each with a kind (target, text, whole number, yes or no, one of a list, ports, file, place in the source code). A target is checked against the pentest's scope before anything runs.
+- **Command:** the arguments in order, one to a row. `{name}` is a value and `{name...}` a list. An argument can be added only when a value is set, or equals something. A value is never split, joined into a string for a shell, or read as an option.
+- **Checks and limits:** the version check the **Test** button runs, time, output and memory limits, which exit codes mean it worked, and which output reader turns what it prints into findings (none keeps the raw text).
+
+Agents use a tool only when a test names it: add it to a test's playbook in **Methodologies**.
+
+### A tool in a Docker image
+
+Name the image the way you would pull it, such as `projectdiscovery/nuclei:latest` or `ghcr.io/owner/tool:1.2`, and press **Find image**. Blindspot asks Docker for it (what is on the machine first, then the registry, without downloading anything) and saves the name pinned to its digest, `registry/repository@sha256:...`, so a moving tag changes nothing. An image that is only on the machine that runs Docker (you built it there and never pushed it) is saved by its id. When the image is not there yet, saving starts the download, and the tool's page shows how far it has got.
+
+The program you name is started as the container's entry point, so it replaces the image's own. The container is the same locked-down one every tool gets (see [Docker](docker.md#what-a-tools-container-may-be)): unprivileged, read-only, no host folders, only the bridge network. **Connect Docker first**; without it only a name that already has a digest can be saved. A socket proxy also has to allow looking up a registry digest (`DISTRIBUTION=1` in Tecnativa's).
+
+### A program installed in the Blindspot container
+
+Blindspot runs in a container, so the path you give is inside it, not on the machine that runs Docker. Mount the folder that holds the program, read-only, and give the full path:
+
+```yaml
+services:
+  blindspot:
+    volumes:
+      - ./tools:/opt/custom-tools:ro
+```
+
+Then use `/opt/custom-tools/mytool` as the path. The program has to run on Linux inside the image (Wolfi, glibc; a static binary is safest) and be readable and executable by everyone (`chmod 755`), because tools run as an unprivileged user. If it is not found, the tool's page says so and shows these steps.
+
+### Rules that apply to every custom tool
+
+- It runs a program that is not a shell or an interpreter (`python`, `perl`, `node`, `awk`, `sed` and the like are refused, because `-c` or `-e` would turn every value into code).
+- It asks for no capabilities and sets no environment variables.
+- It goes through exactly the same checks as a bundled manifest, and the same scope guard, permissions and audit as every other tool.
+- Its definition says where it runs, so the default for all tools does not move it: an image runs in Docker and a path runs here. Only **Docker only** overrules this, keeping every tool out of the Blindspot container. A tool's own **Settings** can still choose.
+
+At most 100 custom tools can exist. Creating, changing and removing one is in the audit trail (`tool.custom.create`, `tool.custom.update`, `tool.custom.delete`), with the risk class and program but never any value.
 
 ## The registry
 

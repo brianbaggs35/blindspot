@@ -19,7 +19,7 @@ from app.db.models import CustomTool, ToolSetting
 from app.tools import approved
 from app.tools.docker import own, policy
 from app.tools.docker.lock import is_image_id
-from app.tools.docker.runner import NO_OWN_IMAGE, DockerRunner
+from app.tools.docker.runner import NO_LOCAL_IMAGE, DockerRunner
 from app.tools.runner.model import RunnerError, RunRequest
 from app.tools.settings import DockerState, SystemProbe
 from app.tools.settings_routes import get_probe
@@ -211,7 +211,7 @@ async def test_an_image_an_administrator_named_is_pulled_and_run() -> None:
 async def test_an_own_image_the_docker_does_not_have_is_never_pulled() -> None:
     docker = FakeDocker()
     without, wanted = runner(docker, OWN), request(OWN)
-    with pytest.raises(RunnerError, match=NO_OWN_IMAGE):
+    with pytest.raises(RunnerError, match=NO_LOCAL_IMAGE):
         await without.run(wanted)
     assert ("POST", "/images/create") not in docker.calls
 

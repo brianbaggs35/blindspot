@@ -12,6 +12,8 @@ export interface PageEntry {
 export const pages: readonly PageEntry[] = [
   { name: "home", path: "/" },
   { name: "tools", path: "/tools" },
+  { name: "custom tools", path: "/tools/custom" },
+  { name: "new custom tool", path: "/tools/custom/new" },
   { name: "ai providers", path: "/ai-providers" },
   { name: "ai usage", path: "/usage" },
   { name: "cve data", path: "/cve" },

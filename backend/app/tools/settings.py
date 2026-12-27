@@ -138,6 +138,10 @@ def _order(manifest: Manifest, setting: ToolSetting | None, default: RunMode) ->
     """The ways to run a tool, best first. One entry means there is no other way to try."""
     if setting is not None and setting.mode is not None:
         return [Where(setting.mode)]
+    # A custom tool's definition already says where its program is: in an image, or in this
+    # container. Only "Docker only", which keeps everything out of this container, overrules it.
+    if manifest.tier is Tier.CUSTOM and default is not RunMode.DOCKER_ONLY:
+        return [Where.DOCKER if manifest.image else Where.LOCAL]
     if default is RunMode.PREFER_LOCAL:
         return [Where.LOCAL, Where.DOCKER]
     if default is RunMode.PREFER_DOCKER:

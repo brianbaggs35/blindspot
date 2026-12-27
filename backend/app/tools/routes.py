@@ -5,23 +5,32 @@ Anyone signed in can read. Everything else needs an administrator, goes through 
 as a bundled manifest, and a change is in the audit trail. Nothing here runs a tool.
 """
 
+import contextlib
+from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import audit
 from app.auth.deps import Admin, SignedIn
+from app.config import get_settings
 from app.db.models import CustomTool, ToolSetting
 from app.db.session import SessionDep
 from app.errors import AppError
 from app.methodology.spec import ToolId
 from app.tools.argv import build_call
+from app.tools.docker.engine import DockerEngine, DockerError
+from app.tools.docker.lock import LockError
+from app.tools.docker.named import PROXY_HINT, ImageNameError, NamedImage, find_image, parse_name
+from app.tools.docker.runner import engine_for
 from app.tools.manifest import Manifest, Tier
 from app.tools.params import ToolInputError
+from app.tools.parsers import PARSERS
 from app.tools.registry import Tool, fingerprint, load_registry
+from app.tools.runner.model import RunnerError
 
 router = APIRouter(prefix="/api", tags=["tools"])
 
@@ -54,6 +63,38 @@ class PreviewIn(BaseModel):
 class Preview(BaseModel):
     argv: list[str]
     targets: list[str]
+
+
+class ImageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=300)
+
+
+class ImageFound(BaseModel):
+    """The pinned reference to save on a custom tool, and whether Docker has the image yet."""
+
+    image: str
+    present: bool
+    size_mb: int | None
+
+
+async def get_engine() -> AsyncIterator[DockerEngine | None]:
+    """A connection to Docker for this request, or None when none is set up. Tests replace this."""
+    settings = get_settings()
+    engine = None
+    if settings.docker_host:
+        # The Tools page says what is wrong with a bad address or lock file.
+        with contextlib.suppress(LockError, RunnerError):
+            engine = engine_for(settings.docker_host, str(settings.docker_lock_file))
+    try:
+        yield engine
+    finally:
+        if engine is not None:
+            await engine.aclose()
+
+
+EngineDep = Annotated[DockerEngine | None, Depends(get_engine)]
 
 
 def _summary(tool: Tool) -> ToolSummary:
@@ -136,6 +177,39 @@ async def preview(tool_id: ToolId, body: PreviewIn, _who: Admin, session: Sessio
             422, "invalid_tool_input", "Those values do not fit the tool", str(error)
         ) from None
     return Preview(argv=list(call.argv), targets=list(call.targets))
+
+
+@router.get("/tools/custom/parsers")
+async def list_parsers(_who: Admin) -> list[str]:
+    """The output readers a custom tool can use to turn what it prints into findings."""
+    return sorted(PARSERS)
+
+
+@router.post("/tools/custom/image")
+async def resolve_image(body: ImageIn, _who: Admin, engine: EngineDep) -> ImageFound:
+    """Pin an image named as people write it (`owner/tool:latest`) to its digest. Docker answers
+    from what it has, or asks the registry. Nothing is downloaded or saved."""
+    try:
+        name = parse_name(body.name)
+    except ImageNameError as error:
+        raise AppError(422, "invalid_image_name", "That is not an image name", str(error)) from None
+    if engine is None:
+        if name.digest is None:
+            raise AppError(
+                409,
+                "docker_not_connected",
+                "Docker is not connected",
+                "Connect Docker to look up a tag, or give the image with its @sha256 digest.",
+            )
+        return ImageFound(image=f"{name.path}@{name.digest}", present=False, size_mb=None)
+    try:
+        found: NamedImage = await find_image(engine, name)
+    except DockerError as error:
+        hint = PROXY_HINT if error.status == 403 else ""
+        raise AppError(
+            502, "image_not_found", "Docker could not find that image", error.message + hint
+        ) from None
+    return ImageFound(image=found.reference, present=found.present, size_mb=found.size_mb)
 
 
 @router.post("/tools/custom", status_code=201)

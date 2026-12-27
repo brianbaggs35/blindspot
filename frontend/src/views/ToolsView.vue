@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { mdiRefresh } from "@mdi/js";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { mdiRefresh, mdiWrenchOutline } from "@mdi/js";
+import { computed, onMounted, ref } from "vue";
 import { api, describe } from "../api/client";
-import type { RunMode, ToolImage, ToolSetting, ToolSettings, ToolTestResult } from "../api/types";
+import type { RunMode, ToolImage, ToolSetting, ToolSettings } from "../api/types";
 import PageHeader from "../components/PageHeader.vue";
 import StateView from "../components/StateView.vue";
+import { useToolImages } from "../composables/useToolImages";
+import { useToolTest } from "../composables/useToolTest";
 import { RUN_MODES, byCategory } from "../tools";
 import { useAuthStore } from "../stores/auth";
 import InstallHelp from "./tools/InstallHelp.vue";
@@ -42,48 +44,10 @@ async function load(quiet = false) {
   }
 }
 
-// The images that can be downloaded, looked at again while one is downloading.
-const WATCH_MS = 2000;
-const images = ref<ToolImage[]>([]);
-let watching = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
-let gone = false;
+const { images, loadImages } = useToolImages(() => load(true));
 
 function imageOf(tool: ToolSetting): ToolImage | undefined {
   return images.value.find((one) => one.tool_id === tool.id);
-}
-
-function lookAgain(mine: number) {
-  timer = setTimeout(() => void refreshImages(mine), WATCH_MS);
-}
-
-async function refreshImages(mine: number) {
-  let found: ToolImage[];
-  try {
-    found = await api<ToolImage[]>("GET", "/api/tools/settings/images");
-  } catch {
-    // The page works without them; while one is downloading, ask again later.
-    if (mine === watching && !gone && images.value.some((one) => one.running)) lookAgain(mine);
-    return;
-  }
-  if (mine !== watching || gone) return;
-  const finished = images.value.some(
-    (before) =>
-      before.running && found.some((now) => now.tool_id === before.tool_id && now.present),
-  );
-  images.value = found;
-  if (found.some((one) => one.running)) lookAgain(mine);
-  if (finished) await load(true); // where the tool runs has changed
-}
-
-async function loadImages(reachable: boolean) {
-  clearTimeout(timer);
-  const mine = ++watching;
-  if (!reachable) {
-    images.value = [];
-    return;
-  }
-  await refreshImages(mine);
 }
 
 async function download(tool: ToolSetting) {
@@ -129,32 +93,9 @@ async function reset(tool: ToolSetting) {
   }
 }
 
-const testName = ref("");
-const testOpen = ref(false);
-const testing = ref(false);
-const testResult = ref<ToolTestResult | null>(null);
-const testFailure = ref("");
-
-async function test(tool: ToolSetting) {
-  testName.value = tool.name;
-  testResult.value = null;
-  testFailure.value = "";
-  testing.value = true;
-  testOpen.value = true;
-  try {
-    testResult.value = await api<ToolTestResult>("POST", `/api/tools/settings/${tool.id}/test`);
-  } catch (error) {
-    testFailure.value = describe(error);
-  } finally {
-    testing.value = false;
-  }
-}
+const { testName, testOpen, testing, testResult, testFailure, test } = useToolTest();
 
 onMounted(() => load());
-onUnmounted(() => {
-  gone = true;
-  clearTimeout(timer);
-});
 </script>
 
 <template>
@@ -162,7 +103,11 @@ onUnmounted(() => {
     <PageHeader
       title="Tools"
       subtitle="How each tool runs: Local from this container or in Docker, and the limits it runs under"
-    />
+    >
+      <template #actions>
+        <v-btn :prepend-icon="mdiWrenchOutline" to="/tools/custom">Custom tools</v-btn>
+      </template>
+    </PageHeader>
     <StateView
       :state="state"
       title="Could not load the tools"

@@ -39,13 +39,14 @@ class ImageDownloads:
     def get(self, reference: str) -> Download | None:
         return self._downloads.get(reference)
 
-    def start(self, reference: str) -> Download:
-        """Start downloading the image, or answer with the download that is already running."""
+    def start(self, reference: str, *, approved: bool = False) -> Download:
+        """Start downloading the image, or answer with the download that is already running.
+        `approved` is for an image an administrator named, which the lock file does not list."""
         current = self._downloads.get(reference)
         if current is not None and current.running:
             return current
         download = self._downloads[reference] = Download()
-        task = asyncio.create_task(self._pull(reference, download))
+        task = asyncio.create_task(self._pull(reference, download, approved))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return download
@@ -61,11 +62,13 @@ class ImageDownloads:
             await engine.aclose()
         return {one for one, there in zip(references, found, strict=True) if there}
 
-    async def _pull(self, reference: str, download: Download) -> None:
+    async def _pull(self, reference: str, download: Download, approved: bool) -> None:
         def report(progress: PullProgress) -> None:
             download.percent = progress.percent
 
         engine = self._engine()
+        if approved:
+            engine.allow_list |= {reference}
         try:
             result = await pull_image(engine, reference, report)
             download.problem = "" if result.ok else result.detail

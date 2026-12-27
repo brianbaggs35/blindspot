@@ -164,3 +164,33 @@ test.describe("Tools (viewer)", () => {
     await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
   });
 });
+
+test.describe("Custom tools (administrator)", () => {
+  test("adds a tool through the form, shows its command and deletes it", async ({ page }) => {
+    const suffix = uniqueName("f").replaceAll("-", "").slice(0, 12);
+    await page.goto("/tools");
+    await page.getByRole("link", { name: "Custom tools" }).click();
+    await page.getByRole("link", { name: "Add a tool" }).first().click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).first().fill(`Form ${suffix}`);
+    await page.getByRole("textbox", { name: "Id", exact: true }).fill(`x.${suffix}`);
+    await pickOption(page, page, "Category it is for", /Source code analysis/);
+    await page.getByRole("textbox", { name: "What it does" }).fill("Prints what it is given.");
+    await page.getByRole("textbox", { name: "What could go wrong" }).fill("Nothing: it prints.");
+    await page
+      .getByRole("radio", { name: "A program installed in the Blindspot container" })
+      .check();
+    await page.getByRole("textbox", { name: "Path of the program" }).fill("/bin/echo");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page.getByRole("heading", { name: `Form ${suffix}`, level: 1 })).toBeVisible();
+    await expect(page.getByText("/bin/echo").first()).toBeVisible();
+    await page.getByRole("textbox", { name: "target" }).fill("a.example.com");
+    await page.getByRole("button", { name: "Show command" }).click();
+    await expect(page.locator("[data-test=command]")).toHaveText("/bin/echo a.example.com");
+
+    await page.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("heading", { name: "Custom tools", level: 1 })).toBeVisible();
+    await expect(page.getByLabel(`Form ${suffix}`, { exact: true })).toHaveCount(0);
+  });
+});

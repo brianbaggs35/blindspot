@@ -26,6 +26,7 @@ _ALLOWED: Final[tuple[tuple[str, re.Pattern[str], frozenset[str]], ...]] = tuple
         ("GET", r"/_ping", ()),
         ("GET", r"/version", ()),
         ("GET", r"/images/[^/?]+/json", ()),
+        ("GET", r"/distribution/[^/?]+/json", ()),
         ("POST", r"/images/create", ("fromImage", "tag", "platform")),
         ("POST", r"/images/load", ("quiet",)),
         ("POST", r"/containers/create", ("name", "platform")),

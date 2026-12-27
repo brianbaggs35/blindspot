@@ -188,6 +188,31 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/tools/custom",
+    name: "custom-tools",
+    component: () => import("../views/CustomToolsView.vue"),
+    // Reached from the Tools page, so it has no menu entry of its own.
+    meta: { title: "Custom tools" },
+  },
+  {
+    path: "/tools/custom/new",
+    name: "custom-tool-new",
+    component: () => import("../views/CustomToolFormView.vue"),
+    meta: { title: "New tool", access: "admin" },
+  },
+  {
+    path: "/tools/custom/:id",
+    name: "custom-tool",
+    component: () => import("../views/CustomToolView.vue"),
+    meta: { title: "Custom tool" },
+  },
+  {
+    path: "/tools/custom/:id/edit",
+    name: "custom-tool-edit",
+    component: () => import("../views/CustomToolFormView.vue"),
+    meta: { title: "Edit tool", access: "admin" },
+  },
+  {
     path: "/users",
     name: "users",
     component: () => import("../views/UsersView.vue"),
