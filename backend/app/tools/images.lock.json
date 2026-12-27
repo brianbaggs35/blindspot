@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.0.6",
+  "version": "0.0.7",
   "registries": ["docker.io", "ghcr.io"],
   "images": [
     {
