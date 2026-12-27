@@ -1,0 +1,21 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [],
+  "parser": "graphw00f_csv",
+  "raw_ref": null,
+  "technologies": [
+    {
+      "category": "GraphQL engine",
+      "name": "Apollo",
+      "target": "vuln:8000",
+      "version": null
+    }
+  ],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

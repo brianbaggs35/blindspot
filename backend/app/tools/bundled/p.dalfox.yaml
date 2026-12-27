@@ -1,0 +1,28 @@
+id: p.dalfox
+name: Dalfox
+category: client
+tier: pack
+binary: dalfox
+risk: active
+params:
+  url: { type: target, required: true, description: "The address to test" }
+  workers:
+    { type: integer, minimum: 1, maximum: 100, default: 20, description: "Concurrent requests" }
+argv:
+  - scan
+  - "{url}"
+  - --format
+  - json
+  - --silence
+  - --no-color
+  - --skip-mining-dom
+  - --workers
+  - "{workers}"
+ok_exit_codes: [0, 1]
+version: { args: [--help], pattern: "Dalfox v([0-9]+\\.[0-9]+\\.[0-9]+)" }
+timeout_s: 600
+max_output_mb: 10
+parsers: [dalfox_json]
+homepage: https://github.com/hahwul/dalfox
+explain: "Finds cross-site scripting by sending markers to every parameter it can reach and checking whether one comes back where a browser would run it."
+could_go_wrong: "Sends crafted script payloads to the target, which can be logged as an attack and, on a fragile page, can trigger a pop-up for a real visitor who loads a saved copy."

@@ -98,48 +98,6 @@ _ALL: Final = (
         NOT_SHIPPED,
     ),
     _planned(
-        "p.commix",
-        "commix",
-        "Finds and confirms command injection.",
-        NOT_DRIVEN,
-    ),
-    _planned(
-        "p.dalfox",
-        "Dalfox",
-        "Finds and confirms cross-site scripting (XSS).",
-        NOT_DRIVEN,
-    ),
-    _planned(
-        "p.graphql",
-        "graphw00f",
-        "Works out which GraphQL server an application uses.",
-        NOT_DRIVEN,
-    ),
-    _planned(
-        "p.osint",
-        "theHarvester",
-        "Collects the email addresses, host names and people that public sources tie to a domain.",
-        NOT_DRIVEN,
-    ),
-    _planned(
-        "p.retire",
-        "Retire.js",
-        "Finds JavaScript libraries with known vulnerabilities.",
-        NOT_DRIVEN,
-    ),
-    _planned(
-        "p.schemathesis",
-        "Schemathesis",
-        "Sends generated requests to an API from its description, to make it misbehave.",
-        NOT_DRIVEN,
-    ),
-    _planned(
-        "p.sstimap",
-        "SSTImap",
-        "Finds and confirms server-side template injection.",
-        NOT_DRIVEN,
-    ),
-    _planned(
         "p.ysoserial",
         "ysoserial",
         "Makes test payloads that show whether an application unpacks untrusted Java objects.",

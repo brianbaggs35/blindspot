@@ -1,0 +1,123 @@
+{
+  "artifacts": [],
+  "credentials": [],
+  "hosts": [],
+  "http": [],
+  "issues": [
+    {
+      "confidence": "certain",
+      "detail": "parseHTML() executes scripts in event handlers",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "audit/src/js/jquery-1.12.4.js"
+      },
+      "reference": null,
+      "severity": "medium",
+      "tags": [
+        "dependency",
+        "javascript"
+      ],
+      "target": "audit/src/js/jquery-1.12.4.js:1",
+      "title": "jquery 1.12.4 has a known vulnerability"
+    },
+    {
+      "confidence": "certain",
+      "detail": "jQuery 1.x and 2.x are End-of-Life and no longer receiving security updates",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "audit/src/js/jquery-1.12.4.js"
+      },
+      "reference": "73",
+      "severity": "low",
+      "tags": [
+        "dependency",
+        "javascript"
+      ],
+      "target": "audit/src/js/jquery-1.12.4.js:1",
+      "title": "jquery 1.12.4 has a known vulnerability: 73"
+    },
+    {
+      "confidence": "certain",
+      "detail": "3rd party CORS request may execute",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "audit/src/js/jquery-1.12.4.js"
+      },
+      "reference": "CVE-2015-9251",
+      "severity": "medium",
+      "tags": [
+        "dependency",
+        "javascript"
+      ],
+      "target": "audit/src/js/jquery-1.12.4.js:1",
+      "title": "jquery 1.12.4 has a known vulnerability: CVE-2015-9251"
+    },
+    {
+      "confidence": "certain",
+      "detail": "jQuery before 3.4.0, as used in Drupal, Backdrop CMS, and other products, mishandles jQuery.extend(true, {}, ...) because of Object.prototype pollution",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "audit/src/js/jquery-1.12.4.js"
+      },
+      "reference": "CVE-2019-11358",
+      "severity": "medium",
+      "tags": [
+        "dependency",
+        "javascript"
+      ],
+      "target": "audit/src/js/jquery-1.12.4.js:1",
+      "title": "jquery 1.12.4 has a known vulnerability: CVE-2019-11358"
+    },
+    {
+      "confidence": "certain",
+      "detail": "passing HTML containing <option> elements from untrusted sources - even after sanitizing it - to one of jQuery's DOM manipulation methods (i.e. .html(), .append(), and others) may execute untrusted code.",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "audit/src/js/jquery-1.12.4.js"
+      },
+      "reference": "CVE-2020-11023",
+      "severity": "medium",
+      "tags": [
+        "dependency",
+        "javascript"
+      ],
+      "target": "audit/src/js/jquery-1.12.4.js:1",
+      "title": "jquery 1.12.4 has a known vulnerability: CVE-2020-11023"
+    },
+    {
+      "confidence": "certain",
+      "detail": "Regex in its jQuery.htmlPrefilter sometimes may introduce XSS",
+      "evidence": null,
+      "location": {
+        "end_line": null,
+        "line": 1,
+        "path": "audit/src/js/jquery-1.12.4.js"
+      },
+      "reference": "CVE-2020-11022",
+      "severity": "medium",
+      "tags": [
+        "dependency",
+        "javascript"
+      ],
+      "target": "audit/src/js/jquery-1.12.4.js:1",
+      "title": "jquery 1.12.4 has a known vulnerability: CVE-2020-11022"
+    }
+  ],
+  "parser": "retire_json",
+  "raw_ref": null,
+  "technologies": [],
+  "tls": [],
+  "tool": "t.test",
+  "truncated": false,
+  "warnings": []
+}

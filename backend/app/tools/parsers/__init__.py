@@ -7,19 +7,26 @@ and the raw output is kept for a person to read.
 
 from app.tools.parsers.base import ParseError, Parser
 from app.tools.parsers.checkov import parse_checkov_json
+from app.tools.parsers.commix import parse_commix_text
+from app.tools.parsers.dalfox import parse_dalfox_json
 from app.tools.parsers.ffuf import parse_ffuf_json
 from app.tools.parsers.gitleaks import parse_gitleaks_json
+from app.tools.parsers.graphw00f import parse_graphw00f_csv
 from app.tools.parsers.grype import parse_grype_json
 from app.tools.parsers.httpx import parse_httpx_jsonl
 from app.tools.parsers.nikto import parse_nikto_csv
 from app.tools.parsers.nmap import parse_nmap_xml
 from app.tools.parsers.nuclei import parse_nuclei_jsonl
 from app.tools.parsers.osv import parse_osv_json
+from app.tools.parsers.retire import parse_retire_json
 from app.tools.parsers.schema import ToolResult
+from app.tools.parsers.schemathesis import parse_schemathesis_json
 from app.tools.parsers.semgrep import parse_semgrep_json
 from app.tools.parsers.sqlmap import parse_sqlmap_text
+from app.tools.parsers.sstimap import parse_sstimap_text
 from app.tools.parsers.syft import parse_syft_json
 from app.tools.parsers.testssl import parse_testssl_json
+from app.tools.parsers.theharvester import parse_theharvester_text
 from app.tools.parsers.trivy import parse_trivy_json
 from app.tools.parsers.trufflehog import parse_trufflehog_jsonl
 from app.tools.parsers.wafw00f import parse_wafw00f_json
@@ -48,6 +55,13 @@ PARSERS: dict[str, Parser] = {
     "grype_json": parse_grype_json,
     "checkov_json": parse_checkov_json,
     "sqlmap_text": parse_sqlmap_text,
+    "dalfox_json": parse_dalfox_json,
+    "retire_json": parse_retire_json,
+    "graphw00f_csv": parse_graphw00f_csv,
+    "schemathesis_json": parse_schemathesis_json,
+    "commix_text": parse_commix_text,
+    "sstimap_text": parse_sstimap_text,
+    "theharvester_text": parse_theharvester_text,
 }
 
 

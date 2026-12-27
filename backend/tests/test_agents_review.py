@@ -204,17 +204,16 @@ async def test_a_test_with_no_tool_that_runs_is_blocked_without_asking_a_model(
 async def test_a_test_whose_tools_are_not_built_yet_says_what_they_are_and_why(
     admin: TestClient, sessions: Sessions
 ) -> None:
-    made = running_pentest(admin)
+    made = running_pentest(admin, rules={"max_risk": "intrusive", "requests_per_second": 2.5})
     scripted = ScriptedBrain({})
-    engine = make_engine(sessions, scripted, Missing(broken=set()))
-    mission_id = await start_mission(engine, sessions, made, ("WSTG-INFO-01",))
+    engine = make_engine(sessions, scripted, Missing(broken={"c.nuclei", "b.http"}))
+    mission_id = await start_mission(engine, sessions, made, ("WSTG-ATHN-01",))
 
     await engine.run(mission_id)
 
-    task = await task_of(sessions, mission_id, "WSTG-INFO-01")
+    task = await task_of(sessions, mission_id, "WSTG-ATHN-01")
     assert task.outcome == {"status": "blocked", "findings": []}
-    assert "theHarvester (p.osint): The program is in Blindspot's image" in task.summary
-    assert "Public records search (b.osint): This part of Blindspot" in task.summary
+    assert "THC Hydra (c.hydra): The program is not in Blindspot's image" in task.summary
 
 
 @pytest.mark.parametrize(
