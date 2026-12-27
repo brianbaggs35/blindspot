@@ -28,12 +28,18 @@ export const RISK_HELP: Record<ToolRisk, string> = {
 };
 
 /** Types whose values can be given as a list. */
-const LISTABLE: readonly ToolParamType[] = ["string", "enum", "target", "file", "source"];
-export const canBeList = (type: ToolParamType): boolean => LISTABLE.includes(type);
+const LISTABLE: ReadonlySet<ToolParamType> = new Set([
+  "string",
+  "enum",
+  "target",
+  "file",
+  "source",
+]);
+export const canBeList = (type: ToolParamType): boolean => LISTABLE.has(type);
 
 /** The most arguments one "only when" group holds. */
 const GROUP_SIZE = 10;
-const DEFAULT_PATTERN = "([0-9]+(?:\\.[0-9]+)+)";
+const DEFAULT_PATTERN = String.raw`([0-9]+(?:\.[0-9]+)+)`;
 
 export interface ParamRow {
   key: number;
@@ -309,7 +315,7 @@ export function problemOf(draft: ToolDraft): string {
     return "Give the full path of the program, starting with /.";
   }
   const names = draft.params.map((row) => row.name.trim());
-  if (names.some((name) => name === "") || new Set(names).size !== names.length) {
+  if (names.includes("") || new Set(names).size !== names.length) {
     return "Every value needs a name of its own.";
   }
   return "";
