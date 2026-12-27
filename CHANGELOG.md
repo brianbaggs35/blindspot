@@ -10,6 +10,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The seventh version.
 
+### Added
+
+- **Custom tools** have their own pages, reached from the Tools page: a list, a page for each tool (how it runs, the command it makes and a preview of it), and a form that sets everything about it, including the category it is for. A tool runs from a Docker image or from a program you mount into the Blindspot container. An image named as `owner/tool:latest` is pinned to its digest and downloaded for you.
+
 ### Changed
 
 - Tools are grouped into the categories of the OWASP WSTG, in its order, with vulnerability scanners and source code analysis after them, and a custom tool can be filed under any of them. The old `input` category is now `injection`, and several tools moved to the category their tests belong to.
@@ -21,6 +25,7 @@ The seventh version.
 
 ### Fixed
 
+- A custom tool now runs where its definition says (its image in Docker, its path in the container), whatever the default for all tools prefers. Only **Docker only** overrules it.
 - Choosing a default model on the AI providers page now shows it in the dropdown right away. Before, the dropdown kept its old value, or stayed empty, until the page was loaded again. A default whose model or provider was turned off is named too.
 
 ## [0.0.6] - 2026-12-26

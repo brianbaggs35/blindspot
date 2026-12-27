@@ -25,7 +25,7 @@ from app.errors import AppError
 from app.methodology.spec import Strict, ToolId
 from app.redact import redact
 from app.tools.docker.downloads import ImageDownloads
-from app.tools.docker.lock import ImagesLock, LockError, load_lock
+from app.tools.docker.lock import ImagesLock, LockError, is_image_id, load_lock
 from app.tools.install_help import InstallStep, connect_steps, install_steps
 from app.tools.manifest import (
     INTERPRETERS,
@@ -314,22 +314,35 @@ def _image_out(
     )
 
 
+def _image_of_tool(tool: Tool, lock: ImagesLock) -> tuple[str, int | None] | None:
+    """The image to download for a tool, and its size when a release knows it: a bundled tool's
+    pinned image from its maker, or the image an administrator named for a custom tool. An image
+    only known by its id is on no registry, so there is nothing to download."""
+    image = tool.manifest.image
+    if image is None or is_image_id(image):
+        return None
+    if tool.origin == "custom":
+        return image, None
+    locked = lock.find(image)
+    return (locked.reference, locked.size_mb) if locked else None
+
+
 @router.get("/images")
 async def read_images(
     _who: SignedIn, session: SessionDep, *, lock: LockDep, downloads: DownloadsDep
 ) -> list[ImageOut]:
-    """The tools whose image comes from their maker, and whether Docker has each one yet."""
+    """The tools that have an image to download, and whether Docker has each one yet."""
     if downloads is None:
         return []
-    pinned = [
-        (tool.manifest.id, locked)
+    wanted = [
+        (tool.manifest.id, found)
         for tool in (await load_registry(session)).all()
-        if tool.origin == "bundled" and (locked := lock.find(tool.manifest.image or ""))
+        if (found := _image_of_tool(tool, lock))
     ]
-    there = await downloads.present([locked.reference for _, locked in pinned])
+    there = await downloads.present([reference for _, (reference, _size) in wanted])
     return [
-        _image_out(tool_id, locked.size_mb, locked.reference, locked.reference in there, downloads)
-        for tool_id, locked in pinned
+        _image_out(tool_id, size_mb, reference, reference in there, downloads)
+        for tool_id, (reference, size_mb) in wanted
     ]
 
 
@@ -345,21 +358,22 @@ async def download_image(
 ) -> ImageOut:
     """Start downloading the tool's pinned image."""
     tool = await _tool(session, tool_id)
-    locked = lock.find(tool.manifest.image or "") if tool.origin == "bundled" else None
-    if locked is None:
+    found = _image_of_tool(tool, lock)
+    if found is None:
         raise AppError(409, "no_pinned_image", "This tool has no image to download")
     if downloads is None:
         raise AppError(409, "docker_not_connected", "Docker is not connected")
-    downloads.start(locked.reference)
+    reference, size_mb = found
+    downloads.start(reference, approved=tool.origin == "custom")
     audit.record(
         session,
         request,
         "tool.image.download",
         actor=who.user,
         target=("tool", tool_id),
-        detail={"image": locked.reference},
+        detail={"image": reference},
     )
-    return _image_out(tool_id, locked.size_mb, locked.reference, False, downloads)
+    return _image_out(tool_id, size_mb, reference, False, downloads)
 
 
 @router.put("/default")

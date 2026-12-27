@@ -179,11 +179,13 @@ class Downloads:
     def __init__(self) -> None:
         self.have: set[str] = set()
         self.going: dict[str, Download] = {}
+        self.approved: dict[str, bool] = {}
 
     def get(self, reference: str) -> Download | None:
         return self.going.get(reference)
 
-    def start(self, reference: str) -> Download:
+    def start(self, reference: str, *, approved: bool = False) -> Download:
+        self.approved[reference] = approved
         return self.going.setdefault(reference, Download(percent=3))
 
     async def present(self, references: list[str]) -> set[str]:

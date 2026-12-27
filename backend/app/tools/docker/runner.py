@@ -29,9 +29,10 @@ SCRATCH_BYTES = 256 * 1024 * 1024
 KILLED = 137  # 128 + SIGKILL, what Docker says about a container that was killed
 SIGKILL = 9
 LOG_GRACE_S = 10.0
-NO_OWN_IMAGE = (
-    "Docker does not have Blindspot's own image. "
-    "The Docker that runs tools must be the one that runs Blindspot."
+NO_LOCAL_IMAGE = (
+    "Docker does not have this image, and an image named by its id is on no registry. "
+    "Build or load it on the Docker that runs tools; for Blindspot's own, that Docker must be "
+    "the one that runs Blindspot."
 )
 # The images that may run or be pulled besides the lock's, asked for before every run.
 Approved = Callable[[], Awaitable[frozenset[str]]]
@@ -138,7 +139,7 @@ class DockerRunner:
         if await self._engine.has_image(reference):
             return
         if is_image_id(reference):  # not a name a registry knows, so there is nothing to pull
-            raise RunnerError(NO_OWN_IMAGE)
+            raise RunnerError(NO_LOCAL_IMAGE)
         if not self._pull_missing:
             raise RunnerError("The tool's image is not on this machine and pulling is off.")
         outcome = await pull_image(self._engine, reference, report)

@@ -11,7 +11,7 @@ The Tools page shows these steps in a **Connect Docker** card while no Docker an
 Set `BLINDSPOT_DOCKER_HOST` to one of:
 
 - `unix:///var/run/docker.sock`: the Docker socket, mounted into the Blindspot container.
-- `tcp://socket-proxy:2375`: a restricted socket proxy, such as Tecnativa's `docker-socket-proxy`. This is the better choice: the proxy allows only the calls Blindspot needs. It has to let Blindspot inspect containers as well as create and run them (`CONTAINERS=1` and `POST=1` in Tecnativa's), because that is how Blindspot finds its own image.
+- `tcp://socket-proxy:2375`: a restricted socket proxy, such as Tecnativa's `docker-socket-proxy`. This is the better choice: the proxy allows only the calls Blindspot needs. It has to let Blindspot inspect containers as well as create and run them (`CONTAINERS=1` and `POST=1` in Tecnativa's), because that is how Blindspot finds its own image. To add a [custom tool](tools.md#custom-tools) by the name of its image, it also has to allow asking a registry for a digest (`DISTRIBUTION=1`).
 
 ### Mounting the socket
 
@@ -49,7 +49,7 @@ Mounting the socket gives whoever controls the container control of the host. Bl
 Three kinds of image may run, and nothing else is ever pulled or run.
 
 - **Blindspot's own.** Most tools ship inside the image Blindspot itself runs ([below](#the-tool-pack)), so a tool set to Docker runs in a new container of that image, at the version you have installed. Blindspot finds it by asking Docker which image its own container runs, and names it by its id (`sha256:...`). That works for a pulled image and for one you built. It needs the Docker that runs tools to be the one that runs Blindspot, and Blindspot to be running in Docker; otherwise the Tools page says what is in the way.
-- **One an administrator names.** A tool's settings, and a custom tool's definition, can name an image by its digest, `registry/repository@sha256:...`, never by a tag that can move. Naming it approves it: Blindspot will pull and run it, and the audit log records who did. Blindspot has not built or checked such an image, so name only one you trust. Taking it out of the settings stops it from running.
+- **One an administrator names.** A tool's settings, and a custom tool's definition, can name an image by its digest, `registry/repository@sha256:...`, never by a tag that can move (the form for a [custom tool](tools.md#a-tool-in-a-docker-image) pins a tag to its digest before saving; an image that is only on the Docker machine is named by its id). Naming it approves it: Blindspot will pull and run it, and the audit log records who did. Blindspot has not built or checked such an image, so name only one you trust. Taking it out of the settings stops it from running.
 - **One in the lock file.** `images.lock.json` lists images by registry, repository and digest, and optionally their size, whether they come from a third party, the checksum of a `docker save` archive (kept for importing an image without a network) and where their signature and SBOM are. A lock file that is malformed, names an unknown registry or uses a tag is refused with the entry and the reason. This release lists two, both from the tool's maker ([below](#images-from-a-tools-maker)).
 
 After a pull, Blindspot asks Docker for the image it received and compares the digest. A mismatch is refused and the image is not used.
@@ -75,7 +75,7 @@ Each container is checked before it is created, and anything not on the list is 
 - the network is `bridge` or `none`, never the host's or another container's;
 - memory, process and CPU limits are always set.
 
-The only calls Blindspot makes to Docker are: ping and version, inspect its own container, inspect and pull an image, create, start, wait for, kill, read the logs of and remove a container. It never runs a command inside a running container, builds an image or reads anything else.
+The only calls Blindspot makes to Docker are: ping and version, inspect its own container, inspect and pull an image, ask a registry for the digest of a name, create, start, wait for, kill, read the logs of and remove a container. It never runs a command inside a running container, builds an image or reads anything else.
 
 A run is killed when it reaches its time limit or its output cap, and its container is always removed. Input on stdin is not offered in Docker mode.
 

@@ -9,7 +9,7 @@ import shlex
 from dataclasses import dataclass
 
 from app.db.models import ToolSetting
-from app.tools.manifest import Manifest
+from app.tools.manifest import Manifest, Tier
 from app.tools.settings import Resolution, Status, binary_of, image_of
 
 DOCKER_INSTALL_URL = "https://docs.docker.com/engine/install/"
@@ -50,6 +50,25 @@ def _program_steps(manifest: Manifest, wanted: str) -> list[InstallStep]:
             "Already installed somewhere else?",
             "Find where it is, then set that path as the program in this tool's Settings.",
             (InstallCommand("Find it", f"command -v {name}"),),
+        ),
+    ]
+
+
+def _mounted_steps(wanted: str) -> list[InstallStep]:
+    """Where a custom tool's program has to be: inside the Blindspot container."""
+    return [
+        InstallStep(
+            "Put the program where Blindspot can run it",
+            f"The path {wanted} is inside the Blindspot container, so mount the folder that "
+            "holds the program. It has to run on Linux (Wolfi, glibc; a static binary is "
+            "safest) and be readable and executable by everyone (chmod 755).",
+            (
+                InstallCommand(
+                    "compose.yaml, under blindspot: volumes:",
+                    "- ./tools:/opt/custom-tools:ro",
+                ),
+                InstallCommand("Apply the change", "docker compose up -d"),
+            ),
         ),
     ]
 
@@ -115,6 +134,8 @@ def install_steps(
     wanted = binary_of(manifest, setting)
     image = image_of(manifest, setting)
     if found.status is Status.BINARY_NOT_FOUND and wanted:
+        if manifest.tier is Tier.CUSTOM:
+            return _mounted_steps(wanted)
         return [*_program_steps(manifest, wanted), *_docker_steps(manifest, image)]
     if found.status is Status.DOCKER_UNREACHABLE:
         steps = [

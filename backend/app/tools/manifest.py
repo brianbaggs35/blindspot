@@ -29,9 +29,13 @@ Binary = Annotated[
     ),
 ]
 ParserName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
+# `registry[:port]/repository@sha256:...`, or the id of an image that is only on this machine.
 Image = Annotated[
     str,
-    StringConstraints(pattern=r"^[a-z0-9][a-z0-9./_-]{0,200}@sha256:[0-9a-f]{64}$"),
+    StringConstraints(
+        pattern=r"^([a-z0-9][a-z0-9.-]{0,100}(:\d{1,5})?/)?[a-z0-9][a-z0-9./_-]{0,200}"
+        r"@sha256:[0-9a-f]{64}$|^sha256:[0-9a-f]{64}$"
+    ),
 ]
 Template = Annotated[str, StringConstraints(min_length=1)]
 

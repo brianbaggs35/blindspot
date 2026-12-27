@@ -291,6 +291,8 @@ def test_every_route_says_who_may_use_it(api: TestClient) -> None:
         ("GET", "/api/tools"): "user",
         ("GET", "/api/tools/{tool_id}"): "user",
         ("POST", "/api/tools/{tool_id}/preview"): "admin",
+        ("GET", "/api/tools/custom/parsers"): "admin",
+        ("POST", "/api/tools/custom/image"): "admin",
         ("POST", "/api/tools/custom"): "admin",
         ("PUT", "/api/tools/custom/{tool_id}"): "admin",
         ("DELETE", "/api/tools/custom/{tool_id}"): "admin",

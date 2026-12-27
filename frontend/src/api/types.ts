@@ -967,6 +967,86 @@ export interface ToolTestResult {
   timed_out: boolean;
 }
 
+export type ToolParamType =
+  "string" | "integer" | "boolean" | "enum" | "ports" | "target" | "file" | "source";
+
+/** One value a tool takes. */
+export interface ToolParam {
+  type: ToolParamType;
+  description: string | null;
+  required: boolean;
+  default: string | number | boolean | null;
+  many: boolean;
+  max_items: number;
+  values: string[] | null;
+  minimum: number | null;
+  maximum: number | null;
+  pattern: string | null;
+  max_length: number;
+}
+
+/** Arguments that are added only when a value is set (and, when `equals` is given, is that). */
+export interface ToolWhen {
+  when: string;
+  equals: string | number | boolean | null;
+  args: string[];
+}
+
+/** A tool's whole definition, as the API reads and writes it. */
+export interface ToolManifest {
+  id: string;
+  name: string;
+  category: ToolCategory;
+  tier: string;
+  execution: string;
+  binary: string | null;
+  handler: string | null;
+  version: { args: string[]; pattern: string } | null;
+  risk: ToolRisk;
+  capabilities: string[];
+  params: Record<string, ToolParam>;
+  argv: (string | ToolWhen)[];
+  timeout_s: number;
+  max_output_mb: number;
+  memory_mb: number | null;
+  env: Record<string, string>;
+  ok_exit_codes: number[];
+  parsers: string[];
+  image: string | null;
+  image_program: string | null;
+  homepage: string | null;
+  license: string | null;
+  licensing_note: string | null;
+  explain: string;
+  could_go_wrong: string;
+}
+
+export interface ToolDetail {
+  id: string;
+  name: string;
+  tier: string;
+  origin: string;
+  execution: string;
+  risk: ToolRisk;
+  capabilities: string[];
+  explain: string;
+  fingerprint: string;
+  targets: string[];
+  manifest: ToolManifest;
+}
+
+/** A pinned image found from the name a person wrote. */
+export interface ImageFound {
+  image: string;
+  present: boolean;
+  size_mb: number | null;
+}
+
+export interface ToolPreview {
+  argv: string[];
+  targets: string[];
+}
+
 // ---- CVEs --------------------------------------------------------------------------------
 
 export interface CveCvss {

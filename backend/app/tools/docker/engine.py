@@ -13,7 +13,7 @@ from urllib.parse import quote
 import httpx2
 
 from app.tools.docker import policy
-from app.tools.docker.lock import ImagesLock
+from app.tools.docker.lock import DIGEST, ImagesLock
 
 API_VERSION = "v1.45"  # Engine 26 (2024); newer engines still answer it
 FRAME = 8  # the header of one chunk of a container's output
@@ -121,7 +121,8 @@ class DockerEngine:
         """The engine's version document."""
         return cast("JsonObject", (await self.send("GET", "/version", limit=QUICK)).json())
 
-    async def _inspect(self, reference: str) -> dict[str, Any] | None:
+    async def image_info(self, reference: str) -> dict[str, Any] | None:
+        """What Docker knows about an image it has, or None when it does not have it."""
         try:
             answer = await self.send("GET", f"/images/{quote(reference, safe='@:')}/json")
         except DockerError as error:
@@ -132,13 +133,24 @@ class DockerEngine:
 
     async def has_image(self, reference: str) -> bool:
         """Whether Docker already has the image."""
-        return await self._inspect(reference) is not None
+        return await self.image_info(reference) is not None
 
     async def repo_digests(self, reference: str) -> list[str]:
         """The `repository@digest` names Docker knows the image by."""
-        found = await self._inspect(reference)
+        found = await self.image_info(reference)
         digests = found.get("RepoDigests") if found else None
         return [one for one in cast("list[object]", digests or []) if isinstance(one, str)]
+
+    async def registry_digest(self, reference: str) -> str:
+        """The digest the registry has for a name now. Docker asks the registry; nothing is
+        downloaded."""
+        answer = await self.send("GET", f"/distribution/{quote(reference, safe='@:')}/json")
+        document = cast("JsonObject", answer.json())
+        descriptor = document.get("Descriptor")
+        digest = cast("JsonObject", descriptor).get("digest") if descriptor else None
+        if not isinstance(digest, str) or not DIGEST.fullmatch(digest):
+            raise DockerError(answer.status_code, "The registry did not give a digest.")
+        return digest
 
     async def pull_events(self, reference: str) -> AsyncIterator[dict[str, Any]]:
         """The events of pulling an image by its digest. Docker answers 200 and reports a failure

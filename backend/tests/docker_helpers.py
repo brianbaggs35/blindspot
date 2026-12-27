@@ -45,7 +45,11 @@ class FakeDocker:
     """The parts of the Engine API that Blindspot uses. Set the attributes to script a case."""
 
     def __init__(self) -> None:
-        self.images: dict[str, list[str]] = {}
+        self.images: dict[str, list[Any]] = {}
+        # What else is said about an image, such as its id and size, and the digest a registry
+        # has for a name.
+        self.info: dict[str, dict[str, Any]] = {}
+        self.registry: dict[str, Any] = {}
         self.calls: list[tuple[str, str]] = []
         self.created: list[dict[str, Any]] = []
         self.removed: list[str] = []
@@ -86,7 +90,9 @@ class FakeDocker:
                 return httpx2.Response(status, json={"message": message})
         return await self._route(request, route)
 
-    async def _route(self, request: httpx2.Request, route: str) -> httpx2.Response:
+    async def _route(  # noqa: PLR0911 - one branch per Engine route
+        self, request: httpx2.Request, route: str
+    ) -> httpx2.Response:
         if route == "/_ping":
             return httpx2.Response(200, text="OK")
         if route == "/version":
@@ -94,6 +100,8 @@ class FakeDocker:
         if route.startswith("/images/") and route.endswith("/json"):
             name = route.removeprefix("/images/").removesuffix("/json")
             return self._inspect(name)
+        if route.startswith("/distribution/") and route.endswith("/json"):
+            return self._distribution(route.removeprefix("/distribution/").removesuffix("/json"))
         if route == "/images/create":
             return self.pull_by_digest(request)
         if route == "/images/load":
@@ -101,11 +109,18 @@ class FakeDocker:
             return httpx2.Response(200, text="{}")
         return await self._container(request, route)
 
+    def _distribution(self, name: str) -> httpx2.Response:
+        name = name.replace("%2F", "/")
+        if name not in self.registry:
+            return httpx2.Response(404, json={"message": "manifest unknown"})
+        return httpx2.Response(200, json={"Descriptor": {"digest": self.registry[name]}})
+
     def _inspect(self, name: str) -> httpx2.Response:
         name = name.replace("%2F", "/").replace("%40", "@").replace("%3A", ":")
         if name not in self.images:
             return httpx2.Response(404, json={"message": "No such image"})
-        return httpx2.Response(200, json={"RepoDigests": self.images[name]})
+        found = {"RepoDigests": self.images[name], **self.info.get(name, {})}
+        return httpx2.Response(200, json=found)
 
     def pull_by_digest(self, request: httpx2.Request) -> httpx2.Response:
         reference = request.url.params["fromImage"]
