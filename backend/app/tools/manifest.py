@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.methodology.spec import Strict, Text, Title, ToolId, Url
 from app.tools.params import Param, ParamName, ParamType
@@ -62,21 +62,29 @@ class Tier(StrEnum):
 
 
 class Category(StrEnum):
-    """What a tool is for, so that a long list of tools reads as a few short ones. The order is
-    the order of a test: look, check the set-up, then each kind of weakness."""
+    """What a tool is for, so that a long list of tools reads as a few short ones. They are the
+    categories of the OWASP WSTG, in its order, then the groups for tools that fit none of them."""
 
     INFORMATION = "information"
     CONFIGURATION = "configuration"
+    IDENTITY = "identity"
     AUTHENTICATION = "authentication"
+    AUTHORIZATION = "authorization"
     SESSION = "session"
-    INPUT = "input"
+    INJECTION = "injection"
+    ERRORS = "errors"
     CRYPTOGRAPHY = "cryptography"
+    LOGIC = "logic"
     CLIENT = "client"
     API = "api"
-    LOGIC = "logic"
+    WASM = "wasm"
     SCANNERS = "scanners"
     CODE = "code"
     OTHER = "other"
+
+
+# What a category was called before, so a custom tool saved under the old name is still read.
+RENAMED_CATEGORIES = {"input": Category.INJECTION}
 
 
 class Capability(StrEnum):
@@ -175,6 +183,11 @@ class Manifest(Strict):
     licensing_note: Text | None = None
     explain: Text
     could_go_wrong: Text
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def _renamed_category(cls, value: object) -> object:
+        return RENAMED_CATEGORIES.get(value, value) if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def _is_sound(self) -> Self:

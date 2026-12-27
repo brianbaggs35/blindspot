@@ -99,21 +99,6 @@ Parameters:
 - `url`, target, required
 - `aggression`, integer, default `1`
 
-### ffuf (`p.ffuf`)
-
-Tries a long list of words as page names, folders or parameters and keeps the ones the site answers to, which finds hidden pages.
-
-- **Risk:** active
-- **Comes from:** In the Blindspot image
-- **What could go wrong:** Thousands of requests in a short time can slow a small site and fill its logs. The rate limit is on by default.
-
-Parameters:
-
-- `url`, target, required
-- `wordlist`, file, required
-- `rate`, integer, default `50`
-- `match_codes`, string, default `"200,204,301,302,307,401,403"`
-
 ### httpx (`p.pd`)
 
 Asks a web address one plain question and notes what comes back: status, title, server and the technologies it can recognise.
@@ -165,31 +150,22 @@ Parameters:
 
 - `url`, target, required
 
-## Authentication and identity
+### ffuf (`p.ffuf`)
 
-### Token inspector (`b.jwt`)
+Tries a long list of words as page names, folders or parameters and keeps the ones the site answers to, which finds hidden pages.
 
-Reads a login token (JWT) without checking its signature and says what is wrong with it, such as no signature, a weak signing method, no expiry or a header that points at a key the sender chose.
-
-- **Risk:** passive
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Nothing is sent anywhere. The token is never stored in the result, only what is wrong with it.
-
-Parameters:
-
-- `token`, string, required
-
-### OpenID provider checker (`b.oidc`)
-
-Reads the discovery document of an OpenID Connect provider and says what it allows that it should not: the implicit flow, no PKCE, unsigned or shared-secret tokens, plain HTTP endpoints, and request_uri.
-
-- **Risk:** passive
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Sends one ordinary GET request to /.well-known/openid-configuration.
+- **Risk:** active
+- **Comes from:** In the Blindspot image
+- **What could go wrong:** Thousands of requests in a short time can slow a small site and fill its logs. The rate limit is on by default.
 
 Parameters:
 
 - `url`, target, required
+- `wordlist`, file, required
+- `rate`, integer, default `50`
+- `match_codes`, string, default `"200,204,301,302,307,401,403"`
+
+## Authentication
 
 ### SAML response checker (`b.saml`)
 
@@ -214,6 +190,20 @@ Reads the options of a WebAuthn ceremony and says what is weak: a missing or sho
 Parameters:
 
 - `options`, string, required
+
+## Authorization
+
+### OpenID provider checker (`b.oidc`)
+
+Reads the discovery document of an OpenID Connect provider and says what it allows that it should not: the implicit flow, no PKCE, unsigned or shared-secret tokens, plain HTTP endpoints, and request_uri.
+
+- **Risk:** passive
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Sends one ordinary GET request to /.well-known/openid-configuration.
+
+Parameters:
+
+- `url`, target, required
 
 ## Session management
 
@@ -243,6 +233,18 @@ Parameters:
 - `cookie`, string
 - `samples`, integer, default `10`
 
+### Token inspector (`b.jwt`)
+
+Reads a login token (JWT) without checking its signature and says what is wrong with it, such as no signature, a weak signing method, no expiry or a header that points at a key the sender chose.
+
+- **Risk:** passive
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Nothing is sent anywhere. The token is never stored in the result, only what is wrong with it.
+
+Parameters:
+
+- `token`, string, required
+
 ### Session cookie and fixation check (`b.session`)
 
 Looks at the session cookies a site sets (shared with subdomains, kept for weeks, an id in the address) and checks whether the server takes a session id the client chose, which is how session fixation works.
@@ -255,7 +257,7 @@ Parameters:
 
 - `url`, target, required
 
-## Input validation
+## Injection
 
 ### Injection probe set (`b.inject`)
 
@@ -364,83 +366,6 @@ Parameters:
 
 - `target`, target, required
 
-## Client side
-
-### Instrumented browser (`b.browser`)
-
-Opens the page in a real browser, runs its script and records what it did: places where script turns text into code or markup (and whether text from the address gets there), web storage, service workers, live connections, message listeners and every request it made.
-
-- **Risk:** active
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Runs the page's own script in a browser on this machine and sends every request the page makes, which can be many. Anything outside the scope is stopped before it is sent.
-
-Parameters:
-
-- `url`, target, required
-
-### JavaScript static check (`b.jsstatic`)
-
-Reads a JavaScript file with regular expressions, never running it, and flags things such as an embedded API key or private key, eval/new Function/document.write, a postMessage sent to any origin or a listener that does not check the sender, a source map, and plain-HTTP or internal-looking addresses.
-
-- **Risk:** passive
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Sends one ordinary GET request for the script.
-
-Parameters:
-
-- `url`, target, required
-
-### WebAssembly module check (`b.wasm`)
-
-Parses a WebAssembly module's sections without running it, and flags host imports that touch files, processes or the network, a debug name section that leaks symbol names, and memory with no maximum size.
-
-- **Risk:** passive
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Sends one ordinary GET request for the module. It is never instantiated or executed.
-
-Parameters:
-
-- `url`, target, required
-
-### WebSocket and event stream origin check (`b.websocket`)
-
-Tries to open a WebSocket from the site's own origin, from another origin and with none, and reports one that opens for another origin (cross-site WebSocket hijacking) or is not encrypted. For an event stream it checks which origins the CORS policy lets read it.
-
-- **Risk:** active
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Opens up to three connections to the server and closes each at once. No message is sent.
-
-Parameters:
-
-- `url`, target, required
-- `kind`, enum, default `"websocket"`, one of `websocket`, `stream`
-
-## APIs
-
-### GraphQL checker (`b.graphql`)
-
-Asks a GraphQL endpoint whether introspection is on (the whole schema), whether a misspelt field gets a suggestion, and whether it accepts batched queries, many aliases of one field and queries in the address.
-
-- **Risk:** active
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Sends a handful of small read-only queries with POST, and one GET. No mutation is sent.
-
-Parameters:
-
-- `url`, target, required
-
-### gRPC reflection check (`b.grpc`)
-
-Asks a gRPC server to list its services with the reflection protocol, which shows every service and method an attacker could call. Needs HTTPS (HTTP/2).
-
-- **Risk:** active
-- **Comes from:** Built into Blindspot
-- **What could go wrong:** Sends one or two small POST requests that only ask for the list of services.
-
-Parameters:
-
-- `url`, target, required
-
 ## Business logic
 
 ### Race condition probe (`b.race`)
@@ -473,7 +398,86 @@ Parameters:
 - `url`, target, required
 - `field`, string, default `"file"`
 
-## General scanners
+## Client side
+
+### Instrumented browser (`b.browser`)
+
+Opens the page in a real browser, runs its script and records what it did: places where script turns text into code or markup (and whether text from the address gets there), web storage, service workers, live connections, message listeners and every request it made.
+
+- **Risk:** active
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Runs the page's own script in a browser on this machine and sends every request the page makes, which can be many. Anything outside the scope is stopped before it is sent.
+
+Parameters:
+
+- `url`, target, required
+
+### JavaScript static check (`b.jsstatic`)
+
+Reads a JavaScript file with regular expressions, never running it, and flags things such as an embedded API key or private key, eval/new Function/document.write, a postMessage sent to any origin or a listener that does not check the sender, a source map, and plain-HTTP or internal-looking addresses.
+
+- **Risk:** passive
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Sends one ordinary GET request for the script.
+
+Parameters:
+
+- `url`, target, required
+
+### WebSocket and event stream origin check (`b.websocket`)
+
+Tries to open a WebSocket from the site's own origin, from another origin and with none, and reports one that opens for another origin (cross-site WebSocket hijacking) or is not encrypted. For an event stream it checks which origins the CORS policy lets read it.
+
+- **Risk:** active
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Opens up to three connections to the server and closes each at once. No message is sent.
+
+Parameters:
+
+- `url`, target, required
+- `kind`, enum, default `"websocket"`, one of `websocket`, `stream`
+
+## API testing
+
+### GraphQL checker (`b.graphql`)
+
+Asks a GraphQL endpoint whether introspection is on (the whole schema), whether a misspelt field gets a suggestion, and whether it accepts batched queries, many aliases of one field and queries in the address.
+
+- **Risk:** active
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Sends a handful of small read-only queries with POST, and one GET. No mutation is sent.
+
+Parameters:
+
+- `url`, target, required
+
+### gRPC reflection check (`b.grpc`)
+
+Asks a gRPC server to list its services with the reflection protocol, which shows every service and method an attacker could call. Needs HTTPS (HTTP/2).
+
+- **Risk:** active
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Sends one or two small POST requests that only ask for the list of services.
+
+Parameters:
+
+- `url`, target, required
+
+## WebAssembly
+
+### WebAssembly module check (`b.wasm`)
+
+Parses a WebAssembly module's sections without running it, and flags host imports that touch files, processes or the network, a debug name section that leaks symbol names, and memory with no maximum size.
+
+- **Risk:** passive
+- **Comes from:** Built into Blindspot
+- **What could go wrong:** Sends one ordinary GET request for the module. It is never instantiated or executed.
+
+Parameters:
+
+- `url`, target, required
+
+## Vulnerability scanners
 
 ### Nuclei (`c.nuclei`)
 
@@ -530,7 +534,7 @@ Parameters:
 
 - `url`, target, required
 
-## Source code
+## Source code analysis
 
 ### Checkov (`o.checkov`)
 

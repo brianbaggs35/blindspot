@@ -1,6 +1,6 @@
 id: b.wasm
 name: WebAssembly module check
-category: client
+category: wasm
 tier: builtin
 execution: builtin
 handler: wasm

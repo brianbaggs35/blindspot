@@ -28,19 +28,24 @@ export const RUN_MODES: readonly { value: RunMode; title: string; hint: string }
   { value: "docker_only", title: "Docker only", hint: "Docker, and nothing else." },
 ];
 
-/** The groups the Tools page lists tools in, in the order a test goes through them. */
+/** The categories of the OWASP WSTG, in its order, then the groups for tools that fit none. The
+ * Tools page lists tools in them, and a custom tool is filed under one. */
 export const CATEGORIES: readonly { value: ToolCategory; title: string }[] = [
   { value: "information", title: "Information gathering" },
   { value: "configuration", title: "Configuration and deployment" },
-  { value: "authentication", title: "Authentication and authorization" },
+  { value: "identity", title: "Identity management" },
+  { value: "authentication", title: "Authentication" },
+  { value: "authorization", title: "Authorization" },
   { value: "session", title: "Session management" },
-  { value: "input", title: "Input validation" },
+  { value: "injection", title: "Injection" },
+  { value: "errors", title: "Error handling" },
   { value: "cryptography", title: "Cryptography" },
-  { value: "client", title: "Client side" },
-  { value: "api", title: "APIs" },
   { value: "logic", title: "Business logic" },
-  { value: "scanners", title: "Scanners" },
-  { value: "code", title: "Source code" },
+  { value: "client", title: "Client side" },
+  { value: "api", title: "API testing" },
+  { value: "wasm", title: "WebAssembly" },
+  { value: "scanners", title: "Vulnerability scanners" },
+  { value: "code", title: "Source code analysis" },
   { value: "other", title: "Other" },
 ];
 

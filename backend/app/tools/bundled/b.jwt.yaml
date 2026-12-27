@@ -1,6 +1,6 @@
 id: b.jwt
 name: Token inspector
-category: authentication
+category: session
 tier: builtin
 execution: builtin
 handler: jwt

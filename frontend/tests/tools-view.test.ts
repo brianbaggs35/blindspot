@@ -319,7 +319,7 @@ describe("the groups of the Tools page", () => {
     const { wrapper } = await page();
     expect(wrapper.findAll("h2").map((one) => one.text())).toEqual([
       "Information gathering",
-      "Scanners",
+      "Vulnerability scanners",
       "Other",
     ]);
     const other = wrapper
