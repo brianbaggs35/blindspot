@@ -15,7 +15,7 @@ from app.tools.docker.lock import DIGEST, REGISTRY, REPOSITORY
 
 DOCKER_HUB = "docker.io"
 _HUB_NAMES = frozenset({DOCKER_HUB, "index.docker.io", "registry-1.docker.io"})
-_TAG = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", re.ASCII)
+_TAG = re.compile(r"\w[A-Za-z0-9_.-]{0,127}", re.ASCII)
 MAX_NAME = 300
 PROXY_HINT = " A socket proxy also has to allow distribution (DISTRIBUTION=1)."
 
@@ -51,6 +51,20 @@ class NamedImage:
     size_mb: int | None = None
 
 
+def _has_registry(first: str) -> bool:
+    """Whether the name's first path segment looks like a registry host, not an owner."""
+    return "." in first or ":" in first or first == "localhost"
+
+
+def _well_formed(registry: str, repository: str, tag: str) -> bool:
+    return bool(
+        REGISTRY.fullmatch(registry)
+        and ("." in registry or ":" in registry)
+        and REPOSITORY.fullmatch(repository)
+        and _TAG.fullmatch(tag)
+    )
+
+
 def parse_name(text: str) -> ImageName:
     """Read `[registry/]repository[:tag][@sha256:digest]`, filling in what Docker would."""
     name = text.strip()
@@ -60,7 +74,7 @@ def parse_name(text: str) -> ImageName:
     if at and not DIGEST.fullmatch(digest):
         raise ImageNameError("A digest is sha256: followed by 64 characters from 0-9 and a-f.")
     first, slash, rest = name.partition("/")
-    if slash and ("." in first or ":" in first or first == "localhost"):
+    if slash and _has_registry(first):
         registry, repository = first, rest
     else:
         registry, repository = DOCKER_HUB, name
@@ -69,12 +83,7 @@ def parse_name(text: str) -> ImageName:
     if registry == DOCKER_HUB and "/" not in repository:
         repository = f"library/{repository}"
     tag = tag if colon else "latest"
-    if not (
-        REGISTRY.fullmatch(registry)
-        and ("." in registry or ":" in registry)
-        and REPOSITORY.fullmatch(repository)
-        and _TAG.fullmatch(tag)
-    ):
+    if not _well_formed(registry, repository, tag):
         raise ImageNameError(
             "That is not an image name. Use letters, numbers, dots and dashes, "
             "such as ghcr.io/owner/tool:1.2 (a registry on this machine needs its port)."
