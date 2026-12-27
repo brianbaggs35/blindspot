@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiFormatListBulleted, mdiViewGridOutline } from "@mdi/js";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import {
   RISKS,
   RISK_COLORS,
@@ -12,8 +12,12 @@ import {
 } from "../../agents";
 import type { AgentNode, RiskClass } from "../../api/types";
 import { formatWhen } from "../../format";
+import { useToolRegistry } from "../../toolRegistry";
 
 const props = defineProps<{ root: AgentNode }>();
+
+const { loadTools, toolName } = useToolRegistry();
+onMounted(loadTools);
 
 const layout = ref<"tree" | "grid">("tree");
 const query = ref("");
@@ -134,7 +138,7 @@ const tableItems = computed(() =>
                 {{ test.stats.runs }} runs · success {{ percent(test.stats.success_rate) }} ·
                 {{ dollars(test.stats.cost_per_run_usd) }} per run
                 <template v-if="test.tools.length > 0"
-                  >· tools: {{ test.tools.join(", ") }}</template
+                  >· tools: {{ test.tools.map(toolName).join(", ") }}</template
                 >
               </p>
             </li>

@@ -78,6 +78,8 @@ def test_a_test_agent_shows_everything_it_is_programmed_with(admin: TestClient) 
         "Not installed",
         False,
     )
+    assert missing["name"] == "THC Hydra"
+    assert "not in Blindspot's image" in missing["explain"]
     assert found["model"] == {"provider": None, "model": None, "source": "none"}
     assert [one["name"] for one in found["effective"]][:2] == ["tools", "steps_per_test"]
     assert field(found, "steps_per_test") == {

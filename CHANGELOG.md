@@ -26,6 +26,7 @@ The seventh version.
 ### Fixed
 
 - A custom tool now runs where its definition says (its image in Docker, its path in the container), whatever the default for all tools prefers. Only **Docker only** overrules it.
+- A test's tools are shown by name. A tool the methodology names that agents cannot run yet, such as theHarvester or Schemathesis, now says what it is and why it is not available, instead of only its id. Agents are told the same.
 - Choosing a default model on the AI providers page now shows it in the dropdown right away. Before, the dropdown kept its old value, or stayed empty, until the page was loaded again. A default whose model or provider was turned off is named too.
 
 ## [0.0.6] - 2026-12-26

@@ -16,7 +16,7 @@ const detail = ref<TestDetail | null>(null);
 const failure = ref("");
 const busy = ref(false);
 const editing = ref(false);
-const { loadTools, missing, toolTitle } = useToolRegistry();
+const { loadTools, missing, toolTitle, toolAbout, whyMissing } = useToolRegistry();
 
 let latest = 0;
 async function load() {
@@ -135,11 +135,17 @@ const heading = computed(() =>
 
           <h2 class="text-subtitle-1 mb-1">Tools, in the order they are used</h2>
           <ol v-if="detail.test.playbook.tools.length > 0" class="mb-4 ps-6">
-            <li v-for="tool in detail.test.playbook.tools" :key="tool">
+            <li v-for="tool in detail.test.playbook.tools" :key="tool" class="mb-2">
               {{ toolTitle(tool) }}
               <v-chip v-if="missing(tool)" size="x-small" color="warning" class="ms-1">
                 Not available
               </v-chip>
+              <p v-if="toolAbout(tool)" class="text-body-2 text-medium-emphasis">
+                {{ toolAbout(tool) }}
+              </p>
+              <p v-if="whyMissing(tool)" class="text-body-2" data-test="why-missing">
+                {{ whyMissing(tool) }}
+              </p>
             </li>
           </ol>
           <p v-else class="text-medium-emphasis mb-4">

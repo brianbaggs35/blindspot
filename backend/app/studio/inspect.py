@@ -17,6 +17,7 @@ from app.ai.roles import AgentRole
 from app.db.models import AiModel, AiProvider, AiRoleDefault, Pentest
 from app.methodology.spec import Category, Test
 from app.studio.effective import Resolved, active_rows, keys_for, layers_of, resolve
+from app.tools.planned import PLANNED
 from app.tools.policy import DEFAULT_MODES, ApprovalMode
 from app.tools.registry import Registry
 
@@ -197,13 +198,16 @@ def tools_of(registry: Registry, test: Test, resolved: Resolved) -> list[ToolOut
     for name in test.playbook.tools:
         tool = registry.get(name)
         if tool is None:
+            planned = PLANNED.get(name)
             out.append(
                 ToolOut(
                     id=name,
-                    name=name,
+                    name=planned.name if planned else name,
                     risk="unknown",
                     approval="Not installed",
-                    explain="This tool is not in the registry, so the agent cannot use it.",
+                    explain=f"{planned.explain} {planned.reason}"
+                    if planned
+                    else "This tool is not in the registry, so the agent cannot use it.",
                     takes_targets=False,
                     reads_source=False,
                     allowed=False,

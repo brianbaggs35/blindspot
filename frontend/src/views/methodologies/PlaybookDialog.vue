@@ -24,7 +24,14 @@ const failureText = ref("");
 const notApplicable = ref("");
 const busy = ref(false);
 const failure = ref("");
-const { tools: registry, toolsFailure, loadTools, missing, toolTitle } = useToolRegistry();
+const {
+  tools: registry,
+  toolsFailure,
+  loadTools,
+  missing,
+  toolTitle,
+  whyMissing,
+} = useToolRegistry();
 
 watch(open, (isOpen) => {
   if (!isOpen) return;
@@ -104,6 +111,7 @@ async function save() {
             :tools="registry"
             :missing="missing"
             :tool-title="toolTitle"
+            :why-missing="whyMissing"
           />
           <v-switch
             v-model="manualReview"

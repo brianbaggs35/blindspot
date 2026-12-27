@@ -149,7 +149,9 @@ do. Everyone signed in can read it. Only administrators see the buttons that cha
    reports a finding or does not apply.
 4. **Change a playbook (administrators).** _Edit the playbook_ replaces what the agent is told.
    Choose the tools from the list and move them into the order the agent should use them. A tool
-   the methodology names that Blindspot does not have is marked _Not available_.
+   the methodology names that Blindspot does not have is marked _Not available_, with its name,
+   what it is and why: for example, a program that is in the image but that agents cannot drive
+   yet. The list of them is `backend/app/tools/planned.py` (`GET /api/tools/planned`).
    The original is kept: _Put the original back_ returns it. Lists take one entry per line.
    A playbook that is not valid is refused with the reason, and what was typed stays.
 5. **Turn a methodology on or off (administrators).** The switch decides whether it is offered

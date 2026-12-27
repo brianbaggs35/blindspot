@@ -137,6 +137,16 @@ describe("AgentsView", () => {
 });
 
 describe("the agent catalog", () => {
+  it("lists the tools of a test by name", async () => {
+    const { wrapper } = await agentsPage({
+      "GET /api/tools": { json: [{ id: "c.nmap", name: "Nmap" }] },
+    });
+    const titles = wrapper.findAll(".v-expansion-panel-title");
+    await titles[0]?.trigger("click");
+    await flushPromises();
+    expect(read(wrapper)).toContain("tools: Nmap");
+  });
+
   it("narrows by search and by risk, in the grid and the tree", async () => {
     const { wrapper } = await agentsPage();
     await press(wrapper, "Grid");

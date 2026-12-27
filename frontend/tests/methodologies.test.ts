@@ -11,6 +11,7 @@ import type {
   TestDetail,
   TestDiff,
   TestSummary,
+  PlannedTool,
   ToolSummary,
   UpdateCheck,
 } from "../src/api/types";
@@ -245,19 +246,30 @@ const registry: ToolSummary[] = [
   { id: "c.nmap", name: "Nmap", risk: "active", explain: "Looks for ports." },
   { id: "o.zap", name: "OWASP ZAP", risk: "intrusive", explain: "Scans." },
 ];
-const TOOLS_HANDLER: Handlers = { "GET /api/tools": { json: registry } };
+const planned: PlannedTool[] = [
+  {
+    id: "p.osint",
+    name: "theHarvester",
+    explain: "Collects names from public sources.",
+    reason: "Blindspot does not yet run it.",
+  },
+];
+const TOOLS_HANDLER: Handlers = {
+  "GET /api/tools": { json: registry },
+  "GET /api/tools/planned": { json: planned },
+};
 
 interface PendingAnswer {
   resolve: (response: Response) => void;
   reject: (error: Error) => void;
 }
 
-/** `fetch` that holds back every answer but the tool list, to choose the order they arrive in. */
+/** `fetch` that holds back every answer but the tool lists, to choose the order they arrive in. */
 function holdingBack(waiting: PendingAnswer[]) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: string) =>
-      input === "/api/tools"
+      input.startsWith("/api/tools")
         ? Promise.resolve(new Response("[]", { headers: { "Content-Type": "application/json" } }))
         : new Promise<Response>((resolve, reject) => {
             waiting.push({ resolve, reject });
@@ -742,6 +754,18 @@ describe("TestDialog", () => {
     return { ...api, ...mounted };
   }
 
+  it("names every tool, and says what a missing one is and why it is missing", async () => {
+    await dialog({ playbook: { ...playbook, tools: ["b.http", "p.osint", "x.gone"] } });
+    const items = [...document.body.querySelectorAll(".v-dialog li")].map((one) =>
+      one.textContent.replace(/\s+/g, " ").trim(),
+    );
+    expect(items).toContain("Web request (b.http) Asks for a page.");
+    expect(items).toContain(
+      "theHarvester (p.osint) Not available Collects names from public sources.Blindspot does not yet run it.",
+    );
+    expect(items).toContain("x.gone Not available");
+  });
+
   it("shows everything the agent is told", async () => {
     await dialog({ requires: ["saml"] });
     const text = document.body.textContent;
@@ -1027,6 +1051,21 @@ describe("PlaybookDialog", () => {
     await choose("Remove c.nmap");
     await choose("Remove b.http");
     expect(document.body.textContent).toContain("No tool chosen.");
+  });
+
+  it("says why a tool in the list cannot be used", async () => {
+    await editor({}, { ...playbook, tools: ["p.osint"] });
+    expect(chosen()).toEqual([
+      "theHarvester (p.osint) Not available Blindspot does not yet run it.",
+    ]);
+  });
+
+  it("still lists the tools when the names of the missing ones cannot be read", async () => {
+    await editor(
+      { "GET /api/tools/planned": { status: 500, json: { title: "Broken" } } },
+      { ...playbook, tools: ["b.http", "p.osint"] },
+    );
+    expect(chosen()).toEqual(["Web request (b.http)", "p.osint Not available"]);
   });
 
   it("says when the tools cannot be listed, and calls none of them missing", async () => {

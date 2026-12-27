@@ -7,6 +7,7 @@ as a bundled manifest, and a change is in the audit trail. Nothing here runs a t
 
 import contextlib
 from collections.abc import AsyncIterator
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -29,6 +30,7 @@ from app.tools.docker.runner import engine_for
 from app.tools.manifest import Manifest, Tier
 from app.tools.params import ToolInputError
 from app.tools.parsers import PARSERS
+from app.tools.planned import PLANNED
 from app.tools.registry import Tool, fingerprint, load_registry
 from app.tools.runner.model import RunnerError
 
@@ -63,6 +65,13 @@ class PreviewIn(BaseModel):
 class Preview(BaseModel):
     argv: list[str]
     targets: list[str]
+
+
+class PlannedOut(BaseModel):
+    id: str
+    name: str
+    explain: str
+    reason: str
 
 
 class ImageIn(BaseModel):
@@ -157,6 +166,12 @@ async def _custom_row(session: AsyncSession, tool_id: str) -> CustomTool:
 async def list_tools(_who: SignedIn, session: SessionDep) -> list[ToolSummary]:
     """Every tool, bundled and custom, by id."""
     return [_summary(tool) for tool in (await load_registry(session)).all()]
+
+
+@router.get("/tools/planned")
+async def list_planned(_who: SignedIn) -> list[PlannedOut]:
+    """The tools a methodology names that Blindspot cannot run yet, with why."""
+    return [PlannedOut(**asdict(tool)) for tool in PLANNED.values()]
 
 
 @router.get("/tools/{tool_id}")

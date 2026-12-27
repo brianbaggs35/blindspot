@@ -86,6 +86,7 @@ from app.tools.authorize import Verdict, authorize, compile_stored_scope, source
 from app.tools.control import kill_switch_on
 from app.tools.params import ToolInputError
 from app.tools.parsers.schema import Severity
+from app.tools.planned import PLANNED, label
 from app.tools.policy import ApprovalMode
 from app.tools.registry import Registry, Tool, load_registry
 
@@ -574,7 +575,11 @@ class MissionEngine:
         """Which of these tools cannot run here, and why."""
         wanted = {name: registry.get(name) for name in names}
         problems = await self.executor.unavailable([one for one in wanted.values() if one])
-        missing = {name: NOT_BUILT for name, tool in wanted.items() if tool is None}
+        missing = {
+            name: PLANNED[name].reason if name in PLANNED else NOT_BUILT
+            for name, tool in wanted.items()
+            if tool is None
+        }
         return {**problems, **missing}
 
     async def _block_without_tools(self, run: Assignment) -> Gated:
@@ -584,7 +589,9 @@ class MissionEngine:
         if gated.gate is not Gate.GO:
             await self._park(run.task_id)
             return gated
-        why = " ".join(f"{name}: {problem}" for name, problem in sorted(run.unavailable.items()))
+        why = " ".join(
+            f"{label(name)}: {problem}" for name, problem in sorted(run.unavailable.items())
+        )
         summary = f"None of this test's tools can run here. {why}"
         await self._conclude(run, Finish(status="blocked", summary=summary[:2000]))
         return Gated(Gate.GO)
@@ -789,7 +796,7 @@ class MissionEngine:
             return Checked(None, None, None, f"{tool_id} is not a tool this test may use.")
         if tool_id in run.unavailable:
             return Checked(
-                None, None, None, f"{tool_id} cannot run here. {run.unavailable[tool_id]}"
+                None, None, None, f"{label(tool_id)} cannot run here. {run.unavailable[tool_id]}"
             )
         if problem := source_problem(pentest, tool):
             return Checked(tool, None, None, problem)
