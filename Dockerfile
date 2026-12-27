@@ -30,6 +30,7 @@ ARG POSTGRES_VERSION=19.0
 
 # Tool pack versions (BLI-72, formerly BLI-28's 5 separate packs).
 ARG GO_PACKAGE=go-1.27
+ARG RUST_PACKAGE=rust-1.101
 ARG NODE_PACKAGE=nodejs-26
 ARG RUBY_PACKAGE=ruby-4.0
 ARG JDK_PACKAGE=openjdk-11
@@ -44,7 +45,7 @@ ARG KATANA_VERSION=v1.9.0
 ARG TLSX_VERSION=v1.5.4
 ARG NAABU_VERSION=v2.8.0
 ARG FFUF_VERSION=v2.3.0
-ARG DALFOX_VERSION=v2.13.2
+ARG DALFOX_VERSION=v3.4.0
 ARG TESTSSL_VERSION=v3.2.5
 ARG WAFW00F_VERSION=2.4.2
 ARG SCHEMATHESIS_VERSION=4.36.5
@@ -60,7 +61,7 @@ ARG ADDRESSABLE_VERSION=2.10.0
 ARG PUBLIC_SUFFIX_VERSION=7.1.0
 ARG GETOPTLONG_VERSION=0.2.1
 ARG WAPITI_VERSION=3.3.8
-ARG CHECKOV_VERSION=3.4.17
+ARG CHECKOV_VERSION=3.4.18
 ARG YSOSERIAL_VERSION=v0.0.6
 # The scanners that Wolfi stopped updating (it still packages Gitleaks, Grype, Nuclei, OSV-Scanner
 # and Syft, so those come from there), and Nuclei's checks.
@@ -69,7 +70,7 @@ ARG TRUFFLEHOG_VERSION=v3.101.0
 ARG SEMGREP_VERSION=1.190.0
 # Semgrep asks for exactly the MCP release with a known flaw (CVE-2026-115563); this one fixes it.
 ARG SEMGREP_MCP_VERSION=1.30.0
-ARG NUCLEI_TEMPLATES_VERSION=v10.5.4
+ARG NUCLEI_TEMPLATES_VERSION=v10.5.5
 
 # ---- The web app ---------------------------------------------------------------------------
 FROM ${WOLFI_IMAGE} AS web
@@ -169,14 +170,6 @@ RUN go mod download && \
     go build -ldflags "-X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION=${FFUF_VERSION#v} \
         -X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION_APPENDIX=" -o /root/go/bin/ffuf .
 
-ARG DALFOX_VERSION
-WORKDIR /src/dalfox
-RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git .
-COPY docker/toolpacks/gomod/dalfox/go.mod docker/toolpacks/gomod/dalfox/go.sum ./
-RUN go mod download && \
-    go mod verify && \
-    go build -o /root/go/bin/dalfox .
-
 # Trivy and TruffleHog are built from their release tags, as the tools above are. Trivy's go.mod
 # is replaced by one with its vulnerable module upgraded; TruffleHog's needs no change.
 ARG TRIVY_VERSION
@@ -198,6 +191,20 @@ RUN git clone --branch "$TRUFFLEHOG_VERSION" --depth 1 \
     CGO_ENABLED=0 go build -ldflags "-s -w \
         -X github.com/trufflesecurity/trufflehog/v3/pkg/version.BuildVersion=${TRUFFLEHOG_VERSION#v}" \
         -o /root/go/bin/trufflehog .
+
+# ---- Tool pack: Dalfox (XSS), a Rust program since version 3 -------------------------------
+# Built from the pinned tag with its own committed Cargo.lock, so --locked fixes every crate and
+# its recorded checksum.
+FROM ${WOLFI_IMAGE} AS dalfox-pack-builder
+ARG APK_REFRESH=dev
+ARG RUST_PACKAGE
+# hadolint ignore=DL3018
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$RUST_PACKAGE" build-base git
+ARG DALFOX_VERSION
+WORKDIR /src/dalfox
+RUN git clone --branch "$DALFOX_VERSION" --depth 1 https://github.com/hahwul/dalfox.git . && \
+    cargo build --release --locked --bin dalfox && \
+    cp target/release/dalfox /opt/dalfox
 
 # ---- Tool pack: tools fetched from a pinned tag, nothing left over to build them ----------
 FROM ${WOLFI_IMAGE} AS source-pack-builder
@@ -491,6 +498,7 @@ COPY --chmod=0755 docker/healthcheck.sh /usr/local/bin/blindspot-healthcheck
 
 # ---- The tool pack (BLI-72): copied in from each builder above, nothing that built it ------
 COPY --from=go-pack-builder /root/go/bin/ /usr/local/bin/
+COPY --from=dalfox-pack-builder /opt/dalfox /usr/local/bin/dalfox
 # Reached through a wrapper (below), so it is not on the search path itself.
 COPY --from=go-pack-builder /root/go/lib/trivy /usr/local/libexec/trivy
 COPY --from=ysoserial-pack-builder /opt/ysoserial.jar /opt/ysoserial.jar

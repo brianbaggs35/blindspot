@@ -621,7 +621,7 @@ jobs:
         run: >
           ./.github/scripts/pack-smoke-test.sh blindspot:ci
           subfinder:-version dnsx:-version /usr/local/bin/httpx:-version katana:-version tlsx:-version naabu:-version
-          ffuf:-V dalfox:version testssl.sh:--version wafw00f:--version schemathesis:--version
+          ffuf:-V dalfox:--version testssl.sh:--version wafw00f:--version schemathesis:--version
           retire:--version commix:--version sstimap:--help graphw00f:--help sqlmap:--version
           theHarvester:--help ysoserial: checkov:--version whatweb:--version wapiti:--version
 
