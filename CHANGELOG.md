@@ -10,6 +10,14 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The seventh version.
 
+### Changed
+
+- The packages Blindspot is built from are updated: FastAPI 0.169.0, the web app's fonts and type checker, and in the image Dalfox 3.4.0 (rewritten upstream in Rust, so it is now built from source with Cargo), Checkov 3.4.18, the Nuclei templates 10.5.5 and the Go libraries the Go tools are built with. TypeScript stays on 6.0.3.
+
+### Security
+
+- The `glob` and `minimatch` releases the web app's test tools pulled in had known flaws; both are raised to fixed ones.
+
 ## [0.0.6] - 2026-12-26
 
 The sixth version.
