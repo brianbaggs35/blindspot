@@ -343,6 +343,17 @@ def test_test_does_not_switch_to_another_way_or_run_what_is_not_ready(admin: Tes
     assert admin.post("/api/tools/settings/c.missing/test").status_code == 404
 
 
+def test_a_path_outside_the_program_folders_says_which_folders_are_allowed(
+    admin: TestClient,
+) -> None:
+    machine(admin, {})
+    body = set_tool(admin, "c.nmap", binary_path="/data/nmap").json()
+    assert body["effective"]["problem"] == (
+        "The program /data/nmap was not found. "
+        "A path has to be in one of these folders: /usr, /bin, /sbin, /opt."
+    )
+
+
 def test_a_tool_without_a_version_check_cannot_be_tested(admin: TestClient) -> None:
     machine(admin, {"/bin/echo": "/bin/echo"})
     document = manifest(ECHO)
@@ -385,12 +396,27 @@ def test_a_program_is_looked_for_where_the_launcher_looks_and_never_in_the_apps_
     monkeypatch.setattr(tool_settings, "SEARCH_PATH", str(system))
     # The app's own folder comes first in PATH, as it does in the image.
     monkeypatch.setenv("PATH", f"{own / 'bin'}::{extra}")
+    monkeypatch.setattr(tool_settings, "PROGRAM_FOLDERS", (f"{tmp_path}/",))
     probe = SystemProbe()
     assert probe.locate("httpx") == in_system
     assert probe.locate("wafw00f") == in_extra
     assert probe.locate(in_own) == in_own  # a path that was typed is taken as it is
     Path(in_system).unlink()
     assert probe.locate("httpx") == str(extra / "httpx")
+
+
+def test_a_program_given_by_its_path_has_to_be_in_a_program_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    allowed, data = tmp_path / "opt", tmp_path / "data"
+    inside = program(allowed, "mine")
+    outside = program(data, "uploaded")
+    monkeypatch.setattr(tool_settings, "PROGRAM_FOLDERS", (f"{allowed}/",))
+    probe = SystemProbe()
+    assert probe.locate(inside) == inside
+    assert probe.locate(outside) is None
+    # A path that only starts inside the folder is read for where it really points.
+    assert probe.locate(f"{allowed}/../data/uploaded") is None
 
 
 def test_outside_an_environment_nothing_is_left_out_of_the_search(

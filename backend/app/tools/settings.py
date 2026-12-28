@@ -29,6 +29,10 @@ from app.tools.manifest import RISK_ORDER, Manifest, Tier, ToolRisk
 from app.tools.runner.sandbox import SEARCH_PATH
 
 RUN_MODE_KEY = "tools.run_mode"
+# The folders a program given by its full path may be in: the system's, and /opt, where the docs
+# say to mount your own. A path anywhere else, such as into the data folder that holds what people
+# upload and import, is never looked at or run.
+PROGRAM_FOLDERS = ("/usr/", "/bin/", "/sbin/", "/opt/")
 
 
 class RunMode(StrEnum):
@@ -91,9 +95,13 @@ class SystemProbe:
         self.docker_host = docker_host
 
     def locate(self, binary: str) -> str | None:
-        if "/" in binary:
-            return binary if os.path.isfile(binary) and os.access(binary, os.X_OK) else None
-        return shutil.which(binary, path=_search_path())
+        if "/" not in binary:
+            return shutil.which(binary, path=_search_path())
+        path = os.path.normpath(binary)
+        for folder in PROGRAM_FOLDERS:
+            if path.startswith(folder):
+                return path if os.path.isfile(path) and os.access(path, os.X_OK) else None
+        return None
 
     def docker(self) -> DockerState:
         return DockerState(*docker_probe.check(self.docker_host))
@@ -194,7 +202,16 @@ def _local(manifest: Manifest, setting: ToolSetting | None, probe: Probe) -> tup
     """The program's path, or None with what is wrong."""
     wanted = binary_of(manifest, setting)
     found = probe.locate(wanted) if wanted else None
-    return found, ("" if found else f"The program {wanted} was not found.")
+    return found, ("" if found else _not_found(wanted))
+
+
+def _not_found(wanted: str | None) -> str:
+    """Why the program was not found, naming the folders when its path is outside them."""
+    problem = f"The program {wanted} was not found."
+    if wanted and "/" in wanted and not os.path.normpath(wanted).startswith(PROGRAM_FOLDERS):
+        folders = ", ".join(folder.rstrip("/") for folder in PROGRAM_FOLDERS)
+        problem = f"{problem} A path has to be in one of these folders: {folders}."
+    return problem
 
 
 def _docker(

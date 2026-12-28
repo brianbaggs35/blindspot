@@ -96,7 +96,7 @@ services:
       - ./tools:/opt/custom-tools:ro
 ```
 
-Then use `/opt/custom-tools/mytool` as the path. The program has to run on Linux inside the image (Wolfi, glibc; a static binary is safest) and be readable and executable by everyone (`chmod 755`), because tools run as an unprivileged user. If it is not found, the tool's page says so and shows these steps.
+Then use `/opt/custom-tools/mytool` as the path. A path has to be under `/usr`, `/bin`, `/sbin` or `/opt`: a program anywhere else, such as in the data folder that holds what people upload, is never looked at or run. The program has to run on Linux inside the image (Wolfi, glibc; a static binary is safest) and be readable and executable by everyone (`chmod 755`), because tools run as an unprivileged user. If it is not found, the tool's page says so and shows these steps.
 
 ### Rules that apply to every custom tool
 
@@ -263,7 +263,7 @@ The default for every tool is one of four settings:
 
 A tool can have its own choice (**Follow the default**, **Local** or **Docker**). **An own choice is never switched silently**: a tool set to Docker while Docker is not connected is stopped with the reason (`Docker not reachable`), not run Local. The page then says "It would run Local. Choose that in its settings if you want it." Only the two `Prefer` defaults fall back, and then the tool is shown as running "the other way, as the default allows". A built-in tool runs inside the app and has no mode.
 
-Per tool an administrator can also set: whether the tool may be used at all (a tool switched off is refused by the authorization check whatever else is true), a **program path** (Local; no shell, no interpreter, no `..`), an **image with its digest** (Docker; a reference ending in `@sha256:` and 64 hex characters, which [lets Blindspot pull and run it](docker.md#which-images-may-run); empty means Blindspot's own image for a tool that ships in it), the **timeout**, the **output cap**, **requests per second** for each target, **CPUs** and **memory** (Docker), and the **most the tool may do**. That last one can lower a tool's risk class (a tool whose manifest says `intrusive` can be held to `passive`) and never raise it. Empty fields are what the manifest says; **Reset** removes everything set for the tool.
+Per tool an administrator can also set: whether the tool may be used at all (a tool switched off is refused by the authorization check whatever else is true), a **program path** (Local; under `/usr`, `/bin`, `/sbin` or `/opt`; no shell, no interpreter, no `..`), an **image with its digest** (Docker; a reference ending in `@sha256:` and 64 hex characters, which [lets Blindspot pull and run it](docker.md#which-images-may-run); empty means Blindspot's own image for a tool that ships in it), the **timeout**, the **output cap**, **requests per second** for each target, **CPUs** and **memory** (Docker), and the **most the tool may do**. That last one can lower a tool's risk class (a tool whose manifest says `intrusive` can be held to `passive`) and never raise it. Empty fields are what the manifest says; **Reset** removes everything set for the tool.
 
 ### Test
 
