@@ -171,7 +171,9 @@ RUN go mod download && \
         -X github.com/ffuf/ffuf/v2/pkg/ffuf.VERSION_APPENDIX=" -o /root/go/bin/ffuf .
 
 # Trivy and TruffleHog are built from their release tags, as the tools above are. Trivy's go.mod
-# is replaced by one with its vulnerable module upgraded; TruffleHog's needs no change.
+# is replaced by one with patched libraries, and without the two modules only its tests need
+# (testdocker, which pulls in the old github.com/docker/docker with flaws that have no fix);
+# TruffleHog's needs no change.
 ARG TRIVY_VERSION
 WORKDIR /src/trivy
 RUN git clone --branch "$TRIVY_VERSION" --depth 1 https://github.com/aquasecurity/trivy.git .
@@ -256,7 +258,7 @@ FROM ${WOLFI_IMAGE} AS ysoserial-pack-builder
 ARG APK_REFRESH=dev
 ARG JDK_PACKAGE
 # hadolint ignore=DL3018
-RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" git maven-3.9
+RUN echo "$APK_REFRESH" > /dev/null && apk add --no-cache "$JDK_PACKAGE" git maven-3.10
 ARG YSOSERIAL_VERSION
 WORKDIR /src
 # Wolfi's openjdk packages do not put javac on PATH, so JAVA_HOME is found by searching the JVM's

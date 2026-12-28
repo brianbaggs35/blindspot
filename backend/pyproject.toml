@@ -6,7 +6,7 @@ readme = "../README.md"
 license = "Apache-2.0"
 requires-python = ">=3.15"
 dependencies = [
-  "fastapi==0.169.0",
+  "fastapi==0.169.1",
   "uvicorn==0.58.0",
   "pydantic-settings==2.16.4",
   "structlog==26.1.0",
@@ -43,6 +43,10 @@ dev = [
 [tool.uv]
 # Prebuilt wheels only, so installing runs none of the packages' own build code.
 no-build = true
+# fpdf2 lists Pillow, but only needs it to put images into a PDF, which the reports never do, so
+# it is left out (BLI-117: Pillow's ImageMath can crash the process and had no fixed release).
+# Drop this line if a report ever needs images.
+override-dependencies = ["pillow; python_version < '3'"]
 
 [tool.ruff]
 line-length = 100
