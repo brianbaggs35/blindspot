@@ -15,8 +15,8 @@ ignore_until() {
   fi
 }
 
-# pillow: ImageMath crashes on a division by zero. No fixed release exists yet, and neither the app
-# nor fpdf2 (the only thing that brings pillow in) uses ImageMath.
+# pillow: ImageMath crashes on a division by zero, and no fixed release exists yet. Blindspot no
+# longer installs pillow (BLI-117), so this only covers it coming back before the date.
 ignore_until CVE-2026-137940 2027-01-22
 
 "$@" "${ignored[@]}"
