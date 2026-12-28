@@ -10,6 +10,10 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The eighth version.
 
+### Security
+
+- A program given by its full path, for a custom tool or a tool's own setting, now has to be under `/usr`, `/bin`, `/sbin` or `/opt`. Before, Blindspot would look at, and run, an executable anywhere in the container. If you mounted your own tools somewhere else, mount them under `/opt` (for example `/opt/custom-tools`) and change the path. This also closes the two CodeQL "uncontrolled data used in path expression" alerts.
+
 ## [0.0.7] - 2026-12-27
 
 The seventh version.

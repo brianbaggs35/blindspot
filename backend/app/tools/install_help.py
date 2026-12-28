@@ -60,8 +60,8 @@ def _mounted_steps(wanted: str) -> list[InstallStep]:
         InstallStep(
             "Put the program where Blindspot can run it",
             f"The path {wanted} is inside the Blindspot container, so mount the folder that "
-            "holds the program. It has to run on Linux (Wolfi, glibc; a static binary is "
-            "safest) and be readable and executable by everyone (chmod 755).",
+            "holds the program under /opt. It has to run on Linux (Wolfi, glibc; a static binary "
+            "is safest) and be readable and executable by everyone (chmod 755).",
             (
                 InstallCommand(
                     "compose.yaml, under blindspot: volumes:",
