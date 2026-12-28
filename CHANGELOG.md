@@ -10,8 +10,14 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The eighth version.
 
+### Changed
+
+- The packages Blindspot is built from are updated: FastAPI 0.169.1, Maven 3.10 for the ysoserial build, and newer patch releases of the libraries the Go tools are built with. TypeScript stays on 6.0.3.
+
 ### Security
 
+- The `github.com/docker/docker` library, with flaws that have no fixed release, is no longer listed for Trivy. Only Trivy's own tests use it, so it was never in the program Blindspot builds.
+- Pillow, whose `ImageMath` flaw has no fixed release yet, is no longer installed. The PDF reports hold no images, so nothing needed it.
 - A program given by its full path, for a custom tool or a tool's own setting, now has to be under `/usr`, `/bin`, `/sbin` or `/opt`. Before, Blindspot would look at, and run, an executable anywhere in the container. If you mounted your own tools somewhere else, mount them under `/opt` (for example `/opt/custom-tools`) and change the path. This also closes the two CodeQL "uncontrolled data used in path expression" alerts.
 
 ## [0.0.7] - 2026-12-27

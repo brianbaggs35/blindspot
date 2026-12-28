@@ -6,9 +6,14 @@ raw results.
 
 import html as html_lib
 import json
+import warnings
 
-from fpdf import FPDF
-from fpdf.enums import XPos, YPos
+# Pillow is left out on purpose (see pyproject.toml): the reports hold no images. fpdf2 warns
+# about it when first imported, which would only worry whoever reads the server's log.
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", message="Pillow could not be imported")
+    from fpdf import FPDF
+    from fpdf.enums import XPos, YPos
 
 from app.reports.schemas import FindingSection, ReportContent, ReportMeta, ResultSection
 
