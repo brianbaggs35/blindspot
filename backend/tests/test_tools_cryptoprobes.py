@@ -21,6 +21,8 @@ URL = "https://app.example.com/profile?lang=en"
 RAW = bytes(range(48))
 
 
+# Python warns where it is to stop reading a character, which would change the bytes.
+@pytest.mark.filterwarnings("error::FutureWarning")
 def test_ciphertext_is_read_in_each_encoding_and_must_have_two_blocks() -> None:
     assert decode_ciphertext(encode_ciphertext(RAW, "hex")) == (RAW, "hex")
     # 0xff encodes to '/' in base64 and '_' in base64url, so the label is unambiguous here.
