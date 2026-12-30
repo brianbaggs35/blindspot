@@ -1,4 +1,3 @@
-import type { BrowserContext, Page } from "@playwright/test";
 import { SIGNED_OUT } from "./accounts";
 import { expect, test } from "./fixtures";
 import { alertOn, newPerson, signInThroughThePage, signOutThroughThePage } from "./people";
@@ -76,8 +75,8 @@ test.describe("sessions", () => {
   }) => {
     const person = await newPerson(playwright, baseURL);
     await signInThroughThePage(page, person);
-    const other: BrowserContext = await browser.newContext();
-    const otherPage: Page = await other.newPage();
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
     await signInThroughThePage(otherPage, person);
 
     await page.goto("/account");

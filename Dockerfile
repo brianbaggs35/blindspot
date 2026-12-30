@@ -32,7 +32,7 @@ ARG POSTGRES_VERSION=19.0
 ARG GO_PACKAGE=go-1.27
 ARG RUST_PACKAGE=rust-1.101
 ARG NODE_PACKAGE=nodejs-26
-ARG RUBY_PACKAGE=ruby-4.0
+ARG RUBY_PACKAGE=ruby-4.1
 ARG JDK_PACKAGE=openjdk-11
 # Java 8 on purpose: ysoserial reaches into the JDK's own classes to build its payloads, and newer
 # releases refuse that or have changed those classes, so most gadget chains build nothing there.
@@ -61,7 +61,7 @@ ARG ADDRESSABLE_VERSION=2.10.0
 ARG PUBLIC_SUFFIX_VERSION=7.1.0
 ARG GETOPTLONG_VERSION=0.2.1
 ARG WAPITI_VERSION=3.3.8
-ARG CHECKOV_VERSION=3.4.18
+ARG CHECKOV_VERSION=3.4.20
 ARG YSOSERIAL_VERSION=v0.0.6
 # The scanners that Wolfi stopped updating (it still packages Gitleaks, Grype, Nuclei, OSV-Scanner
 # and Syft, so those come from there), and Nuclei's checks.

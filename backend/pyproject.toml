@@ -6,7 +6,7 @@ readme = "../README.md"
 license = "Apache-2.0"
 requires-python = ">=3.15"
 dependencies = [
-  "fastapi==0.169.1",
+  "fastapi==0.170.4",
   "uvicorn==0.58.0",
   "pydantic-settings==2.16.4",
   "structlog==26.1.0",
@@ -16,13 +16,13 @@ dependencies = [
   "cryptography==51.0.1",
   "argon2-cffi==25.1.0",
   "webauthn==3.1.0",
-  "pydantic-ai-slim[anthropic,openai]==2.84.0",
+  "pydantic-ai-slim[anthropic,openai]==2.85.0",
   "pyyaml==6.0.5",
   "lxml==6.2.1",
   "cvss==3.6",
   "ollama==0.6.5",
-  "httpx2[http2]==2.18.2",
-  "sslyze==7.0.1",
+  "httpx2[http2]==2.18.4",
+  "sslyze==7.1.0",
   "dnspython==2.9.2",
   "playwright==1.66.1",
   "fpdf2==2.9.0",

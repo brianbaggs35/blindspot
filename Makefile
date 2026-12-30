@@ -6,12 +6,12 @@ SHELL := /bin/bash
 
 # Linters run from images pinned by digest, not from third-party GitHub Actions, so the same
 # versions run here and in CI. Dependabot raises these (docker ecosystem) in its own PRs.
-HADOLINT_IMAGE := hadolint/hadolint:v2.17.0@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569
+HADOLINT_IMAGE := hadolint/hadolint:v2.19.0@sha256:bc75d960fda2b159d4cb351f4c0858bc96b0084ec2620de1dd64a8311f2aa202
 SHELLCHECK_IMAGE := koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 ACTIONLINT_IMAGE := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 PRETTIER := npx --yes prettier@3.10.3
-ZIZMOR := uvx --no-build zizmor@1.33.1
+ZIZMOR := uvx --no-build zizmor@1.34.0
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
 TRIVY_FLAGS := --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1

@@ -60,7 +60,7 @@ describe("TermsView", () => {
   });
 
   it("shows the new words when they changed while the person was reading", async () => {
-    let current: Terms = terms;
+    let current = terms;
     const { wrapper } = await page({
       "GET /api/terms": () => ({ json: current }),
       "POST /api/terms/accept": {

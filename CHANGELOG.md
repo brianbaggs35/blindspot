@@ -10,6 +10,14 @@ How a release is made, and what to update with it, is in [Contributing](docs/how
 
 The ninth version.
 
+### Changed
+
+- The packages Blindspot is built from are updated: FastAPI 0.170.4, Pydantic AI 2.85.0, HTTPX2 2.18.4 and SSLyze 7.1.0, and in the image Checkov 3.4.20, Ruby 4.1 (which runs WhatWeb) and newer patch releases of the libraries the Go tools are built with. TypeScript stays on 6.0.3.
+
+### Security
+
+- Trivy is built with the OpenTelemetry exporters 1.48.0, which fix a flaw that could write exporter headers, credentials among them, into logs (CVE-2026-162195).
+
 ## [0.0.8] - 2026-12-28
 
 The eighth version.
