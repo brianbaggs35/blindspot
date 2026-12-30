@@ -34,6 +34,7 @@ def test_ciphertext_is_read_in_each_encoding_and_must_have_two_blocks() -> None:
     assert decode_ciphertext(RAW[:16].hex()) is None
     assert decode_ciphertext(RAW[:40].hex()) is None
     assert decode_ciphertext("!" * 64) is None
+    assert decode_ciphertext("g" * 33) is None  # one character too many to be Base64
     assert decode_ciphertext("a=" + "b" * 30) is None  # a '=' that is not padding
     odd = base64.b64encode(b"\xfb\xff" * 24).decode()
     assert decode_ciphertext(odd) == (

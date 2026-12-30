@@ -517,6 +517,16 @@ def test_an_order_is_saved_shown_and_put_back(admin: TestClient, database_url: s
     assert actions == ["methodology.order.change"] + ["methodology.order.reset"] * 2
 
 
+def test_a_saved_order_is_replaced_by_a_newer_one(admin: TestClient, database_url: str) -> None:
+    path = "/api/methodologies/wstg/order"
+    first, second, third = [one["id"] for one in admin.get(path).json()["categories"][:3]]
+    admin.put(path, json={"categories": [second]})
+    newer = admin.put(path, json={"categories": [third]})
+    assert [one["id"] for one in newer.json()["categories"][:3]] == [third, first, second]
+    with psycopg.connect(connection_string(database_url)) as connection:
+        assert connection.execute("SELECT count(*) FROM methodology_order").fetchone() == (1,)
+
+
 @pytest.mark.parametrize(
     ("body", "said"),
     [

@@ -7,6 +7,7 @@ import pytest
 
 from app import reference
 from app.methodology.packs import bundled
+from app.tools.manifest import Tier
 from app.tools.registry import bundled_tools
 
 
@@ -40,6 +41,11 @@ def test_the_pages_are_written_to_a_folder(tmp_path: Path) -> None:
 def test_a_tool_without_parameters_has_no_parameter_list() -> None:
     bare = bundled_tools()[0].manifest.model_copy(update={"params": {}})
     assert "Parameters:" not in reference._tool(bare)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_an_administrators_tool_without_an_image_is_their_own_install() -> None:
+    own = bundled_tools()[0].manifest.model_copy(update={"tier": Tier.CUSTOM, "image": None})
+    assert "- **Comes from:** Your own install" in reference._tool(own)  # pyright: ignore[reportPrivateUsage]
 
 
 def test_running_the_module_writes_every_page(monkeypatch: pytest.MonkeyPatch) -> None:

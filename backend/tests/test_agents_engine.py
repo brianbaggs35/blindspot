@@ -692,6 +692,27 @@ async def test_a_tool_that_cannot_run_is_a_failed_step_the_agent_can_see(
         assert [one.status for one in rows] == ["failed", "failed", "failed"]
 
 
+async def test_a_stop_that_comes_before_a_test_with_no_usable_tool_is_concluded_wins(
+    admin: TestClient, sessions: Sessions
+) -> None:
+    class NoTools(Runner):
+        async def unavailable(self, tools: list[Any]) -> dict[str, str]:
+            async with sessions.begin() as session:
+                await set_kill_switch(session, on=True)
+            return {tool.manifest.id: "It is not installed." for tool in tools}
+
+    engine, brain, _runner, mission_id, _made = await setup(admin, sessions, {})
+    engine.executor = NoTools()
+    await engine.run(mission_id)
+    mission = await mission_of(sessions, mission_id)
+    assert (mission.status, mission.stop_reason) == (
+        "stopped",
+        "Every tool is switched off (the kill switch).",
+    )
+    assert (await task_of(sessions, mission_id, HEADERS_TEST)).status == "pending"
+    assert brain.asked == []
+
+
 async def test_a_model_that_cannot_answer_blocks_its_test_and_a_missing_model_stops_the_mission(
     admin: TestClient, sessions: Sessions
 ) -> None:

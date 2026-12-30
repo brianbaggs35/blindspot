@@ -218,6 +218,24 @@ def test_the_template_changes_what_a_rendered_export_includes(admin: TestClient)
     assert "Only finding" in short_html
 
 
+def test_a_report_can_change_its_template(admin: TestClient) -> None:
+    made = make(admin)
+    report = write(admin, made, template="standard")
+    changed = admin.patch(f"/api/reports/{report['id']}", json={"template": "executive"})
+    assert changed.json()["template"] == "executive"
+
+
+def test_a_result_without_credentials_is_summarised_without_counting_any(
+    admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(PARSERS, "quiet", lambda _data: ToolResult(tool="x", parser="quiet"))
+    made = make(admin)
+    import_result(admin, made, parser="quiet")
+    report = write(admin, made)
+    generate(admin, report)
+    assert "credential" not in exported(admin, report, 1, "markdown").text
+
+
 def test_an_export_names_its_file_and_its_media_type(admin: TestClient) -> None:
     made = make(admin)
     finding(admin, made, title="Only finding")

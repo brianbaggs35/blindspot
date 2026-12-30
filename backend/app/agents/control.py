@@ -19,15 +19,12 @@ LIVE = ("pending", "running", "paused", "cancelling", "stopped")
 
 async def follow_pentest(
     session: AsyncSession,
-    runner: MissionSupervisor | None,
+    runner: MissionSupervisor,
     pentest_id: uuid.UUID,
     to: str,
 ) -> list[uuid.UUID]:
     """Bring the pentest's missions in line with the pentest's new status. Returns the missions
-    that must be launched again once the request has committed. Without a connected tool runner
-    there is nothing running, so nothing changes."""
-    if runner is None:
-        return []
+    that must be launched again once the request has committed."""
     rows = (
         await session.scalars(
             select(Mission).where(Mission.pentest_id == pentest_id, Mission.status.in_(LIVE))
