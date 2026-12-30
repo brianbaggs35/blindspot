@@ -141,7 +141,7 @@ export interface SettingDraft {
 const text = (value: string | number | null): string => (value === null ? "" : String(value));
 
 export function draftOf(tool: ToolSetting): SettingDraft {
-  const set: ToolOverrides = tool.overrides;
+  const set = tool.overrides;
   return {
     enabled: set.enabled,
     mode: set.mode,
