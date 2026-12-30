@@ -102,7 +102,9 @@ async function loadAgent() {
     const found = await api<StudioAgent>("GET", `/api/agents/studio/agent?${query.toString()}`);
     if (mine !== latest) return;
     agent.value = found;
-    if (!levelsFor(found.kind).includes(level.value)) {
+    // The level must be one this agent has, and the pentest level needs a pentest to be picked.
+    const unpicked = level.value === "pentest" && pentest.value === null;
+    if (unpicked || !levelsFor(found.kind).includes(level.value)) {
       level.value = found.kind === "category" ? "category" : "test";
     }
     if (!found.model_driven && found.kind === "commander") tab.value = "programmed";
@@ -176,7 +178,8 @@ function remember() {
 onMounted(load);
 watch(picked, () => {
   remember();
-  void loadAgent();
+  // A page that is loading asks for the agent itself. Asking here too would discard its overview.
+  if (state.value !== "loading") void loadAgent();
 });
 watch(pentest, (next) => {
   const chosen = pentests.value.find((one) => one.id === next);

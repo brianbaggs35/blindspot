@@ -17,6 +17,7 @@ The ninth version.
 ### Fixed
 
 - The padding oracle check keeps reading standard Base64 ciphertexts correctly on coming Python versions, which would otherwise have dropped every `+` and `/` without saying so.
+- Agent Studio lists the chosen methodology's agents after you switch methodology, and no longer loads without end when you clear the pentest while looking at the pentest level.
 
 ### Security
 
