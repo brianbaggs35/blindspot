@@ -1,8 +1,9 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { expect, vi } from "vitest";
 import type { Component } from "vue";
 import { createMemoryHistory } from "vue-router";
+import { VSnackbar } from "vuetify/components";
 import type { User } from "../src/api/types";
 import { createBlindspotVuetify } from "../src/plugins/vuetify";
 import { createBlindspotRouter } from "../src/router";
@@ -68,7 +69,37 @@ export interface Reply {
   headers?: Record<string, string>;
 }
 
-export type Handler = Reply | ((body: unknown, call: { method: string; path: string }) => Reply);
+type Answer = Reply | Promise<Reply>;
+
+export type Handler = Answer | ((body: unknown, call: { method: string; path: string }) => Answer);
+
+/** An answer that arrives only when the test says so, for what happens while a page waits. */
+export function held() {
+  let release: (reply: Reply) => void = () => {};
+  const reply = new Promise<Reply>((resolve) => {
+    release = resolve;
+  });
+  return { reply, release };
+}
+
+/** Closes the message at the bottom of a page, as its timeout does. */
+export async function closeSnackbar(wrapper: Pick<VueWrapper, "findAllComponents">) {
+  const snackbar = wrapper.findAllComponents(VSnackbar).find((one) => one.props("modelValue"));
+  if (snackbar === undefined) throw new Error("no message is shown");
+  snackbar.vm.$emit("update:modelValue", false);
+  await flushPromises();
+  expect(snackbar.props("modelValue")).toBe(false);
+}
+
+function responseOf(reply: Reply): Response {
+  const status = reply.status ?? (reply.json === undefined ? 204 : 200);
+  const content = reply.json === undefined ? {} : reply.json;
+  const payload = status === 204 ? null : JSON.stringify(content);
+  return new Response(payload, {
+    status,
+    headers: { "Content-Type": "application/json", ...reply.headers },
+  });
+}
 
 // Replaces fetch with answers for "METHOD /path" keys. An unknown request is a failure, so a test
 // never silently talks to a server that is not there.
@@ -83,16 +114,8 @@ export function mockApi(handlers: Record<string, Handler>) {
     calls.push({ key, body });
     const handler = table.get(key);
     if (handler === undefined) return Promise.reject(new Error(`no mock for ${key}`));
-    const reply = typeof handler === "function" ? handler(body, { method, path }) : handler;
-    const status = reply.status ?? (reply.json === undefined ? 204 : 200);
-    const content = reply.json === undefined ? {} : reply.json;
-    const payload = status === 204 ? null : JSON.stringify(content);
-    return Promise.resolve(
-      new Response(payload, {
-        status,
-        headers: { "Content-Type": "application/json", ...reply.headers },
-      }),
-    );
+    const answer = typeof handler === "function" ? handler(body, { method, path }) : handler;
+    return Promise.resolve(answer).then(responseOf);
   });
   vi.stubGlobal("fetch", fetchMock);
   return { fetchMock, calls };

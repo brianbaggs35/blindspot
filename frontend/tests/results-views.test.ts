@@ -2,7 +2,16 @@ import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PentestResultsView from "../src/views/PentestResultsView.vue";
 import PentestResultView from "../src/views/PentestResultView.vue";
-import { dialogButton, fillDialog, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
+import {
+  closeSnackbar,
+  dialogButton,
+  fillDialog,
+  held,
+  mockApi,
+  mountWithApp,
+  submitDialog,
+  viewer,
+} from "./helpers";
 import { emitFrom, fieldNamed, pentest } from "./pentest-fixtures";
 import type { Friendly } from "../src/api/types";
 import { fullOf, listOf, rawOf, summaryOf } from "./results-fixtures";
@@ -657,5 +666,66 @@ describe("late answers and edges", () => {
     );
     await flushPromises();
     expect(wrapper.text()).not.toContain("Late page");
+  });
+
+  it("says nothing of an old page that failed once the filters changed", async () => {
+    const slow = held();
+    const { wrapper } = await listPage({
+      [LIST]: { json: listOf([summaryOf()], 3) },
+      [`GET ${BASE}?view=live&limit=50&offset=1`]: () => slow.reply,
+      [`${LIST}&tool=p.nmap`]: { json: listOf([summaryOf()], 1) },
+    });
+    await press(wrapper, "Load 2 more");
+    await fieldNamed(wrapper, "VSelect", "Tool").setValue("p.nmap");
+    await flushPromises();
+    slow.release({ status: 500, json: { detail: "Old failure" } });
+    await flushPromises();
+    expect(noticeText()).not.toContain("Could not load more");
+  });
+
+  it("shows another pentest's results when the address changes, and closes its message", async () => {
+    const { wrapper, router } = await listPage({
+      [`GET ${BASE}?view=live&limit=50&offset=1`]: { status: 500, json: { detail: "Nope" } },
+      [LIST]: { json: listOf([summaryOf()], 3) },
+      "GET /api/pentests/p-2/results?view=live&limit=50": {
+        json: listOf([summaryOf({ id: "r-8", title: "Other pentest" })]),
+      },
+      "GET /api/pentests/p-2": { json: pentest() },
+    });
+    await press(wrapper, "Load 2 more");
+    await flushPromises();
+    await closeSnackbar(wrapper);
+    await router.push("/pentests/p-2/results");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Other pentest");
+  });
+
+  it("ignores a result that arrives whole after another was asked for", async () => {
+    const slow = held();
+    let first = true;
+    const { wrapper, router } = await resultPage(fullOf(), {
+      [`GET ${RESULT}`]: () => {
+        if (!first) return { json: fullOf() };
+        first = false;
+        return slow.reply;
+      },
+      [`GET ${BASE}/r-2`]: { json: fullOf({ id: "r-2", title: "Second" }) },
+      [`GET ${BASE}/r-2/raw`]: { json: rawOf },
+    });
+    await router.push("/pentests/p-1/results/r-2");
+    await flushPromises();
+    slow.release({ json: fullOf({ title: "Stale" }) });
+    await flushPromises();
+    expect(wrapper.get("h1").text()).toContain("Second");
+    expect(wrapper.text()).not.toContain("Stale");
+  });
+
+  it("lets the message on a result be closed", async () => {
+    const { wrapper } = await resultPage(fullOf(), {
+      [`POST ${RESULT}/promote`]: { status: 500, json: { code: "x", title: "Nope" } },
+    });
+    await press(wrapper, "Make findings");
+    await flushPromises();
+    await closeSnackbar(wrapper);
   });
 });

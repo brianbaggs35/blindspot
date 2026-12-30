@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
-import { VSnackbar } from "vuetify/components";
+import { VDialog, VSnackbar } from "vuetify/components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ToolDetail, ToolImage, ToolManifest, ToolParam, ToolSetting } from "../src/api/types";
 import ConfirmDialog from "../src/components/ConfirmDialog.vue";
@@ -19,7 +19,7 @@ import ToolSettingsDialog from "../src/views/tools/ToolSettingsDialog.vue";
 import ToolTestDialog from "../src/views/tools/ToolTestDialog.vue";
 import ArgsEditor from "../src/views/tools/custom/ArgsEditor.vue";
 import ParamsEditor from "../src/views/tools/custom/ParamsEditor.vue";
-import { admin, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
+import { admin, dialogButton, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
 import { emitFrom, fieldNamed } from "./pentest-fixtures";
 import { custom, noOverrides, toolSettings } from "./tools-fixtures";
 
@@ -521,7 +521,12 @@ describe("the page of a custom tool", () => {
     await button(wrapper, "Test").trigger("click");
     await flushPromises();
     expect(wrapper.findComponent(ToolTestDialog).props("result")).not.toBeNull();
-    wrapper.findComponent(ToolTestDialog).vm.$emit("update:modelValue", false);
+    wrapper
+      .findComponent(ToolTestDialog)
+      .getComponent(VDialog)
+      .vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(wrapper.findComponent(ToolTestDialog).props("modelValue")).toBe(false);
   });
 
   it("says why a test could not run", async () => {
@@ -882,5 +887,32 @@ describe("the values and arguments editors", () => {
     await wrapper.find('button[aria-label="Remove argument 3"]').trigger("click");
     await flushPromises();
     expect(value).toHaveLength(2);
+  });
+});
+
+describe("ToolTestDialog", () => {
+  it("explains a run that timed out, gave no output and named no version", async () => {
+    const { wrapper } = await mountWithApp(ToolTestDialog, "/", {
+      modelValue: true,
+      name: "Probe",
+      result: {
+        mode: "docker",
+        command: ["probe"],
+        exit_code: null,
+        output: "",
+        duration_ms: 30000,
+        version: null,
+        timed_out: true,
+      },
+    });
+    const text = document.body.textContent;
+    expect(text).toContain("Docker");
+    expect(text).toContain("no exit code");
+    expect(text).toContain("not found in the output");
+    expect(text).toContain("(nothing)");
+    expect(document.body.querySelector("[role=alert]")).not.toBeNull();
+    dialogButton("Close")?.click();
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
   });
 });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SourceInfo } from "../src/api/types";
 import SourceCard from "../src/views/pentests/SourceCard.vue";
 import { emitFrom } from "./pentest-fixtures";
-import { dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
+import { dialogButton, held, mockApi, mountWithApp, viewer } from "./helpers";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -180,6 +180,24 @@ describe("the source code card", () => {
     expect(wrapper.getComponent({ name: "VSwitch" }).props("disabled")).toBe(true);
     const empty = await card(null, {}, viewer, false);
     expect(empty.wrapper.text()).toContain("No code has been imported.");
+  });
+
+  it.each([
+    ["answer", { json: info({ filename: "old.tar.gz" }) }],
+    ["failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores the late %s for a pentest it has left", async (_what, late) => {
+    const slow = held();
+    const { wrapper } = await card(info(), {
+      [`GET ${SOURCE}`]: () => slow.reply,
+      "GET /api/pentests/p-2/source": { json: info({ filename: "newer.tar.gz" }) },
+    });
+    await wrapper.setProps({ pentestId: "p-2" });
+    await flushPromises();
+    slow.release(late);
+    await flushPromises();
+    expect(wrapper.text()).toContain("newer.tar.gz");
+    expect(wrapper.text()).not.toContain("Old failure");
+    expect(wrapper.text()).not.toContain("old.tar.gz");
   });
 
   it("says when it could not load, and reloads for another pentest", async () => {

@@ -52,10 +52,12 @@ watch(agent, () => {
 });
 
 const text = computed(() => bodies.value[key(viewing.value)] ?? "");
-const other = computed(() =>
-  compareWith.value === null ? null : (bodies.value[key(compareWith.value)] ?? null),
-);
-const diff = computed(() => (other.value === null ? [] : lineDiff(other.value, text.value)));
+
+// Nothing to show until the version compared with has been read.
+function changes(against: number) {
+  const other = bodies.value[key(against)];
+  return other === undefined ? [] : lineDiff(other, text.value);
+}
 const compareTitle = computed(() => {
   if (compareWith.value === null) return "Text";
   return compareWith.value === 0
@@ -116,7 +118,7 @@ async function add() {
       activate: newUse.value,
     });
     adding.value = false;
-    viewing.value = made.versions.at(-1)?.version ?? 0;
+    viewing.value = Math.max(0, ...made.versions.map((one) => one.version));
     emit("changed", "A new version was added.");
   } catch (error) {
     addFailure.value = describe(error);
@@ -213,7 +215,7 @@ const tooLong = computed(() => newBody.value.length > props.maxPrompt);
       </h2>
       <pre v-if="compareWith === null" class="bs-prompt" aria-label="Prompt text">{{ text }}</pre>
       <pre v-else class="bs-prompt" aria-label="Prompt changes"><span
-        v-for="(line, at) in diff"
+        v-for="(line, at) in changes(compareWith)"
         :key="at"
         :class="`bs-${line.kind}`"
       >{{ line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  " }}{{ line.text }}

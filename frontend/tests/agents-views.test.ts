@@ -1,9 +1,15 @@
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AgentsView from "../src/views/AgentsView.vue";
-import { dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
+import AgentDefaults from "../src/views/agents/AgentDefaults.vue";
+import AgentTechniques from "../src/views/agents/AgentTechniques.vue";
+import PromptsPanel from "../src/views/agents/PromptsPanel.vue";
+import FormDialog from "../src/components/FormDialog.vue";
+import { VBtnToggle, VCheckbox } from "vuetify/components";
+import type { PromptInfo } from "../src/api/types";
+import { closeSnackbar, dialogButton, held, mockApi, mountWithApp, viewer } from "./helpers";
 import { fieldNamed } from "./pentest-fixtures";
-import { budget, overview, prompt, settings, tree } from "./agents-fixtures";
+import { budget, overview, prompt, settings, stats, tree } from "./agents-fixtures";
 
 type Handlers = Parameters<typeof mockApi>[0];
 
@@ -485,5 +491,121 @@ describe("the prompts", () => {
       ?.dispatchEvent(new Event("submit", { cancelable: true }));
     await flushPromises();
     expect(document.body.textContent).toContain("That prompt is not valid");
+  });
+});
+
+describe("the agents page, at its edges", () => {
+  it("counts one mission as one, and marks a commander at work", async () => {
+    const { wrapper } = await agentsPage({
+      "GET /api/agents/overview": {
+        json: overview({ commander: { ...tree, stats: stats({ runs: 1, active: true }) } }),
+      },
+    });
+    expect(read(wrapper)).toContain("1 mission run");
+  });
+
+  it("ignores an older request that fails late", async () => {
+    const slow = held();
+    const { wrapper } = await agentsPage({
+      "GET /api/agents/overview?methodology=house": () => slow.reply,
+      "GET /api/agents/overview?methodology=wstg": { json: overview() },
+    });
+    await fieldNamed(wrapper, "VSelect", "Methodology").setValue("house");
+    await fieldNamed(wrapper, "VSelect", "Methodology").setValue("wstg");
+    await flushPromises();
+    slow.release({ status: 500, json: { code: "x", title: "Old failure" } });
+    await flushPromises();
+    expect(read(wrapper)).toContain("Mission Commander");
+    expect(read(wrapper)).not.toContain("Old failure");
+  });
+
+  it("lets the message that the caps were saved be closed", async () => {
+    const { wrapper } = await agentsPage({
+      "PUT /api/agents/settings/budget": (body) => ({ json: body }),
+    });
+    await openTab(wrapper, "Defaults and presets");
+    await fieldNamed(wrapper, "VTextField", "Steps in a mission").setValue("120");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    await closeSnackbar(wrapper);
+  });
+
+  it("starts the caps again from newer settings", async () => {
+    mockApi({});
+    const { wrapper } = await mountWithApp(AgentDefaults, "/agents", {
+      settings: settings(),
+      canEdit: true,
+    });
+    await wrapper.setProps({ settings: settings({ budget: { ...budget, steps: 77 } }) });
+    expect(fieldNamed(wrapper, "VTextField", "Steps in a mission").props("modelValue")).toBe(77);
+  });
+
+  it("starts the techniques again from newer settings", async () => {
+    mockApi({});
+    const { wrapper } = await mountWithApp(AgentTechniques, "/agents", {
+      techniques: { readback: false, history_tokens: 3000 },
+      canEdit: true,
+    });
+    await wrapper.setProps({ techniques: { readback: true, history_tokens: 900 } });
+    expect(wrapper.find<HTMLInputElement>("input[type=number]").element.value).toBe("900");
+  });
+});
+
+describe("the prompts, at their edges", () => {
+  const panel = async (prompts: PromptInfo[]) => {
+    mockApi({
+      "GET /api/agents/prompts/planner/0": {
+        json: { agent: "planner", version: 0, note: "Built in", body: "Plan it" },
+      },
+      "GET /api/agents/prompts/test-agent/0": {
+        json: { agent: "test-agent", version: 0, note: "Built in", body: "Test it" },
+      },
+    });
+    const mounted = await mountWithApp(PromptsPanel, "/agents", {
+      prompts,
+      maxPrompt: 20_000,
+      canEdit: true,
+    });
+    await flushPromises();
+    return mounted.wrapper;
+  };
+
+  it("shows no versions when there are no prompts", async () => {
+    const wrapper = await panel([]);
+    expect(wrapper.find("[aria-label=Versions]").exists()).toBe(false);
+  });
+
+  it("names an agent it has no words for by its own name", async () => {
+    const wrapper = await panel([prompt("planner")]);
+    expect(read(wrapper)).toContain("planner");
+    expect(read(wrapper)).toContain("Plan it");
+  });
+
+  it("goes back to the built-in text for an agent that is not listed", async () => {
+    const wrapper = await panel([prompt("test-agent")]);
+    wrapper.getComponent(VBtnToggle).vm.$emit("update:modelValue", "gone");
+    await flushPromises();
+    expect(wrapper.find("[aria-label=Versions]").exists()).toBe(false);
+  });
+
+  it("compares nothing with a version that cannot be read", async () => {
+    const wrapper = await panel([prompt("test-agent")]);
+    await fieldNamed(wrapper, "VSelect", "Compare with").setValue(1);
+    await flushPromises();
+    expect(wrapper.get("[aria-label='Prompt changes']").text()).toBe("");
+  });
+
+  it("keeps what the new-version form is told", async () => {
+    const wrapper = await panel([prompt("test-agent")]);
+    await press(wrapper, "Add a version");
+    await flushPromises();
+    const form = wrapper.getComponent(FormDialog);
+    const use = form.getComponent(VCheckbox);
+    use.vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(use.props("modelValue")).toBe(false);
+    form.vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(form.props("modelValue")).toBe(false);
   });
 });

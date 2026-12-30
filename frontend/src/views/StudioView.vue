@@ -45,18 +45,18 @@ const configFailure = ref("");
 const notice = ref("");
 const noticeOpen = ref(false);
 
-const kind = computed(() => picked.value.split("|")[0] ?? "commander");
-const ref_ = computed(() => picked.value.split("|")[1] ?? "commander");
+const kind = computed(() => picked.value.slice(0, picked.value.indexOf("|")));
+const ref_ = computed(() => picked.value.slice(picked.value.indexOf("|") + 1));
 
-const agents = computed(() => {
-  const items: { title: string; value: string; props: { subtitle: string } }[] = [];
-  const root: AgentNode | null = overview.value?.commander ?? null;
-  if (root === null) return items;
-  items.push({
-    title: root.name,
-    props: { subtitle: "Plans and ends the mission" },
-    value: "commander|commander",
-  });
+/** Every agent under the commander, as the choices of the picker. */
+function agentChoices(root: AgentNode) {
+  const items = [
+    {
+      title: root.name,
+      props: { subtitle: "Plans and ends the mission" },
+      value: "commander|commander",
+    },
+  ];
   for (const category of root.children) {
     items.push({
       title: `${category.name} (category)`,
@@ -72,19 +72,15 @@ const agents = computed(() => {
     }
   }
   return items;
-});
+}
 
-const levels = computed(() => levelsFor(agent.value?.kind ?? ""));
-const key = computed(() =>
-  agent.value === null ? null : levelKey(level.value, agent.value, pentest.value),
-);
-const levelItems = computed(() =>
-  levels.value.map((one) => ({
+function levelItems(agentKind: string) {
+  return levelsFor(agentKind).map((one) => ({
     title: levelTitle(one),
     value: one,
     props: { disabled: one === "pentest" && pentest.value === null },
-  })),
-);
+  }));
+}
 
 function tell(message: string) {
   notice.value = message;
@@ -96,8 +92,12 @@ let latest = 0;
 async function loadAgent() {
   const mine = ++latest;
   try {
-    const query = new URLSearchParams({ kind: kind.value, ref: ref_.value });
-    if (methodology.value) query.set("methodology", methodology.value);
+    // Pickers and agents only exist once the overview has named a methodology.
+    const query = new URLSearchParams({
+      kind: kind.value,
+      ref: ref_.value,
+      methodology: String(methodology.value),
+    });
     if (pentest.value) query.set("pentest", pentest.value);
     const found = await api<StudioAgent>("GET", `/api/agents/studio/agent?${query.toString()}`);
     if (mine !== latest) return;
@@ -119,12 +119,12 @@ async function loadConfig(mine: number) {
   config.value = null;
   configFailure.value = "";
   const found = agent.value;
-  const target = key.value;
-  if (found === null || target === null || levelsFor(found.kind).length === 0) return;
+  const target = found && levelKey(level.value, found, pentest.value);
+  if (!found || !target || levelsFor(found.kind).length === 0) return;
   try {
     const answer = await api<StudioConfig>(
       "GET",
-      `/api/agents/studio/config/${level.value}/${encodeURIComponent(target)}?methodology=${encodeURIComponent(methodology.value ?? "")}`,
+      `/api/agents/studio/config/${level.value}/${encodeURIComponent(target)}?methodology=${encodeURIComponent(String(methodology.value))}`,
     );
     if (mine === latest) config.value = answer;
   } catch (error) {
@@ -164,8 +164,11 @@ async function changed(message: string) {
 }
 
 function remember() {
-  const query: Record<string, string> = { kind: kind.value, ref: ref_.value };
-  if (methodology.value) query.methodology = methodology.value;
+  const query: Record<string, string> = {
+    kind: kind.value,
+    ref: ref_.value,
+    methodology: String(methodology.value),
+  };
   if (pentest.value) query.pentest = pentest.value;
   void router.replace({ query });
 }
@@ -220,7 +223,7 @@ watch(methodology, (next, before) => {
           No methodology is turned on, so there are no agents to show. Turn one on in Methodologies.
         </p>
       </v-sheet>
-      <template v-else-if="overview">
+      <template v-else-if="overview?.commander">
         <div class="bs-pickers mb-4">
           <v-select
             v-model="methodology"
@@ -231,7 +234,7 @@ watch(methodology, (next, before) => {
           />
           <v-autocomplete
             v-model="picked"
-            :items="agents"
+            :items="agentChoices(overview.commander)"
             label="Agent"
             hide-details
             density="comfortable"
@@ -253,8 +256,8 @@ watch(methodology, (next, before) => {
         <template v-if="agent">
           <v-tabs v-model="tab" class="mb-4" aria-label="Agent Studio sections">
             <v-tab value="programmed">Programmed with</v-tab>
-            <v-tab v-if="levels.length > 0" value="settings">Settings</v-tab>
-            <v-tab v-if="levels.length > 0" value="versions">Versions</v-tab>
+            <v-tab v-if="levelItems(agent.kind).length > 0" value="settings">Settings</v-tab>
+            <v-tab v-if="levelItems(agent.kind).length > 0" value="versions">Versions</v-tab>
             <v-tab v-if="agent.kind === 'test'" value="dry-run">Dry run</v-tab>
           </v-tabs>
 
@@ -263,7 +266,7 @@ watch(methodology, (next, before) => {
           <template v-else-if="tab === 'settings' || tab === 'versions'">
             <v-select
               v-model="level"
-              :items="levelItems"
+              :items="levelItems(agent.kind)"
               label="Level"
               hint="Where the setting applies. A pentest level needs a pentest above."
               persistent-hint
@@ -279,7 +282,7 @@ watch(methodology, (next, before) => {
               :agent="agent"
               :config="config"
               :level="level"
-              :methodology="methodology ?? ''"
+              :methodology="String(methodology)"
               :can-edit="canEdit"
               @saved="changed"
             />
@@ -287,7 +290,7 @@ watch(methodology, (next, before) => {
               v-else
               :config="config"
               :level="level"
-              :methodology="methodology ?? ''"
+              :methodology="String(methodology)"
               :can-edit="canEdit"
               @saved="changed"
             />

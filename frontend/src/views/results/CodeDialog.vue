@@ -33,9 +33,8 @@ async function load() {
   }
 }
 
-function marked(row: number): boolean {
+function marked(number: number): boolean {
   const place = props.location;
-  const number = (excerpt.value?.start ?? 0) + row;
   return number >= place.line && number <= (place.end_line ?? place.line);
 }
 
@@ -59,7 +58,7 @@ watch(
             <li
               v-for="(text, row) in excerpt.lines"
               :key="row"
-              :class="{ 'bs-marked': marked(row) }"
+              :class="{ 'bs-marked': marked(excerpt.start + row) }"
               :value="excerpt.start + row"
             >
               <code>{{ text }}</code>

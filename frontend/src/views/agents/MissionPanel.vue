@@ -99,7 +99,7 @@ function words(request: Record<string, unknown>): string {
 }
 
 const recent = computed(() => events.value.slice(-50).reverse());
-const spent = computed(() => mission.value?.spent ?? {});
+const spent = computed(() => ({ ...mission.value?.spent }));
 const budget = computed(() => mission.value?.budget);
 </script>
 

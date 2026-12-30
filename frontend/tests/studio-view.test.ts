@@ -2,7 +2,7 @@ import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StudioView from "../src/views/StudioView.vue";
 import { overview } from "./agents-fixtures";
-import { dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
+import { closeSnackbar, dialogButton, held, mockApi, mountWithApp, viewer } from "./helpers";
 import { fieldNamed } from "./pentest-fixtures";
 import { summary } from "./pentest-fixtures";
 import {
@@ -16,6 +16,7 @@ import {
   config,
   dryRun,
   playbook,
+  tool,
   version,
 } from "./studio-fixtures";
 
@@ -244,20 +245,58 @@ describe("Agent Studio: what an agent is programmed with", () => {
   });
 
   it("shows a pentest's own agent and moves to its methodology", async () => {
-    const { wrapper, calls } = await studio({
-      "GET /api/pentests": {
-        json: [summary({ id: "p-9", name: "Other", methodology_id: "house" })],
+    const { wrapper, calls } = await studio(
+      {
+        "GET /api/pentests": {
+          json: [summary({ id: "p-9", name: "Other", methodology_id: "house" })],
+        },
+        "GET /api/agents/overview?methodology=house": {
+          json: overview({ methodology_id: "house" }),
+        },
+        "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=wstg": {
+          json: commander(),
+        },
+        "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=house&pentest=p-9": {
+          json: commander(),
+        },
       },
-      "GET /api/agents/overview?methodology=house": { json: overview({ methodology_id: "house" }) },
-      "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=house&pentest=p-9": {
-        json: commander(),
-      },
-    });
+      "/agents/studio?methodology=wstg",
+    );
     await fieldNamed(wrapper, "VSelect", "Pentest (optional)").setValue("p-9");
     await flushPromises();
     expect(calls.map((one) => one.key)).toContain(
       "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=house&pentest=p-9",
     );
+  });
+
+  it("ignores a superseded overview that fails late", async () => {
+    const slow = held();
+    let first = true;
+    const { wrapper } = await studio(
+      {
+        "GET /api/pentests": {
+          json: [summary({ id: "p-9", name: "Other", methodology_id: "house" })],
+        },
+        "GET /api/agents/overview?methodology=house": () => {
+          if (!first) return { json: overview({ methodology_id: "house" }) };
+          first = false;
+          return slow.reply;
+        },
+        "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=wstg": {
+          json: commander(),
+        },
+        "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=house&pentest=p-9": {
+          json: commander(),
+        },
+      },
+      "/agents/studio?methodology=wstg",
+    );
+    await fieldNamed(wrapper, "VSelect", "Pentest (optional)").setValue("p-9");
+    await flushPromises();
+    slow.release({ status: 500, json: { code: "x", title: "Old failure" } });
+    await flushPromises();
+    expect(read(wrapper)).toContain("Ordinary code");
+    expect(read(wrapper)).not.toContain("Old failure");
   });
 
   it("shows an agent as a pentest of the same methodology would run it", async () => {
@@ -559,6 +598,72 @@ describe("Agent Studio: versions", () => {
     const sent = calls.find((one) => one.key === `POST ${CONFIG_BASE}/rollback${QUERY}`);
     expect(sent?.body).toEqual({ version: 1, note: "" });
     expect(document.body.textContent).toContain("Version 1 is in force again");
+    await closeSnackbar(wrapper);
+  });
+
+  it.each([
+    ["answer", { json: [{ field: "steps_per_test", before: 8, after: 6 }] }],
+    ["failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores a comparison's late %s once another was asked for", async (_what, late) => {
+    const slow = held();
+    const { wrapper } = await studio({
+      [`GET ${CONFIG_BASE}/compare?methodology=wstg&older=1&newer=2`]: () => slow.reply,
+      [`GET ${CONFIG_BASE}/compare?methodology=wstg&older=2&newer=2`]: { json: [] },
+    });
+    await openTab(wrapper, "Versions");
+    await fieldNamed(wrapper, "VSelect", "From").setValue(1);
+    await fieldNamed(wrapper, "VSelect", "To").setValue(2);
+    await flushPromises();
+    await fieldNamed(wrapper, "VSelect", "From").setValue(2);
+    await flushPromises();
+    slow.release(late);
+    await flushPromises();
+    expect(read(wrapper)).toContain("These two are the same.");
+    expect(read(wrapper)).not.toContain("Old failure");
+  });
+});
+
+describe("Agent Studio: a choice changed before the answer came", () => {
+  const OTHER = "WSTG-CONF-06";
+  const NEXT = `/api/agents/studio/agent?kind=test&ref=${OTHER}&methodology=wstg`;
+  const next = { json: agent({ id: OTHER, name: "HTTP methods", layers: [] }) };
+  const pick = async (wrapper: Parameters<typeof fieldNamed>[0], value: string) => {
+    await fieldNamed(wrapper, "VAutocomplete", "Agent").setValue(value);
+    await flushPromises();
+  };
+
+  it.each([
+    ["agent", { json: agent({ name: "Old news" }) }],
+    ["failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores a late %s", async (_what, late) => {
+    const slow = held();
+    const { wrapper } = await studio({ [`GET ${NEXT}`]: () => slow.reply });
+    await pick(wrapper, `test|${OTHER}`);
+    await pick(wrapper, `test|${TEST_ID}`);
+    slow.release(late);
+    await flushPromises();
+    expect(read(wrapper)).toContain("Network configuration");
+    expect(read(wrapper)).not.toContain("Old");
+  });
+
+  it.each([
+    ["values", { json: config({ label: "Old news" }) }],
+    ["failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores a level's late %s", async (_what, late) => {
+    const slow = held();
+    const { wrapper } = await studio({
+      [`GET ${CONFIG}`]: () => slow.reply,
+      [`GET ${NEXT}`]: next,
+      [`GET /api/agents/studio/config/test/${OTHER}${QUERY}`]: {
+        json: config({ key: OTHER, label: "The newer test" }),
+      },
+    });
+    await pick(wrapper, `test|${OTHER}`);
+    await openTab(wrapper, "Settings");
+    slow.release(late);
+    await flushPromises();
+    expect(read(wrapper)).toContain("The newer test");
+    expect(read(wrapper)).not.toContain("Old");
   });
 });
 
@@ -626,5 +731,49 @@ describe("Agent Studio: dry run", () => {
     expect(read(wrapper)).toContain("Engagement: Shop.");
     await fieldNamed(wrapper, "VSelect", "Pentest (optional)").setValue(null);
     await flushPromises();
+  });
+});
+
+describe("Agent Studio: what an agent lacks", () => {
+  it("says which tools are switched off, and when no model or provider is named", async () => {
+    const found = agent({
+      tools: [tool({ allowed: false })],
+      model: { provider: null, model: "local-model", source: "role" },
+    });
+    const { wrapper } = await studio({ [`GET ${AGENT}`]: { json: found } });
+    expect(read(wrapper)).toContain("switched off here");
+    expect(read(wrapper)).toContain("local-model (The test-agent role)");
+  });
+
+  it("shows no model line for an agent that has none", async () => {
+    const { wrapper } = await studio({ [`GET ${AGENT}`]: { json: agent({ model: null }) } });
+    expect(read(wrapper)).not.toContain("Model:");
+  });
+
+  it("names the model alone when its provider is not known", async () => {
+    const { wrapper } = await studio({
+      "POST /api/agents/studio/dry-run": {
+        json: dryRun({ model: { provider: null, model: "local-model", source: "role" } }),
+      },
+    });
+    await openTab(wrapper, "Dry run");
+    await fieldNamed(wrapper, "VSelect", "Pentest").setValue("p-1");
+    await press(wrapper, "Show the first request");
+    await flushPromises();
+    expect(read(wrapper)).toContain("local-model (The test-agent role)");
+  });
+
+  it("says only a test agent has a request, when the agent changes under the dry run", async () => {
+    const { wrapper } = await studio({
+      "GET /api/agents/studio/agent?kind=category&ref=WSTG-CONF&methodology=wstg": {
+        json: agent({ kind: "category", id: "WSTG-CONF", model_driven: false, layers: [] }),
+      },
+      [`GET /api/agents/studio/config/test/WSTG-CONF${QUERY}`]: { json: config() },
+      [`GET /api/agents/studio/config/category/WSTG-CONF${QUERY}`]: { json: config() },
+    });
+    await openTab(wrapper, "Dry run");
+    await fieldNamed(wrapper, "VAutocomplete", "Agent").setValue("category|WSTG-CONF");
+    await flushPromises();
+    expect(read(wrapper)).toContain("only a test agent has a request to show");
   });
 });

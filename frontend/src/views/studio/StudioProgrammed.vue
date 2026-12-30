@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { RISK_COLORS, RISK_LABELS } from "../../agents";
-import type { StudioAgent } from "../../api/types";
+import type { StudioAgent, StudioPlaybook } from "../../api/types";
 import { showValue, sourceWord } from "../../studio";
 
 const props = defineProps<{ agent: StudioAgent }>();
@@ -13,15 +13,13 @@ const APPROVAL: Record<string, string> = {
 };
 
 const prompt = computed(() => props.agent.prompts.find((one) => one.agent === "test-agent"));
-const steps = computed(() => {
-  const book = props.agent.playbook;
-  if (book === null) return [];
+function stepGroups(book: StudioPlaybook) {
   return [
     { title: "Safe steps", items: book.safe_steps },
     { title: "Active steps", items: book.active_steps },
     { title: "Intrusive steps", items: book.intrusive_steps },
   ].filter((group) => group.items.length > 0);
-});
+}
 const schema = computed(() => JSON.stringify(props.agent.output_schema, null, 2));
 const headers = [
   { title: "Tool", key: "name" },
@@ -157,7 +155,7 @@ const tools = computed(() =>
           <ul class="bs-plain mb-3">
             <li v-for="line in agent.playbook.objectives" :key="line">{{ line }}</li>
           </ul>
-          <template v-for="group in steps" :key="group.title">
+          <template v-for="group in stepGroups(agent.playbook)" :key="group.title">
             <h3 class="text-subtitle-2">{{ group.title }}</h3>
             <ul class="bs-plain mb-3">
               <li v-for="line in group.items" :key="line">{{ line }}</li>

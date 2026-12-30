@@ -2,9 +2,10 @@ import type { FindingDuplicate } from "../src/api/types";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PentestFindingView from "../src/views/PentestFindingView.vue";
-import { dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
+import { closeSnackbar, dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
 import { emitFrom, fieldNamed, pentest } from "./pentest-fixtures";
 import EvidenceDialog from "../src/views/findings/EvidenceDialog.vue";
+import FindingCves from "../src/views/findings/FindingCves.vue";
 import EvidenceList from "../src/views/findings/EvidenceList.vue";
 import FindingFormDialog from "../src/views/findings/FindingFormDialog.vue";
 import { eventOf, findingOf } from "./findings-fixtures";
@@ -411,5 +412,17 @@ describe("PentestFindingView", () => {
     await flushPromises();
     expect(read(wrapper)).toContain("Last");
     expect(read(wrapper)).not.toContain("Could not load the finding");
+  });
+});
+
+describe("PentestFindingView, its linked CVEs", () => {
+  it("says what changed, reads the finding again and lets the message be closed", async () => {
+    const { wrapper, calls } = await detail();
+    const before = calls.filter((one) => one.key === `GET ${BASE}`).length;
+    emitFrom(wrapper.getComponent(FindingCves), "changed", "CVE linked.");
+    await flushPromises();
+    expect(document.body.textContent).toContain("CVE linked.");
+    expect(calls.filter((one) => one.key === `GET ${BASE}`).length).toBeGreaterThan(before);
+    await closeSnackbar(wrapper);
   });
 });
