@@ -1,7 +1,7 @@
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StudioView from "../src/views/StudioView.vue";
-import { overview } from "./agents-fixtures";
+import { overview, tree } from "./agents-fixtures";
 import { closeSnackbar, dialogButton, held, mockApi, mountWithApp, viewer } from "./helpers";
 import { fieldNamed } from "./pentest-fixtures";
 import { summary } from "./pentest-fixtures";
@@ -775,5 +775,45 @@ describe("Agent Studio: what an agent lacks", () => {
     await fieldNamed(wrapper, "VAutocomplete", "Agent").setValue("category|WSTG-CONF");
     await flushPromises();
     expect(read(wrapper)).toContain("only a test agent has a request to show");
+  });
+});
+
+describe("Agent Studio: pickers changed with a test agent shown", () => {
+  it("lists the new methodology's agents", async () => {
+    const house = overview({
+      methodology_id: "house",
+      commander: { ...tree, name: "House commander" },
+    });
+    const { wrapper } = await studio({
+      "GET /api/agents/overview?methodology=house": { json: house },
+      "GET /api/agents/studio/agent?kind=commander&ref=commander&methodology=house": {
+        json: commander(),
+      },
+    });
+    await fieldNamed(wrapper, "VSelect", "Methodology").setValue("house");
+    await flushPromises();
+    const items = fieldNamed(wrapper, "VAutocomplete", "Agent").props("items") as {
+      title: string;
+    }[];
+    expect(items[0]?.title).toBe("House commander");
+  });
+
+  it("goes back to the test's own level when the pentest is cleared", async () => {
+    const { wrapper } = await studio(
+      {
+        [`GET ${AGENT}&pentest=p-1`]: { json: agent() },
+        [`GET /api/agents/studio/config/pentest/p-1${QUERY}`]: {
+          json: config({ level: "pentest", key: "p-1", label: "This pentest only" }),
+        },
+      },
+      `${START}&pentest=p-1`,
+    );
+    await openTab(wrapper, "Settings");
+    await fieldNamed(wrapper, "VSelect", "Level").setValue("pentest");
+    await flushPromises();
+    await fieldNamed(wrapper, "VSelect", "Pentest (optional)").setValue(null);
+    await flushPromises();
+    expect(fieldNamed(wrapper, "VSelect", "Level").props("modelValue")).toBe("test");
+    expect(wrapper.find(".v-skeleton-loader").exists()).toBe(false);
   });
 });
