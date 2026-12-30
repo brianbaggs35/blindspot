@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSION, PENTEST, mission, steps, tasks } from "../e2e/data/mission";
 import AgentsCard from "../src/views/pentests/AgentsCard.vue";
 import MissionNow from "../src/views/mission/MissionNow.vue";
+import ReviewCard from "../src/views/mission/ReviewCard.vue";
 import { dialogButton, mockApi, mountWithApp, viewer } from "./helpers";
 
 beforeEach(() => {
@@ -62,6 +63,14 @@ describe("MissionNow", () => {
       "The mission is paused, so nothing is working.",
     );
     expect(wrapper.get("[data-test=headline]").text()).toContain("Paused.");
+  });
+
+  it("counts a single step as one", async () => {
+    const running = tasks.find((one) => one.kind === "test" && one.status === "running");
+    const wrapper = await show("running", {
+      steps: steps.filter((one) => one.task_id === running?.id).slice(0, 1),
+    });
+    expect(wrapper.get("[data-test=doing]").text()).toContain("1 step so far");
   });
 
   it("says so when a running mission has no test working at this moment", async () => {
@@ -309,5 +318,20 @@ describe("the agents card on a pentest", () => {
       await flushPromises();
       expect(asked()).toBe(before + 1);
     });
+  });
+});
+
+describe("ReviewCard", () => {
+  it("counts a single test as one", async () => {
+    const category = tasks.find((one) => one.kind === "category");
+    const only = tasks.find((one) => one.parent_id === category?.id);
+    const { wrapper } = await mountWithApp(ReviewCard, "/", {
+      pentestId: PENTEST,
+      category: category?.ref,
+      tasks: [category, only],
+      canEdit: true,
+      busy: false,
+    });
+    expect(wrapper.text().replace(/\s+/g, " ")).toContain("from 1 test.");
   });
 });

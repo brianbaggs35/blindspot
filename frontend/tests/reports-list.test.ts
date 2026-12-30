@@ -3,7 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import PentestReportsView from "../src/views/PentestReportsView.vue";
 import ReportsCard from "../src/views/pentests/ReportsCard.vue";
 import ReportFormDialog from "../src/views/reports/ReportFormDialog.vue";
-import { dialogButton, fillDialog, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
+import { VSelect, VTextarea } from "vuetify/components";
+import {
+  closeSnackbar,
+  dialogButton,
+  fillDialog,
+  held,
+  mockApi,
+  mountWithApp,
+  submitDialog,
+  viewer,
+} from "./helpers";
 import { pentest } from "./pentest-fixtures";
 import { reportOf, summaryOf } from "./reports-fixtures";
 
@@ -114,6 +124,57 @@ describe("PentestReportsView", () => {
     expect(document.body.textContent).toContain("Deleted.");
   });
 
+  it("keeps the others listed after one is deleted, and lets the message be closed", async () => {
+    const { wrapper } = await listPage({
+      [`GET ${BASE}`]: { json: [summaryOf(), summaryOf({ id: "r-2", title: "Second" })] },
+      "DELETE /api/reports/r-1": { status: 204 },
+    });
+    await wrapper.get("[aria-label='Delete Autumn pentest report']").trigger("click");
+    await flushPromises();
+    dialogButton("Delete")?.click();
+    await flushPromises();
+    expect(read(wrapper)).toContain("Second");
+    expect(read(wrapper)).not.toContain("Autumn pentest report");
+    await closeSnackbar(wrapper);
+  });
+
+  it("writes a report with the chosen template and summary", async () => {
+    const { wrapper, calls } = await listPage({
+      [`POST ${BASE}`]: { status: 201, json: reportOf({ id: "r-2" }) },
+    });
+    await press(wrapper, "Write a report");
+    await flushPromises();
+    const form = wrapper.getComponent(ReportFormDialog);
+    await fillDialog({ "input[type=text]": "Board report" });
+    form.getComponent(VSelect).vm.$emit("update:modelValue", "executive");
+    form.getComponent(VTextarea).vm.$emit("update:modelValue", "All fine.");
+    await flushPromises();
+    await submitDialog();
+    expect(calls.find((one) => one.key === `POST ${BASE}`)?.body).toEqual({
+      title: "Board report",
+      template: "executive",
+      summary: "All fine.",
+    });
+  });
+
+  it.each([
+    ["a list", { json: [summaryOf({ title: "Old news" })] }],
+    ["a failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores %s that arrives after another pentest was asked for", async (_what, late) => {
+    const slow = held();
+    const { wrapper, router } = await listPage({
+      [`GET ${BASE}`]: () => slow.reply,
+      "GET /api/pentests/p-2/reports": { json: [summaryOf({ title: "Newer report" })] },
+      "GET /api/pentests/p-2": { json: pentest() },
+    });
+    await router.push("/pentests/p-2/reports");
+    await flushPromises();
+    slow.release(late);
+    await flushPromises();
+    expect(read(wrapper)).toContain("Newer report");
+    expect(read(wrapper)).not.toContain("Old");
+  });
+
   it("cancels the form", async () => {
     const { wrapper } = await listPage();
     await press(wrapper, "Write a report");
@@ -171,6 +232,24 @@ describe("ReportsCard", () => {
       [CARD]: { status: 500, json: { code: "x", title: "Broke" } },
     });
     expect(read(wrapper)).toContain("Could not load the reports: Broke");
+  });
+
+  it.each([
+    ["a list", { json: [summaryOf({ title: "Old news" })] }],
+    ["a failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores %s that arrives for the pentest it has left", async (_what, late) => {
+    const slow = held();
+    mockApi({
+      [CARD]: () => slow.reply,
+      "GET /api/pentests/p-2/reports": { json: [summaryOf({ title: "Newer report" })] },
+    });
+    const { wrapper } = await mountWithApp(ReportsCard, "/", { pentestId: "p-1" });
+    await wrapper.setProps({ pentestId: "p-2" });
+    await flushPromises();
+    slow.release(late);
+    await flushPromises();
+    expect(read(wrapper)).toContain("Newer report");
+    expect(read(wrapper)).not.toContain("Old");
   });
 
   it("reloads when the pentest changes", async () => {

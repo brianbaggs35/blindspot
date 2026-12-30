@@ -2,7 +2,15 @@ import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PentestFindingsView from "../src/views/PentestFindingsView.vue";
 import FindingsCard from "../src/views/pentests/FindingsCard.vue";
-import { dialogButton, fillDialog, mockApi, mountWithApp, submitDialog, viewer } from "./helpers";
+import {
+  closeSnackbar,
+  dialogButton,
+  fillDialog,
+  mockApi,
+  mountWithApp,
+  submitDialog,
+  viewer,
+} from "./helpers";
 import { emitFrom, fieldNamed, pentest } from "./pentest-fixtures";
 import FindingFormDialog from "../src/views/findings/FindingFormDialog.vue";
 import { listOf, summaryOf } from "./findings-fixtures";
@@ -332,6 +340,21 @@ describe("PentestFindingsView", () => {
     await flushPromises();
     expect(calls.length).toBeGreaterThan(before);
     expect(document.body.textContent).toContain("Finding added.");
+  });
+
+  it("keeps what is picked through a reload, and closes its form and message", async () => {
+    const { wrapper } = await listPage();
+    await wrapper.get("input[aria-label='Select Missing HSTS header']").setValue(true);
+    const form = wrapper.getComponent(FindingFormDialog);
+    emitFrom(form, "saved", {});
+    await flushPromises();
+    expect(read(wrapper)).toContain("1 selected");
+    await closeSnackbar(wrapper);
+    await press(wrapper, "Write a finding");
+    await flushPromises();
+    emitFrom(form, "update:modelValue", false);
+    await flushPromises();
+    expect(form.props("modelValue")).toBe(false);
   });
 
   it("imports a report", async () => {

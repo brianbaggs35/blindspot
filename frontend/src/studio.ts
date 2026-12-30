@@ -6,7 +6,7 @@ export type Level = "all" | "category" | "test" | "pentest";
 
 export const ALL_KEY = "*";
 
-const LEVEL_TITLES = new Map<string, string>([
+const LEVEL_TITLES = new Map<Level, string>([
   ["all", "All test agents"],
   ["category", "This category"],
   ["test", "This test"],
@@ -14,7 +14,7 @@ const LEVEL_TITLES = new Map<string, string>([
 ]);
 
 export function levelTitle(level: Level): string {
-  return LEVEL_TITLES.get(level) ?? level;
+  return String(LEVEL_TITLES.get(level));
 }
 
 const SOURCE_WORDS = new Map<string, string>([

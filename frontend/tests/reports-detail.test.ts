@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import PentestReportView from "../src/views/PentestReportView.vue";
 import ReportFormDialog from "../src/views/reports/ReportFormDialog.vue";
 import {
+  closeSnackbar,
   dialogButton,
   expectAllToContain,
   expectNoneOfButtons,
   fillDialog,
+  held,
   mockApi,
   mountWithApp,
   submitDialog,
@@ -223,5 +225,102 @@ describe("PentestReportView", () => {
     await router.push("/pentests/p-1/reports/r-2");
     await flushPromises();
     expect(calls.some((one) => one.key === "GET /api/reports/r-2")).toBe(true);
+  });
+
+  it("shows a bare finding, a sealed piece of evidence and a graded result", async () => {
+    const base = contentOf();
+    const [finding] = base.findings;
+    if (!finding) throw new Error("the fixture has a finding");
+    const { wrapper } = await detail({
+      [`GET ${BASE}/versions/1`]: {
+        json: contentOf({
+          meta: { ...base.meta, summary: "", generated_by: null },
+          scope: { ...base.scope, out_of_scope: [] },
+          findings: [
+            {
+              ...finding,
+              cve_ids: ["CVE-2026-0001"],
+              evidence: [
+                { kind: "file", title: "Capture", body: null, sealed: true },
+                { kind: "http", title: "Request", body: "GET /", sealed: false },
+              ],
+            },
+            {
+              ...finding,
+              number: 2,
+              title: "Bare one",
+              target: "",
+              description: "",
+              remediation: "",
+              evidence: [],
+            },
+          ],
+          results: [
+            {
+              title: "Port scan",
+              tool_id: null,
+              status: "ok",
+              top_severity: "low",
+              issue_count: 1,
+              ran_at: "2026-11-25T09:00:00Z",
+              summary: ["One port is open."],
+            },
+          ],
+        }),
+      },
+    });
+    for (const title of wrapper.findAll(".v-expansion-panel-title")) await title.trigger("click");
+    await flushPromises();
+    const text = read(wrapper);
+    expectAllToContain(text, [
+      "No summary was written.",
+      "CVEs: CVE-2026-0001",
+      "Capture (file) · sealed",
+      "Bare one",
+      "Port scanLow",
+    ]);
+    expect(text).not.toContain("Out of scope");
+  });
+
+  it("says when a version has neither findings nor results", async () => {
+    const { wrapper } = await detail({
+      [`GET ${BASE}/versions/1`]: { json: contentOf({ findings: [], results: [] }) },
+    });
+    expectAllToContain(read(wrapper), ["No findings were recorded.", "No results were recorded."]);
+  });
+
+  it("previews nothing when generating leaves no version, and lets the message be closed", async () => {
+    const { wrapper, calls } = await detail({
+      [`POST ${BASE}/versions`]: { status: 201, json: reportOf({ versions: [] }) },
+    });
+    await press(wrapper, "Generate a new version");
+    await flushPromises();
+    expect(calls.filter((one) => one.key === `GET ${BASE}/versions/1`)).toHaveLength(1);
+    await closeSnackbar(wrapper);
+  });
+
+  it.each([
+    ["the report", `GET ${BASE}`, { json: reportOf({ title: "Old news" }) }],
+    ["its pentest", "GET /api/pentests/p-1", { json: pentest() }],
+    ["a failure", `GET ${BASE}`, { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores %s that arrives after another report was asked for", async (_what, key, late) => {
+    const slow = held();
+    let first = true;
+    const answer = () => {
+      if (!first) return { json: pentest() };
+      first = false;
+      return slow.reply;
+    };
+    const { wrapper, router } = await detail({
+      [key]: answer,
+      "GET /api/reports/r-2": { json: reportOf({ id: "r-2", title: "Newer report" }) },
+      "GET /api/reports/r-2/versions/1": { json: contentOf() },
+    });
+    await router.push("/pentests/p-1/reports/r-2");
+    await flushPromises();
+    slow.release(late);
+    await flushPromises();
+    expect(wrapper.get("h1").text()).toContain("Newer report");
+    expect(read(wrapper)).not.toContain("Old");
   });
 });

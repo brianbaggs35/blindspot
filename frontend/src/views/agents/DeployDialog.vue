@@ -82,12 +82,12 @@ watch(
 );
 
 // The categories that have a test to run, in the order they run.
-const running = computed(() =>
-  (preview.value?.summary.categories ?? [])
+function running(categories: MissionPreview["summary"]["categories"]): string {
+  return categories
     .filter((one) => one.runs > 0)
     .map((one) => one.name)
-    .join(", "),
-);
+    .join(", ");
+}
 
 const chosen = computed(() => settings.value?.presets.find((one) => one.id === preset.value));
 
@@ -218,7 +218,9 @@ async function start() {
               At most {{ preview.budget.steps }} steps, {{ dollars(preview.budget.cost_usd) }} of
               model spend and {{ Math.round(preview.budget.seconds / 3600) }} hours.
             </li>
-            <li v-if="running !== ''">They work through {{ running }}, in that order.</li>
+            <li v-if="running(preview.summary.categories) !== ''">
+              They work through {{ running(preview.summary.categories) }}, in that order.
+            </li>
             <li>
               {{
                 pausing

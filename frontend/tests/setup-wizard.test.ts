@@ -182,6 +182,16 @@ describe("the self-signed path", () => {
   });
 });
 
+describe("going back from the HTTPS step", () => {
+  it("returns to the account", async () => {
+    wizardApi();
+    const { wrapper } = await open();
+    await toHttps(wrapper);
+    await press(wrapper, "Back");
+    expect(wrapper.get("[aria-current=step]").text()).toContain("2.");
+  });
+});
+
 describe("the Let's Encrypt path", () => {
   it("cannot be chosen when the certificate tool is missing", async () => {
     const without: SetupOptions = { ...OPTIONS, available: false };

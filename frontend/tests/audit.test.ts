@@ -8,6 +8,7 @@ import {
   targetPage,
   valueText,
 } from "../src/audit";
+import { VDialog } from "vuetify/components";
 import AuditEventDialog from "../src/views/audit/AuditEventDialog.vue";
 import AuditView from "../src/views/AuditView.vue";
 import { mockApi, mountWithApp } from "./helpers";
@@ -373,6 +374,11 @@ describe("an audit event's details", () => {
     const dialog = wrapper.getComponent(AuditEventDialog);
     const close = [...document.querySelectorAll<HTMLButtonElement>(".v-overlay--active button")];
     close.find((button) => button.textContent.trim() === "Close")?.click();
+    await flushPromises();
+    expect(dialog.props("modelValue")).toBe(false);
+    await wrapper.findAll(".v-list-item")[0]?.trigger("click");
+    await flushPromises();
+    dialog.getComponent(VDialog).vm.$emit("update:modelValue", false);
     await flushPromises();
     expect(dialog.props("modelValue")).toBe(false);
     await wrapper.findAll(".v-list-item")[1]?.trigger("click");

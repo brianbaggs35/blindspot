@@ -1,6 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CodeLocation, Friendly } from "../src/api/types";
+import { VDialog } from "vuetify/components";
 import CodeDialog from "../src/views/results/CodeDialog.vue";
 import FriendlyPanel from "../src/views/results/FriendlyPanel.vue";
 import { dialogButton, mockApi, mountWithApp } from "./helpers";
@@ -171,5 +172,21 @@ describe("the code dialog", () => {
     answers[2]?.(new Response("{}", { status: 500 }));
     await flushPromises();
     expect(document.body.textContent).toContain("again");
+  });
+
+  it("closes when it is dismissed", async () => {
+    mockApi({
+      "GET /api/pentests/p-1/source/excerpt?path=a.py&line=1&context=4": {
+        json: { path: "a.py", start: 1, lines: ["x"], hidden: false },
+      },
+    });
+    const { wrapper } = await mountWithApp(CodeDialog, "/", {
+      pentestId: "p-1",
+      location: { path: "a.py", line: 1, end_line: null },
+      modelValue: true,
+    });
+    wrapper.getComponent(VDialog).vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")).toEqual([[false]]);
   });
 });

@@ -33,7 +33,7 @@ import TestDialog from "../src/views/methodologies/TestDialog.vue";
 import ToolPicker from "../src/views/methodologies/ToolPicker.vue";
 import UpdateDiff from "../src/views/methodologies/UpdateDiff.vue";
 import UpdatesDialog from "../src/views/methodologies/UpdatesDialog.vue";
-import { dialogButton, dialogName, mockApi, mountWithApp, viewer } from "./helpers";
+import { dialogButton, dialogName, held, mockApi, mountWithApp, viewer } from "./helpers";
 
 type Handlers = Parameters<typeof mockApi>[0];
 
@@ -1420,6 +1420,29 @@ describe("the order agents work in", () => {
     expect(document.body.textContent).toContain("This is not the checklist's own order.");
   });
 
+  it.each([
+    ["answer", { json: order(true) }],
+    ["failure", { status: 500, json: { code: "x", title: "Old failure" } }],
+  ])("ignores the late %s of a load it has repeated", async (_what, late) => {
+    const slow = held();
+    let first = true;
+    const { wrapper } = await dialog({
+      [`GET ${ORDER}`]: () => {
+        if (!first) return { json: order() };
+        first = false;
+        return slow.reply;
+      },
+    });
+    await wrapper.setProps({ modelValue: false });
+    await wrapper.setProps({ modelValue: true });
+    await flushPromises();
+    const shown = names();
+    slow.release(late);
+    await flushPromises();
+    expect(names()).toEqual(shown);
+    expect(document.body.textContent).not.toContain("Old failure");
+  });
+
   it("goes back to the checklist's order", async () => {
     const sent: unknown[] = [];
     const found = await dialog({
@@ -1485,5 +1508,8 @@ describe("the order agents work in", () => {
     found.wrapper.findComponent(OrderDialog).vm.$emit("saved", "Saved it.");
     await flushPromises();
     expect(document.body.textContent).toContain("Saved it.");
+    found.wrapper.findComponent(OrderDialog).vm.$emit("update:modelValue", false);
+    await flushPromises();
+    expect(found.wrapper.findComponent(OrderDialog).props("modelValue")).toBe(false);
   });
 });

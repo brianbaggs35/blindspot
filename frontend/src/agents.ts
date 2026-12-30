@@ -218,19 +218,25 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   let i = 0;
   let j = 0;
   while (i < a.length && j < b.length) {
-    if (a.at(i) === b.at(j)) {
-      lines.push({ kind: "same", text: a.at(i) ?? "" });
+    const left = String(a.at(i));
+    const right = String(b.at(j));
+    if (left === right) {
+      lines.push({ kind: "same", text: left });
       i++;
       j++;
     } else if (at(i + 1, j) >= at(i, j + 1)) {
-      lines.push({ kind: "removed", text: a.at(i++) ?? "" });
+      lines.push({ kind: "removed", text: left });
+      i++;
     } else {
-      lines.push({ kind: "added", text: b.at(j++) ?? "" });
+      lines.push({ kind: "added", text: right });
+      j++;
     }
   }
-  for (; i < a.length; i++) lines.push({ kind: "removed", text: a.at(i) ?? "" });
-  for (; j < b.length; j++) lines.push({ kind: "added", text: b.at(j) ?? "" });
-  return lines;
+  return [
+    ...lines,
+    ...a.slice(i).map((text): DiffLine => ({ kind: "removed", text })),
+    ...b.slice(j).map((text): DiffLine => ({ kind: "added", text })),
+  ];
 }
 
 /** One line of the mission's log in words. */
