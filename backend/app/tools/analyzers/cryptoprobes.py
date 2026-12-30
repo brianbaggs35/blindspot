@@ -21,6 +21,7 @@ BLOCK: Final = 16
 MAX_PATTERN: Final = 300
 TOOL_ORACLE: Final = "b.oracle"
 TOOL_REDOS: Final = "b.redos"
+URL_SAFE: Final = str.maketrans("-_", "+/")
 # ---- oracle
 
 
@@ -39,7 +40,8 @@ def decode_ciphertext(value: str) -> tuple[bytes, str] | None:
             return raw, "hex"
     encoding = "base64url" if re.search(r"[-_]", value) else "base64"
     try:
-        raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        # One alphabet for both: Python is to stop reading `+` and `/` as URL-safe Base64.
+        raw = base64.b64decode(value.translate(URL_SAFE) + "=" * (-len(value) % 4))
     except ValueError:
         return None
     return (raw, encoding) if _two_blocks(raw) else None
